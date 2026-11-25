@@ -202,6 +202,7 @@ namespace hod::inline game
 		const Component* FindComponent(const ReflectionDescriptor& descriptor) const;
 
 		void NotifyActivationChanged();
+		void NotifyParentChanged();
 
 		void EnableComponents();
 		void DisableComponents();

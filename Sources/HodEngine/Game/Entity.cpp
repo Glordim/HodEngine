@@ -607,6 +607,8 @@ namespace hod::inline game
 		}
 		_parent = parent;
 
+		NotifyParentChanged();
+
 		// Among its scene's roots (see Scene::GetRootEntities) when it has no parent, the last one when it gets there
 		if (_scene != nullptr)
 		{
@@ -632,6 +634,23 @@ namespace hod::inline game
 		if (newParentLock)
 		{
 			newParentLock->_childrenChangedEvent.Emit();
+		}
+	}
+
+	/// @brief Its components and its descendants' (see Component::OnParentChanged)
+	void Entity::NotifyParentChanged()
+	{
+		for (Component* component : _components)
+		{
+			component->OnParentChanged();
+		}
+		for (const WeakEntity& child : _children)
+		{
+			Entity* childLock = child.Get();
+			if (childLock != nullptr)
+			{
+				childLock->NotifyParentChanged();
+			}
 		}
 	}
 

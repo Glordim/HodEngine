@@ -62,6 +62,12 @@ namespace hod::inline game
 		virtual void			OnDisable();
 		virtual void			OnDestruct();
 
+		/// @brief Added to its entity (GetOwner set), before its construction, in the editor and in play
+		virtual void			OnAttached();
+		/// @brief Its entity or one of its ancestors changed parent: called on the components of the whole subtree moved, in the editor
+		/// and in play
+		virtual void			OnParentChanged();
+
 		uint64_t				GetInstanceId() const;
 		uint64_t				GetLocalId() const;
 		void					SetLocalId(uint64_t localId); // TODO move in private ?

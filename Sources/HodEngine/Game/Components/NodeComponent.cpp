@@ -15,17 +15,27 @@ namespace hod::inline game
 		HOD_TRAIT(ReflectionTraitHide);
 	}
 
-	//-----------------------------------------------------------------------------
-	//! @brief		
-	//-----------------------------------------------------------------------------
+	/// @brief The nodes under its entity have another parent node now (removed from its entity, or deleted with it)
 	NodeComponent::~NodeComponent()
 	{
-
+		if (GetOwner() != nullptr)
+		{
+			InvalidateWorldMatricesBelow(*GetOwner());
+		}
 	}
 
-	//-----------------------------------------------------------------------------
-	//! @brief		
-	//-----------------------------------------------------------------------------
+	/// @brief The nodes under its entity have it as parent node now
+	void NodeComponent::OnAttached()
+	{
+		InvalidateWorldMatricesBelow(*GetOwner());
+	}
+
+	/// @brief In another parent node's now (its descendants are notified too)
+	void NodeComponent::OnParentChanged()
+	{
+		InvalidateWorldMatrix();
+	}
+
 	const Matrix4& NodeComponent::GetLocalMatrix()
 	{
 		if (_localMatrixDirty == true)
@@ -38,31 +48,66 @@ namespace hod::inline game
 		return _localMatrix;
 	}
 
-	/// @brief 
-	/// @return 
-	Matrix4 NodeComponent::GetWorldMatrix()
+	const Matrix4& NodeComponent::GetWorldMatrix()
 	{
-		Entity* parent = GetOwner()->GetParent();
-		if (parent == nullptr)
+		if (_worldMatrixDirty == true)
 		{
-			return GetLocalMatrix();
+			_worldMatrixDirty = false;
+
+			_worldMatrix = GetLocalMatrix();
+			Entity* parent = GetOwner() != nullptr ? GetOwner()->GetParent() : nullptr;
+			while (parent != nullptr)
+			{
+				NodeComponent* parentNodeComponent = parent->GetComponent<NodeComponent>();
+				if (parentNodeComponent != nullptr)
+				{
+					_worldMatrix = parentNodeComponent->GetWorldMatrix() * _worldMatrix;
+					break;
+				}
+				parent = parent->GetParent();
+			}
 		}
 
-		while (parent != nullptr)
-		{
-			NodeComponent* parentNodeComponent = parent->GetComponent<NodeComponent>();
-			if (parentNodeComponent != nullptr)
-			{
-				return parentNodeComponent->GetWorldMatrix() * GetLocalMatrix();
-			}
-			parent = parent->GetParent();
-		}
-		return GetLocalMatrix();
+		return _worldMatrix;
 	}
 
-	/// @brief 
 	void NodeComponent::SetLocalMatrixDirty()
 	{
 		_localMatrixDirty = true;
+		InvalidateWorldMatrix();
+	}
+
+	void NodeComponent::InvalidateWorldMatrix()
+	{
+		if (_worldMatrixDirty == true)
+		{
+			return; // Its descendants are already
+		}
+		_worldMatrixDirty = true;
+
+		if (GetOwner() != nullptr)
+		{
+			InvalidateWorldMatricesBelow(*GetOwner());
+		}
+	}
+
+	void NodeComponent::InvalidateWorldMatricesBelow(Entity& entity)
+	{
+		for (Entity* child : entity.GetChildren())
+		{
+			if (child == nullptr)
+			{
+				continue; // Destroyed (its WeakEntity is null)
+			}
+			NodeComponent* childNodeComponent = child->GetComponent<NodeComponent>();
+			if (childNodeComponent != nullptr)
+			{
+				childNodeComponent->InvalidateWorldMatrix();
+			}
+			else
+			{
+				InvalidateWorldMatricesBelow(*child);
+			}
+		}
 	}
 }

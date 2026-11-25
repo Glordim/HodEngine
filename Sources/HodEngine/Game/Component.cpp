@@ -103,6 +103,7 @@ namespace hod::inline game
 	void Component::AttachTo(Entity* owner)
 	{
 		_owner = owner;
+		OnAttached();
 	}
 
 	/// @brief 
@@ -248,4 +249,8 @@ namespace hod::inline game
 	{
 
 	}
+
+	void Component::OnAttached() {}
+
+	void Component::OnParentChanged() {}
 }
