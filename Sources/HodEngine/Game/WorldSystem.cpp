@@ -42,6 +42,8 @@ namespace hod::inline game
 		(void)deltaTime;
 	}
 
+	void WorldSystem::OnSynchronize() {}
+
 	/// @brief
 	/// @return
 	World& WorldSystem::GetWorld() const

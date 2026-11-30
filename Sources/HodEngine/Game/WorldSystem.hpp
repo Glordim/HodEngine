@@ -36,6 +36,10 @@ namespace hod::inline game
 		/// @brief Each frame the world is updated, after the scenes' Update (deltaTime scaled, see WorldTime)
 		virtual void OnUpdate(float deltaTime);
 
+		/// @brief Each frame, played or not (the editor's edits too), after the updates: where a system mirroring the world in its
+		/// service synchronizes what changed since its last time (see World::AdvanceChangeTick)
+		virtual void OnSynchronize();
+
 		World& GetWorld() const;
 
 	private:

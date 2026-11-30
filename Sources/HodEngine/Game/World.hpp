@@ -80,11 +80,19 @@ namespace hod::inline game
 		WorldTime&					GetTime();
 		const WorldTime&			GetTime() const;
 
+		/// @brief What dates the changes of its content (the nodes', NodeComponent::GetChangedTick): a counter, not a time, never 0
+		uint64_t					GetChangeTick() const;
+		/// @brief Called by a consumer before it synchronizes: what changes from now on is for its next synchronization
+		/// @return The tick until then, that it keeps: next time, it synchronizes what changed at a greater one (0 the first time)
+		uint64_t					AdvanceChangeTick();
+
 	private:
 		friend class WorldSystemRegistry;
 
 		void						AddSystem(const WorldSystemType& type);
 		void						RemoveSystem(const WorldSystemType& type);
+
+		void						UpdatePlaying(SystemTime::TimeStamp now);
 
 	private:
 // todo
@@ -103,6 +111,7 @@ namespace hod::inline game
 		bool						_jobInserted = false;
 
 		WorldTime					_time;
+		uint64_t					_changeTick = 1;
 
 		struct SystemInstance
 		{

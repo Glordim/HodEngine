@@ -71,6 +71,7 @@ namespace hod::inline game
 	: _updateJob(this, &World::Update)
 	, _persistanteScene(DefaultAllocator::GetInstance().New<Scene>())
 	{
+		_persistanteScene->SetWorld(this);
 	}
 
 	/// @brief
@@ -169,6 +170,7 @@ namespace hod::inline game
 	Scene* World::CreateScene()
 	{
 		Scene* pScene = DefaultAllocator::GetInstance().New<Scene>();
+		pScene->SetWorld(this);
 
 		_scenes.push_back(pScene);
 
@@ -248,9 +250,22 @@ namespace hod::inline game
 		if (_editorPlaying == false || (_editorPaused == true && _editorNextFrame == false))
 		{
 			_lastUpdateTimestamp = now; // The time spent stopped or paused isn't to catch up when it runs again
-			return;
+		}
+		else
+		{
+			UpdatePlaying(now);
 		}
 
+		// Played or not: the editor's edits reach the services too
+		for (const SystemInstance& systemInstance : _systems)
+		{
+			systemInstance._system->OnSynchronize();
+		}
+	}
+
+	/// @brief Its gameplay and systems' frame
+	void World::UpdatePlaying(SystemTime::TimeStamp now)
+	{
 		float                 realDeltaTime = (float)SystemTime::ElapsedTimeInSeconds(_lastUpdateTimestamp, now);
 		_lastUpdateTimestamp = now;
 
@@ -284,6 +299,20 @@ namespace hod::inline game
 		{
 			systemInstance._system->OnUpdate(deltaTime);
 		}
+	}
+
+	/// @brief
+	/// @return
+	uint64_t World::GetChangeTick() const
+	{
+		return _changeTick;
+	}
+
+	/// @brief
+	/// @return
+	uint64_t World::AdvanceChangeTick()
+	{
+		return _changeTick++;
 	}
 
 	/// @brief

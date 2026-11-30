@@ -2,6 +2,8 @@
 #include "HodEngine/Game/Components/NodeComponent.hpp"
 
 #include "HodEngine/Game/Entity.hpp"
+#include "HodEngine/Game/Scene.hpp"
+#include "HodEngine/Game/World.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitHide.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitIcon.hpp"
 #include <HodEngine/ImGui/Font/IconsMaterialDesignIcons.h>
@@ -18,20 +20,23 @@ namespace hod::inline game
 	/// @brief The nodes under its entity have another parent node now (removed from its entity, or deleted with it)
 	NodeComponent::~NodeComponent()
 	{
-		if (GetOwner() != nullptr)
-		{
-			InvalidateWorldMatricesBelow(*GetOwner());
-		}
+		InvalidateWorldMatricesBelow();
 	}
 
 	/// @brief The nodes under its entity have it as parent node now
 	void NodeComponent::OnAttached()
 	{
-		InvalidateWorldMatricesBelow(*GetOwner());
+		InvalidateWorldMatricesBelow();
 	}
 
 	/// @brief In another parent node's now (its descendants are notified too)
 	void NodeComponent::OnParentChanged()
+	{
+		InvalidateWorldMatrix();
+	}
+
+	/// @brief Changed: its consumers place what they create for it on their next synchronization
+	void NodeComponent::OnConstruct()
 	{
 		InvalidateWorldMatrix();
 	}
@@ -55,20 +60,19 @@ namespace hod::inline game
 			_worldMatrixDirty = false;
 
 			_worldMatrix = GetLocalMatrix();
-			Entity* parent = GetOwner() != nullptr ? GetOwner()->GetParent() : nullptr;
-			while (parent != nullptr)
+			NodeComponent* parentNode = FindParentNode();
+			if (parentNode != nullptr)
 			{
-				NodeComponent* parentNodeComponent = parent->GetComponent<NodeComponent>();
-				if (parentNodeComponent != nullptr)
-				{
-					_worldMatrix = parentNodeComponent->GetWorldMatrix() * _worldMatrix;
-					break;
-				}
-				parent = parent->GetParent();
+				_worldMatrix = parentNode->GetWorldMatrix() * _worldMatrix;
 			}
 		}
 
 		return _worldMatrix;
+	}
+
+	uint64_t NodeComponent::GetChangedTick() const
+	{
+		return _changedTick;
 	}
 
 	void NodeComponent::SetLocalMatrixDirty()
@@ -77,21 +81,58 @@ namespace hod::inline game
 		InvalidateWorldMatrix();
 	}
 
+	NodeComponent* NodeComponent::FindParentNode() const
+	{
+		Entity* parent = GetOwner() != nullptr ? GetOwner()->GetParent() : nullptr;
+		while (parent != nullptr)
+		{
+			NodeComponent* parentNode = parent->GetComponent<NodeComponent>();
+			if (parentNode != nullptr)
+			{
+				return parentNode;
+			}
+			parent = parent->GetParent();
+		}
+		return nullptr;
+	}
+
+	uint64_t NodeComponent::GetCurrentTick() const
+	{
+		Entity* owner = GetOwner();
+		Scene*  scene = owner != nullptr ? owner->GetScene() : nullptr;
+		World*  world = scene != nullptr ? scene->GetWorld() : nullptr;
+		return world != nullptr ? world->GetChangeTick() : 0;
+	}
+
 	void NodeComponent::InvalidateWorldMatrix()
 	{
-		if (_worldMatrixDirty == true)
+		InvalidateWorldMatrix(GetCurrentTick());
+	}
+
+	void NodeComponent::InvalidateWorldMatrix(uint64_t tick)
+	{
+		if (_worldMatrixDirty == true && _changedTick == tick)
 		{
 			return; // Its descendants are already
 		}
 		_worldMatrixDirty = true;
+		_changedTick = tick;
 
 		if (GetOwner() != nullptr)
 		{
-			InvalidateWorldMatricesBelow(*GetOwner());
+			InvalidateWorldMatricesBelow(*GetOwner(), tick);
 		}
 	}
 
-	void NodeComponent::InvalidateWorldMatricesBelow(Entity& entity)
+	void NodeComponent::InvalidateWorldMatricesBelow()
+	{
+		if (GetOwner() != nullptr)
+		{
+			InvalidateWorldMatricesBelow(*GetOwner(), GetCurrentTick());
+		}
+	}
+
+	void NodeComponent::InvalidateWorldMatricesBelow(Entity& entity, uint64_t tick)
 	{
 		for (Entity* child : entity.GetChildren())
 		{
@@ -102,11 +143,11 @@ namespace hod::inline game
 			NodeComponent* childNodeComponent = child->GetComponent<NodeComponent>();
 			if (childNodeComponent != nullptr)
 			{
-				childNodeComponent->InvalidateWorldMatrix();
+				childNodeComponent->InvalidateWorldMatrix(tick);
 			}
 			else
 			{
-				InvalidateWorldMatricesBelow(*child);
+				InvalidateWorldMatricesBelow(*child, tick);
 			}
 		}
 	}
