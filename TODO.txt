@@ -149,3 +149,8 @@ Lifecycle left
   constructing a big scene over several frames, deserializing on another thread (not checked to be safe)
 - Prefab::DestroyEntity / Clear leak their entities (as Scene's did)
 
+# Renderer: the main camera per world
+CameraComponent::_main is a global shared by every world: set in OnAwake only (play), reset by any camera's OnDestruct even when another
+one is the main, one tab's camera seen by another playing tab. To keep per world in RendererWorldSystem (cameras registered at their
+construction, their activation synchronized by ticks as the physics' bodies)
+

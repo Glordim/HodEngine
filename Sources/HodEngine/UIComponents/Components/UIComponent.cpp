@@ -221,25 +221,13 @@ namespace hod::inline ui
 		}
 
 		// Through the camera the world is drawn with (see RendererWorldSystem::Draw), then the canvas' placement
-		CameraComponent* camera = CameraComponent::_main;
-		if (camera == nullptr)
-		{
-			static CameraComponent builtinCamera;
-			camera = &builtinCamera;
-		}
-		camera->SetAspect(viewSize.GetX() / viewSize.GetY());
-		Matrix4 view = Matrix4::Identity; // The camera's world matrix (RenderView::SetupCamera inverts it)
-		if (Entity* cameraEntity = camera->GetOwner())
-		{
-			if (NodeComponent* nodeComponent = cameraEntity->GetComponent<NodeComponent>())
-			{
-				view = nodeComponent->GetWorldMatrix();
-			}
-		}
+		Matrix4 projection;
+		Matrix4 view; // The camera's world matrix (RenderView::SetupCamera inverts it)
+		CameraComponent::GetMatrices(CameraComponent::_main, viewSize.GetX() / viewSize.GetY(), projection, view);
 
 		float   ndcX = (2.0f * viewPosition.GetX()) / viewSize.GetX() - 1.0f;
 		float   ndcY = 1.0f - (2.0f * viewPosition.GetY()) / viewSize.GetY();
-		Vector4 world = view * Matrix4::Inverse(camera->GetProjectionMatrix()) * Vector4(ndcX, ndcY, 0.0f, 1.0f);
+		Vector4 world = view * Matrix4::Inverse(projection) * Vector4(ndcX, ndcY, 0.0f, 1.0f);
 		Vector4 canvas = Matrix4::Inverse(ComputeWorldCanvasMatrix()) * Vector4(world.GetX() / world.GetW(), world.GetY() / world.GetW(), 0.0f, 1.0f);
 		outCanvasPosition = Vector2(canvas.GetX(), canvas.GetY());
 		return true;

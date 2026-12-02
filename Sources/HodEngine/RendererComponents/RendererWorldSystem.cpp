@@ -87,13 +87,7 @@ namespace hod::inline renderer
 	/// @param renderView
 	void RendererWorldSystem::SetupPlayCamera(RenderView& renderView)
 	{
-		CameraComponent* camera = CameraComponent::_main;
-		if (camera == nullptr)
-		{
-			static CameraComponent builtinCamera;
-			camera = &builtinCamera;
-		}
-		camera->SetupRenderView(renderView);
+		CameraComponent::SetupRenderView(renderView, CameraComponent::_main); // nullptr: the default point of view
 	}
 
 	/// @brief

@@ -69,7 +69,13 @@ namespace hod::inline renderer
 
 		const Matrix4& GetProjectionMatrix();
 
-		void SetupRenderView(RenderView& renderView);
+		/// @brief The point of view of camera (its projection, its node's world matrix), or the default one without a camera in the world
+		/// (camera nullptr: orthographic, a camera's default values, at the origin). Never a CameraComponent without an entity
+		/// @param aspect The view's width / height
+		/// @param view The camera's world matrix (RenderView::SetupCamera inverts it)
+		static void GetMatrices(CameraComponent* camera, float aspect, Matrix4& projection, Matrix4& view);
+		/// @brief renderView seen from camera (see GetMatrices: nullptr, the default point of view), on its whole resolution
+		static void SetupRenderView(RenderView& renderView, CameraComponent* camera);
 
 		void  SetSize(float size);
 		float GetSize() const;
@@ -77,10 +83,17 @@ namespace hod::inline renderer
 		void SetAspect(float aspect);
 
 	private:
+		static constexpr float DefaultSize = 5.0f;
+		static constexpr float DefaultNear = -1.0f;
+		static constexpr float DefaultFar = 1.0f;
+
+		static Matrix4 ComputeOrthographic(float size, float aspect, float near, float far);
+
+	private:
 		Projection _projection = Projection::Orthographic;
-		float      _size = 5.0f;
-		float      _near = -1.0f;
-		float      _far = 1.0f;
+		float      _size = DefaultSize;
+		float      _near = DefaultNear;
+		float      _far = DefaultFar;
 		float      _fov = 60.0f;
 		float      _aspect = 1.0f;
 

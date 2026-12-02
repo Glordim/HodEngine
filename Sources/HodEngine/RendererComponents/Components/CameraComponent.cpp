@@ -61,7 +61,7 @@ namespace hod::inline renderer
 			}
 			else
 			{
-				_projectionMatrix = Matrix4::OrthogonalProjection(-_size * _aspect, _size * _aspect, -_size, _size, _near, _far);
+				_projectionMatrix = ComputeOrthographic(_size, _aspect, _near, _far);
 			}
 
 			_dirtyFlag = false;
@@ -107,9 +107,26 @@ namespace hod::inline renderer
 		             */
 	}
 
-	/// @brief
-	/// @param renderView
-	void CameraComponent::SetupRenderView(RenderView& renderView)
+	Matrix4 CameraComponent::ComputeOrthographic(float size, float aspect, float near, float far)
+	{
+		return Matrix4::OrthogonalProjection(-size * aspect, size * aspect, -size, size, near, far);
+	}
+
+	void CameraComponent::GetMatrices(CameraComponent* camera, float aspect, Matrix4& projection, Matrix4& view)
+	{
+		if (camera == nullptr)
+		{
+			projection = ComputeOrthographic(DefaultSize, aspect, DefaultNear, DefaultFar);
+			view = Matrix4::Identity;
+			return;
+		}
+
+		camera->SetAspect(aspect);
+		projection = camera->GetProjectionMatrix();
+		view = camera->_node2d->GetWorldMatrix();
+	}
+
+	void CameraComponent::SetupRenderView(RenderView& renderView, CameraComponent* camera)
 	{
 		Vector2 resolution = renderView.GetRenderResolution();
 
@@ -119,10 +136,9 @@ namespace hod::inline renderer
 		viewport._size.SetX(resolution.GetX());
 		viewport._size.SetY(resolution.GetY());
 
-		SetAspect(resolution.GetX() / resolution.GetY());
-
-		Matrix4 projection = GetProjectionMatrix();
-		Matrix4 view = _node2d->GetWorldMatrix();
+		Matrix4 projection;
+		Matrix4 view;
+		GetMatrices(camera, resolution.GetX() / resolution.GetY(), projection, view);
 
 		renderView.SetupCamera(projection, view, viewport);
 	}
