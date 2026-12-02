@@ -49,7 +49,9 @@ namespace hod::inline physics
 	/// @brief
 	void Rigidbody2dComponent::OnDestruct()
 	{
-		PhysicsWorldSystem::GetPhysicsWorld(*GetWorld())->DeleteBody(_body);
+		PhysicsWorldSystem* system = PhysicsWorldSystem::Get(*GetWorld());
+		system->RemoveRigidbody(this);
+		system->GetPhysicsWorld()->DeleteBody(_body);
 		_body = nullptr;
 	}
 
@@ -65,7 +67,9 @@ namespace hod::inline physics
 		Vector2 position = Vector2::Zero;
 		float   rotation = 0.0f;
 
-		_body = PhysicsWorldSystem::GetPhysicsWorld(*GetWorld())->CreateBody(modeToTypeMapping[std::to_underlying(_mode)], position, rotation);
+		PhysicsWorldSystem* system = PhysicsWorldSystem::Get(*GetWorld());
+		system->AddRigidbody(this);
+		_body = system->GetPhysicsWorld()->CreateBody(modeToTypeMapping[std::to_underlying(_mode)], position, rotation);
 		_body->SetUserData(this);
 		_body->SetMoveEventCallback(
 			[this](const Vector2& position, float rotation)
@@ -130,12 +134,27 @@ namespace hod::inline physics
 		_body->SetType(_body->GetType());
 	}
 
-	/// @brief
-	void Rigidbody2dComponent::OnEnable()
+	void Rigidbody2dComponent::SynchronizeActivation(uint64_t tick)
 	{
-		// Placed already: the shapes added before the start (in edit mode, the components building theirs in OnEnable) are where the node is
-		TeleportToNode();
-		_body->SetEnabled(true);
+		if (GetActivationTick() > _activationSyncTick)
+		{
+			// Disabled first in any case: stopped then started again since, it starts over (no velocity, its contacts ended)
+			_body->SetEnabled(false);
+			if (IsEnabledInHierarchy())
+			{
+				TeleportToNode();
+				_body->SetEnabled(true);
+			}
+		}
+		_activationSyncTick = tick;
+	}
+
+	void Rigidbody2dComponent::SynchronizePendingActivation()
+	{
+		if (_body != nullptr && GetActivationTick() > _activationSyncTick)
+		{
+			SynchronizeActivation(GetWorld()->AdvanceChangeTick());
+		}
 	}
 
 	/// @brief
@@ -188,12 +207,6 @@ namespace hod::inline physics
 		    _onCollisionEnterEvent.Emit(collision);
 		}
 		*/
-	}
-
-	/// @brief
-	void Rigidbody2dComponent::OnDisable()
-	{
-		_body->SetEnabled(false);
 	}
 
 	/// @brief
@@ -340,16 +353,18 @@ namespace hod::inline physics
 	{
 		if (_body != nullptr)
 		{
+			SynchronizePendingActivation();
 			_body->SetVelocity(velocity);
 		}
 	}
 
 	/// @brief
 	/// @return
-	Vector2 Rigidbody2dComponent::GetVelocity() const
+	Vector2 Rigidbody2dComponent::GetVelocity()
 	{
 		if (_body != nullptr)
 		{
+			SynchronizePendingActivation();
 			return _body->GetVelocity();
 		}
 		else
@@ -364,6 +379,7 @@ namespace hod::inline physics
 	{
 		if (_body != nullptr)
 		{
+			SynchronizePendingActivation();
 			_body->AddForce(force);
 		}
 	}
@@ -374,6 +390,7 @@ namespace hod::inline physics
 	{
 		if (_body != nullptr)
 		{
+			SynchronizePendingActivation();
 			_body->AddImpulse(impulse);
 		}
 	}

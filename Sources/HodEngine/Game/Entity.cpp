@@ -135,9 +135,6 @@ namespace hod::inline game
 	}
 
 	/// @brief
-	void Entity::NotifyActivationChanged() {}
-
-	/// @brief
 	/// @return
 	const Vector<Component*>& Entity::GetComponents() const
 	{
@@ -367,15 +364,11 @@ namespace hod::inline game
 			component->Construct();
 			if (_activeInHierarchy == true)
 			{
-				bool playing = GetScene()->GetWorld()->GetEditorPlaying();
-
-				if (playing)
+				component->Activate(); // If enabled
+				if (GetScene()->GetWorld()->GetEditorPlaying())
 				{
 					component->Awake();
-				}
-				component->Enable();
-				if (playing)
-				{
+					component->Enable();
 					component->Start();
 				}
 			}
@@ -403,14 +396,7 @@ namespace hod::inline game
 		}
 		_components.Erase(it);
 
-		if (component->IsEnabledInHierarchy() == true)
-		{
-			component->Disable();
-		}
-		if (component->GetInternalState() != Component::InternalState::None && component->GetInternalState() != Component::InternalState::Destructed)
-		{
-			component->Destruct();
-		}
+		component->Destruct(); // Out of effect first
 		DefaultAllocator::GetInstance().Delete(component);
 		return true;
 	}
@@ -700,28 +686,28 @@ namespace hod::inline game
 	/// @brief
 	void Entity::ProcessActivation()
 	{
+		if (_internalState == InternalState::Destructed)
+		{
+			return; // Its end (Scene::DestroyEntity) unparents it: nothing to bring back
+		}
+
 		Construct();
 
 		if (_active && (_parent.Get() == nullptr || _parent.Get()->IsActiveInHierarchy()))
 		{
+			Activate();
+
 			if (GetScene()->GetWorld()->GetEditorPlaying())
 			{
 				Awake();
-			}
-
-			Enable();
-
-			if (GetScene()->GetWorld()->GetEditorPlaying())
-			{
+				Enable();
 				Start();
 			}
 		}
 		else
 		{
-			if (_activeInHierarchy == true)
-			{
-				Disable();
-			}
+			Disable();
+			Deactivate();
 		}
 	}
 
@@ -740,7 +726,10 @@ namespace hod::inline game
 			component->Construct();
 		}
 
-		_internalState = InternalState::Constructed;
+		if (_internalState == InternalState::None)
+		{
+			_internalState = InternalState::Constructed;
+		}
 
 		for (const WeakEntity& child : _children)
 		{
@@ -771,31 +760,47 @@ namespace hod::inline game
 		}
 	}
 
-	/// @brief
-	void Entity::Enable()
+	/// @brief In effect, in the editor and in play: its enabled components then its active children
+	void Entity::Activate()
 	{
 		if (_activeInHierarchy == true)
 		{
 			return;
 		}
 
+		_activeInHierarchy = true;
+
 		for (Component* component : _components)
 		{
-			if (component->GetEnabled())
-			{
-				component->Enable();
-			}
+			component->Activate(); // If enabled
 		}
-
-		_activeInHierarchy = true;
 
 		for (const WeakEntity& child : _children)
 		{
 			Entity* childEntity = child.Get();
 			if (childEntity->GetActive() == true)
 			{
-				childEntity->Enable();
+				childEntity->Activate();
 			}
+		}
+	}
+
+	/// @brief Play only: OnEnable of its components in effect and awaked, once, then of its children in effect
+	void Entity::Enable()
+	{
+		if (_activeInHierarchy == false)
+		{
+			return;
+		}
+
+		for (Component* component : _components)
+		{
+			component->Enable();
+		}
+
+		for (const WeakEntity& child : _children)
+		{
+			child.Get()->Enable();
 		}
 	}
 
@@ -821,7 +826,7 @@ namespace hod::inline game
 		}
 	}
 
-	/// @brief
+	/// @brief Play only: OnDisable of its children's components then of its own (those whose OnEnable was called)
 	void Entity::Disable()
 	{
 		if (_activeInHierarchy == false)
@@ -831,16 +836,31 @@ namespace hod::inline game
 
 		for (const WeakEntity& child : _children)
 		{
-			Entity* childEntity = child.Get();
-			if (childEntity->GetActive() == true)
-			{
-				childEntity->Disable();
-			}
+			child.Get()->Disable();
 		}
 
 		for (Component* component : _components)
 		{
 			component->Disable();
+		}
+	}
+
+	/// @brief Out of effect, its children first
+	void Entity::Deactivate()
+	{
+		if (_activeInHierarchy == false)
+		{
+			return;
+		}
+
+		for (const WeakEntity& child : _children)
+		{
+			child.Get()->Deactivate();
+		}
+
+		for (Component* component : _components)
+		{
+			component->Deactivate();
 		}
 
 		_activeInHierarchy = false;
@@ -854,6 +874,10 @@ namespace hod::inline game
 		{
 			return;
 		}
+
+		// The whole subtree out of effect first: the gameplay, then the engine
+		Disable();
+		Deactivate();
 
 		for (const WeakEntity& child : _children)
 		{

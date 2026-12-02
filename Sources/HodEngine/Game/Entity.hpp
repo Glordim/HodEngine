@@ -201,19 +201,19 @@ namespace hod::inline game
 		                                            Vector<const ReflectionDescriptor*>& visiting) const;
 		const Component* FindComponent(const ReflectionDescriptor& descriptor) const;
 
-		void NotifyActivationChanged();
 		void NotifyParentChanged();
-
-		void EnableComponents();
-		void DisableComponents();
 
 		void ProcessActivation();
 
+		// Each step for its whole subtree (see Component's lifecycle): Construct, Activate (editor and play), then Awake, Enable, Start
+		// (play); out of effect: Disable (play) then Deactivate
 		void Construct();
+		void Activate();
 		void Awake();
 		void Enable();
 		void Start();
 		void Disable();
+		void Deactivate();
 		void Destruct();
 
 	private:

@@ -49,17 +49,37 @@ namespace hod::inline game
 
 		void					SetEnabled(bool enabled);
 		bool					GetEnabled() const;
+		/// @brief In effect: enabled and its entity active in hierarchy, in the editor too
 		bool					IsEnabledInHierarchy() const;
+		/// @brief The tick of its world (World::GetChangeTick) when it last started or stopped being in effect, 0 if it never was: a
+		/// consumer has it to synchronize (IsEnabledInHierarchy) when it is greater than the tick of its last synchronization. Stopped
+		/// then started again in between is seen too
+		uint64_t				GetActivationTick() const;
 
+		// Lifecycle, two kinds of hooks:
+		// - the engine's, in the editor and in play: OnConstruct/OnDestruct once (its own resources, created in its world's services);
+		// - the gameplay's, in play only, never in the editor: OnAwake, OnEnable/OnDisable, OnStart, OnUpdate, OnFixedUpdate.
+		// Being in effect or not (IsEnabledInHierarchy) has no engine hook: it's a state, that its services synchronize (GetActivationTick).
+		// A batch (a scene loaded, an entity instantiated with its descendants) goes through each step for all of it before the next:
+		// OnConstruct, in effect, then in play OnAwake, OnEnable, OnStart. Out of effect: OnDisable, then not in effect anymore.
+		// Destroyed: the same, then OnDestruct.
+
+		/// @brief Once, first, in the editor and in play: its properties loaded, its RequiredComponent members filled. Creates its own
+		/// resources. The other components of the batch may not be constructed yet
 		virtual void			OnConstruct();
+		/// @brief Play only, once, at its entity's first activation: the whole batch constructed and in effect. Finds and keeps its references
 		virtual void			OnAwake();
+		/// @brief Play only, each time it starts being in effect, its OnAwake called before
 		virtual void			OnEnable();
+		/// @brief Play only, once, after the OnAwake and OnEnable of the whole batch: the other components are ready
 		virtual void			OnStart();
-		/// @brief Each frame while enabled, deltaTime scaled (0 while the time scale is: see World::GetTime)
+		/// @brief Play only, each frame while in effect, deltaTime scaled (0 while the time scale is: see World::GetTime)
 		virtual void			OnUpdate(float deltaTime);
-		/// @brief Each fixed step while enabled (WorldTime::GetFixedTimestep), none while the time scale is 0
+		/// @brief Play only, each fixed step while in effect (WorldTime::GetFixedTimestep), none while the time scale is 0
 		virtual void			OnFixedUpdate();
+		/// @brief Play only, when it stops being in effect (its OnEnable called), still in effect
 		virtual void			OnDisable();
+		/// @brief Once, last, in the editor and in play: after OnDisable, not in effect anymore. Releases its own resources
 		virtual void			OnDestruct();
 
 		/// @brief Added to its entity (GetOwner set), before its construction, in the editor and in play
@@ -93,15 +113,20 @@ namespace hod::inline game
 		void					operator=(const Component&) = delete;
 		void					operator=(Component&&) = delete;
 
+		/// @brief Its world's current tick (World::GetChangeTick), 0 out of a world
+		uint64_t				GetCurrentTick() const;
+
 	private:
 
 		void					AttachTo(Entity* owner);
 
 		void					Construct();
+		void					Activate();
 		void					Awake();
 		void					Enable();
 		void					Start();
 		void					Disable();
+		void					Deactivate();
 		void					Destruct();
 
 	private:
@@ -112,6 +137,8 @@ namespace hod::inline game
 
 		bool					_enabled = true;
 		bool					_enabledInHierarchy = false;
+		bool					_onEnableCalled = false; // OnDisable not called since
+		uint64_t				_activationTick = 0;
 
 		uint64_t				_instanceId = 0;
 		uint64_t				_localId = 0;

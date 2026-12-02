@@ -110,20 +110,28 @@ namespace hod::inline game
 	/// @param enable 
 	void Component::SetEnabled(bool enabled)
 	{
-		if (_enabled != enabled)
+		if (_enabled == enabled)
 		{
-			_enabled = enabled;
-			if ((_internalState == InternalState::Awaked || _internalState == InternalState::Started) && _enabled != _enabledInHierarchy && GetOwner()->IsActiveInHierarchy())
-			{
-				if (_enabled)
-				{
-					Enable();
-				}
-				else
-				{
-					Disable();
-				}
-			}
+			return;
+		}
+		_enabled = enabled;
+
+		// Not constructed yet or its entity inactive: applied by its entity's activation
+		Entity* owner = GetOwner();
+		if (_internalState == InternalState::None || _internalState == InternalState::Destructed || owner == nullptr || owner->IsActiveInHierarchy() == false)
+		{
+			return;
+		}
+
+		if (_enabled)
+		{
+			Activate();
+			Enable(); // Play only (awaked)
+		}
+		else
+		{
+			Disable();
+			Deactivate();
 		}
 	}
 
@@ -141,8 +149,21 @@ namespace hod::inline game
 		return _enabledInHierarchy;
 	}
 
-	/// @brief 
-	/// @return 
+	uint64_t Component::GetActivationTick() const
+	{
+		return _activationTick;
+	}
+
+	uint64_t Component::GetCurrentTick() const
+	{
+		Entity* owner = GetOwner();
+		Scene*  scene = owner != nullptr ? owner->GetScene() : nullptr;
+		World*  world = scene != nullptr ? scene->GetWorld() : nullptr;
+		return world != nullptr ? world->GetChangeTick() : 0;
+	}
+
+	/// @brief
+	/// @return
 	Component::InternalState Component::GetInternalState() const
 	{
 		return _internalState;
@@ -170,10 +191,24 @@ namespace hod::inline game
 	}
 
 	/// @brief 
+	void Component::Activate()
+	{
+		if (_enabledInHierarchy == true || _enabled == false || _internalState == InternalState::None || _internalState == InternalState::Destructed)
+		{
+			return;
+		}
+		_enabledInHierarchy = true;
+		_activationTick = GetCurrentTick();
+	}
+
+	/// @brief Play only: once in effect and awaked (never in the editor, where nothing is awaked), once until Disable
 	void Component::Enable()
 	{
-		assert(_enabled == true && (_internalState == InternalState::Constructed || _internalState == InternalState::Awaked || _internalState == InternalState::Started)); // todo accept construct only in edit mode
-		_enabledInHierarchy = true;
+		if (_enabledInHierarchy == false || _onEnableCalled == true || (_internalState != InternalState::Awaked && _internalState != InternalState::Started))
+		{
+			return;
+		}
+		_onEnableCalled = true;
 		OnEnable();
 	}
 
@@ -190,15 +225,34 @@ namespace hod::inline game
 	/// @brief 
 	void Component::Disable()
 	{
-		assert(_internalState == InternalState::Constructed || _internalState == InternalState::Started); // todo accept construct only in edit mode
-		_enabledInHierarchy = false;
+		if (_onEnableCalled == false)
+		{
+			return;
+		}
+		_onEnableCalled = false;
 		OnDisable();
 	}
 
-	/// @brief 
+	/// @brief
+	void Component::Deactivate()
+	{
+		if (_enabledInHierarchy == false)
+		{
+			return;
+		}
+		Disable(); // The gameplay first: its OnDisable sees its services still ready
+		_enabledInHierarchy = false;
+		_activationTick = GetCurrentTick();
+	}
+
+	/// @brief Whatever its state (awaked, started): out of effect first
 	void Component::Destruct()
 	{
-		assert(_internalState == InternalState::Constructed || _internalState == InternalState::Started);
+		if (_internalState == InternalState::None || _internalState == InternalState::Destructed)
+		{
+			return;
+		}
+		Deactivate();
 		_internalState = InternalState::Destructed;
 		OnDestruct();
 	}
@@ -209,7 +263,7 @@ namespace hod::inline game
 
 	}
 
-	/// @brief 
+	/// @brief
 	void Component::OnAwake()
 	{
 

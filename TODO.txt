@@ -112,3 +112,35 @@ Only the data items use it so far; the others still write their type by hand, ea
 - Same format ("Type" in the node, next to the properties): only "MetaType" changes, the scenes would have to be recreated (or read both names once)
 - Refuse a property named "Type" (HOD_PROPERTY_NAMED) where SerializeWithType is used
 - Later, maybe: one generic type registry in Core instead of the factories (DataStructFactory, NodeFactory, LayoutFactory, ViewFactory...: the same map<RttiType, ReflectionDescriptor*>)
+
+---------
+
+# Game / services: register in the services, the state synchronized (target design)
+
+Done: the two kinds of hooks (Component.hpp). The engine's, in the editor and in play: OnConstruct/OnDestruct.
+The gameplay's, in play only: OnAwake, OnEnable/OnDisable, OnStart, OnUpdate, OnFixedUpdate.
+Done: the state (being in effect, the node's transform) has no hook, it is dated (Component::GetActivationTick, NodeComponent::GetChangedTick)
+and the services synchronize it (WorldSystem::OnSynchronize). Physics and Audio do for the activation, the transform is next (Physics)
+
+Target, once Renderer/Physics/Audio hold scenes of their own (a render scene graph...)
+- Registered for its whole life: OnConstruct creates its proxy / body / emitter in its world's scene of the service (one per World: edited, playing, preview), OnDestruct removes it
+- Activation is a flag on a registered proxy (shown, body enabled, voice paused), synchronized with the rest of the state, never a register/unregister
+	- The service decides what inactive means for it: skipped, out of its spatial structure or broadphase (Box2D disabling a body)
+- Game stays light (single threaded gameplay): it sends orders, the service owns its objects and does the work, batched, multithreaded if it wants
+	- Register: a handle at once (with a generation: unregister safe while the service still uses it), the real creation later on the service's side
+	- The proxy holds a copy of what it needs (color, texture, flags), never a pointer into the component
+	- Setters update the proxy; the transform is not pushed per setter: the service reads the nodes changed since its last synchronization, in one batch
+	- Unregister: an order, the service frees when it can
+	- Reading back (physics queries, text measure, UI bounds): explicit, up to date (physics: a synchronous step, parallel inside) or a frame late (render)
+	- An error at creation (missing resource) doesn't go back to the caller: the service logs and falls back
+- Rendering today walks every entity each frame (RendererWorldSystem::DrawScene, its first RendererComponent only): replaced by the registered proxies
+- Pattern (Circle) generates its mesh and collider in OnEnable, so not in the editor anymore: in OnConstruct, once the colliders own their shapes
+  (AddBoxShape does nothing without a body), then again only when its properties change
+- An order given from a physics event still reaches Box2D while its events are gone through (SetEnabled then AddImpulse in the same event,
+  destroying the body): to defer
+
+Lifecycle left
+- Structural changes from a hook (destroy, SetActive, SetParent, RemoveComponent) applied at once in the middle of a batch: to defer to the end of the batch
+	- Deactivating its own entity from OnAwake: Entity::Start then asserts _active
+- OnStart is called for a component disabled during its batch (Unity calls it at its first enable)
+

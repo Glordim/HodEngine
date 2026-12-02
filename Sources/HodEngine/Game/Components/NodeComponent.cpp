@@ -2,8 +2,6 @@
 #include "HodEngine/Game/Components/NodeComponent.hpp"
 
 #include "HodEngine/Game/Entity.hpp"
-#include "HodEngine/Game/Scene.hpp"
-#include "HodEngine/Game/World.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitHide.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitIcon.hpp"
 #include <HodEngine/ImGui/Font/IconsMaterialDesignIcons.h>
@@ -94,14 +92,6 @@ namespace hod::inline game
 			parent = parent->GetParent();
 		}
 		return nullptr;
-	}
-
-	uint64_t NodeComponent::GetCurrentTick() const
-	{
-		Entity* owner = GetOwner();
-		Scene*  scene = owner != nullptr ? owner->GetScene() : nullptr;
-		World*  world = scene != nullptr ? scene->GetWorld() : nullptr;
-		return world != nullptr ? world->GetChangeTick() : 0;
 	}
 
 	void NodeComponent::InvalidateWorldMatrix()

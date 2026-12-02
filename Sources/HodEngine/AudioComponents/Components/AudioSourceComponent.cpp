@@ -1,4 +1,5 @@
 #include "HodEngine/AudioComponents/Pch.hpp"
+#include "HodEngine/AudioComponents/AudioWorldSystem.hpp"
 #include "HodEngine/Audio/AudioManager.hpp"
 #include "HodEngine/Core/Reflection/ReflectionHelper.hpp"
 #include "HodEngine/AudioComponents/Components/AudioSourceComponent.hpp"
@@ -19,29 +20,36 @@ namespace hod::inline audio
 		HOD_PROPERTY(_loop);
 	}
 
+	void AudioSourceComponent::OnConstruct()
+	{
+		AudioWorldSystem::Get(*GetWorld())->AddSource(this);
+	}
+
 	void AudioSourceComponent::OnStart()
 	{
 		_playingId = AudioManager::GetInstance()->Play(_audioResource.GetResource(), _loop);
+		SynchronizeActivation(); // Started while not in effect (disabled): paused
 	}
 
-	void AudioSourceComponent::OnEnable()
+	void AudioSourceComponent::SynchronizeActivation()
 	{
 		if (_playingId != AudioManager::InvalidPlayingId)
 		{
-			AudioManager::GetInstance()->Resume(_playingId);
-		}
-	}
-
-	void AudioSourceComponent::OnDisable()
-	{
-		if (_playingId != AudioManager::InvalidPlayingId)
-		{
-			AudioManager::GetInstance()->Pause(_playingId);
+			if (IsEnabledInHierarchy())
+			{
+				AudioManager::GetInstance()->Resume(_playingId);
+			}
+			else
+			{
+				AudioManager::GetInstance()->Pause(_playingId);
+			}
 		}
 	}
 
 	void AudioSourceComponent::OnDestruct()
 	{
+		AudioWorldSystem::Get(*GetWorld())->RemoveSource(this);
+
 		if (_playingId != AudioManager::InvalidPlayingId)
 		{
 			AudioManager::GetInstance()->Stop(_playingId);

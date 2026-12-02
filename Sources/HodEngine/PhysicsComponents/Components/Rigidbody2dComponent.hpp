@@ -66,9 +66,7 @@ namespace hod::inline physics
 		void OnConstruct() override;
 		void OnAwake() override;
 		void OnStart() override;
-		void OnEnable() override;
 		void OnFixedUpdate() override;
-		void OnDisable() override;
 		void OnDestruct() override;
 
 		/// @brief Teleports its body where its node is: to call after moving the node of a kinematic body somewhere else (a respawn, a portal),
@@ -101,8 +99,9 @@ namespace hod::inline physics
 		void SetFreezePositionY(bool freeze);
 		bool GetFreezePositionY() const;
 
+		// The orders to its body (and what is read from it): effective at once, its pending activation synchronized first
 		void    SetVelocity(const Vector2& velocity);
-		Vector2 GetVelocity() const;
+		Vector2 GetVelocity();
 
 		void AddForce(const Vector2& force);
 		void AddImpulse(const Vector2& impulse);
@@ -114,10 +113,20 @@ namespace hod::inline physics
 		Event<const TriggerEvent&>& GetOnTriggerExitEvent();
 
 	private:
+		friend class PhysicsWorldSystem;
+
 		void GetNodeTransform(Vector2& position, float& rotation) const;
 
+		/// @brief Its body in the physics while it is in effect, placed on its node when it comes back. Called by the PhysicsWorldSystem
+		/// @param tick From World::AdvanceChangeTick
+		void SynchronizeActivation(uint64_t tick);
+		/// @brief Its own now, without waiting for the PhysicsWorldSystem: before an order to its body, ignored by a disabled one
+		void SynchronizePendingActivation();
+
 	private:
-		Body* _body = nullptr;
+		Body*    _body = nullptr;
+		/// @brief Its own last synchronization (World::AdvanceChangeTick): an order synchronizes its body alone
+		uint64_t _activationSyncTick = 0;
 
 		Mode  _mode = Mode::Static;
 		float _gravityScale = 1.0f;

@@ -130,7 +130,7 @@ namespace hod::inline renderer
 			if (entity->IsActiveInHierarchy() == true)
 			{
 				RendererComponent* rendererComponent = entity->GetComponent<RendererComponent>();
-				if (rendererComponent != nullptr)
+				if (rendererComponent != nullptr && rendererComponent->IsEnabledInHierarchy())
 				{
 					rendererComponent->PushRenderCommand(renderView);
 				}

@@ -340,28 +340,44 @@ namespace hod::inline game
 			{
 				if (entity->GetActive())
 				{
-					if (entity->GetScene()->GetWorld()->GetEditorPlaying())
-					{
-						entity->Awake();
-					}
-					entity->Enable();
+					entity->Activate();
 				}
-				else if (entity->IsActiveInHierarchy())
+				else
 				{
 					entity->Disable();
+					entity->Deactivate();
 				}
 			}
 		}
 
+		if (GetWorld()->GetEditorPlaying() == false)
+		{
+			return;
+		}
+
+		// Play: each step for all the roots before the next
 		for (const auto& entityPair : _entities)
 		{
 			Entity* entity = entityPair.second;
 			if (entity->GetParent() == nullptr && entity->GetActive())
 			{
-				if (entity->GetScene()->GetWorld()->GetEditorPlaying())
-				{
-					entity->Start();
-				}
+				entity->Awake();
+			}
+		}
+		for (const auto& entityPair : _entities)
+		{
+			Entity* entity = entityPair.second;
+			if (entity->GetParent() == nullptr && entity->GetActive())
+			{
+				entity->Enable();
+			}
+		}
+		for (const auto& entityPair : _entities)
+		{
+			Entity* entity = entityPair.second;
+			if (entity->GetParent() == nullptr && entity->GetActive())
+			{
+				entity->Start();
 			}
 		}
 	}

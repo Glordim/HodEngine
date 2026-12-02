@@ -26,10 +26,16 @@ namespace hod::inline audio
 		void				operator=(const AudioSourceComponent&) = delete;
 		void				operator=(AudioSourceComponent&&) = delete;
 
+		void				OnConstruct() override;
 		void				OnStart() override;
-		void				OnEnable() override;
-		void				OnDisable() override;
 		void				OnDestruct() override;
+
+	private:
+
+		friend class AudioWorldSystem;
+
+		/// @brief Its sound paused while it isn't in effect (nothing plays in the editor: started by OnStart)
+		void				SynchronizeActivation();
 
 	private:
 

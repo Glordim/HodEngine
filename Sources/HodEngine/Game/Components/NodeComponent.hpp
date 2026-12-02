@@ -44,8 +44,6 @@ namespace hod::inline game
 
 		/// @brief Its closest ancestor node (the entities without a node in between skipped), nullptr for none
 		NodeComponent*			FindParentNode() const;
-		/// @brief Its world's current tick, 0 out of a world
-		uint64_t				GetCurrentTick() const;
 
 		/// @brief Its world matrix and its descendants' are computed again, changed at the current tick
 		void					InvalidateWorldMatrix();
