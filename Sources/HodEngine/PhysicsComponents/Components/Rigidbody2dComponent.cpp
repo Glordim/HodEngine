@@ -53,6 +53,7 @@ namespace hod::inline physics
 		system->RemoveRigidbody(this);
 		system->GetPhysicsWorld()->DeleteBody(_body);
 		_body = nullptr;
+		_activationSyncTick = 0; // Constructed again (in another world?): its ticks start over
 	}
 
 	/// @brief

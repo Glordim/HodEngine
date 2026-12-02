@@ -215,6 +215,8 @@ namespace hod::inline game
 		void Disable();
 		void Deactivate();
 		void Destruct();
+		/// @brief Its subtree destructed, back to not constructed (see Component::ResetLifecycle)
+		void ResetLifecycle();
 
 	private:
 		String _name;

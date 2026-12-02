@@ -38,12 +38,14 @@ namespace hod::inline game
 		bool SerializeInDocument(DocumentNode& documentNode);
 		bool DeserializeFromDocument(const DocumentNode& documentNode);
 
+		/// @brief Activated at once in a world, only added to it otherwise (see World::AddScene)
 		Entity* CreateEntity(const std::string_view& name = "");
+		/// @brief Ends the life of the entity and its descendants, and deletes them
 		void    DestroyEntity(Entity* entity);
 		Entity* FindEntity(uint64_t entityId);
 
-		Scene* Clone(World* newWorld);
-		void   Clear();
+		/// @brief A copy of its entities, in no world
+		Scene* Clone();
 		/// @brief Destructs and deletes all its entities (as its destruction does), the scene left empty
 		void   DestroyEntities();
 
@@ -62,7 +64,6 @@ namespace hod::inline game
 		/// removed...), changed by Entity::SetSiblingIndex. What it serializes, in that order (see SerializeInDocument)
 		Vector<Entity*> GetRootEntities() const;
 
-		void ProcessActivation();
 		void Update(float deltaTime);
 		void FixedUpdate();
 
@@ -76,11 +77,29 @@ namespace hod::inline game
 			return _nextLocalId;
 		}
 
-		void   SetWorld(World* world);
+		/// @brief The world it is added to (World::AddScene), nullptr otherwise: its entities are constructed only there
 		World* GetWorld() const;
 
 	private:
 		friend class Entity; // Keeps _rootEntities up to date (SetParent, SetScene, SetSiblingIndex)
+		friend class World;  // Adds and removes it (SetWorld, ProcessActivation, EndEntitiesLife)
+
+		void SetWorld(World* world);
+		/// @brief Its entities not constructed yet constructed, then in effect, then in play awaked, enabled, started: each step for all
+		/// of them before the next. In a world only
+		void ProcessActivation();
+		enum class PlayStep : uint8_t
+		{
+			Awake,
+			Enable,
+			Start,
+		};
+		/// @brief One play step for its active roots and their subtrees (see ProcessActivation)
+		void ProcessPlayStep(Scene::PlayStep step);
+		/// @brief Its entities out of effect then destructed, each step for all of them before the next
+		void DestructEntities();
+		/// @brief Its entities, destructed, back to not constructed (see Component::ResetLifecycle)
+		void ResetEntitiesLifecycle();
 
 		void     AddRoot(Entity* entity);
 		void     RemoveRoot(Entity* entity);

@@ -82,16 +82,9 @@ namespace hod::inline game
 	/// @brief
 	void Scene::DestroyEntities()
 	{
+		DestructEntities();
+
 		_rootEntities.Clear(); // Not kept up to date while deleted (their parents may be deleted first)
-
-		for (const auto& entityPair : _entities)
-		{
-			if (entityPair.second->GetParent() == nullptr)
-			{
-				entityPair.second->Destruct();
-			}
-		}
-
 		for (const auto& entityPair : _entities)
 		{
 			DefaultAllocator::GetInstance().Delete(entityPair.second);
@@ -251,6 +244,8 @@ namespace hod::inline game
 		}
 		MoveRootsToEnd(OrderRootsLikeDocument(*entitiesNode, unorderedRoots));
 
+		ProcessActivation(); // In a world: loaded as one batch
+
 		return true;
 	}
 
@@ -280,20 +275,31 @@ namespace hod::inline game
 	/// @param entity
 	void Scene::DestroyEntity(Entity* entity)
 	{
-		auto it = _entities.find(entity->GetInstanceId());
-		if (it != _entities.end())
+		if (_entities.find(entity->GetInstanceId()) == _entities.end())
 		{
-			_entities.erase(it);
+			return;
+		}
 
-			entity->Destruct();
+		entity->Destruct(); // Its subtree, out of effect first
 
-			while (entity->GetChildren().Empty() == false)
+		Vector<Entity*> subtree;
+		subtree.PushBack(entity);
+		for (uint32_t index = 0; index < subtree.Size(); ++index)
+		{
+			for (Entity* child : subtree[index]->GetChildren())
 			{
-				DestroyEntity(entity->GetChild(0));
+				subtree.PushBack(child);
 			}
+		}
 
-			entity->SetParent(WeakEntity(nullptr));
-			entity->SetScene(nullptr);
+		entity->SetParent(WeakEntity(nullptr)); // Out of its parent's children
+		for (Entity* destroyed : subtree)
+		{
+			_entities.erase(destroyed->GetInstanceId());
+		}
+		for (uint32_t index = subtree.Size(); index > 0; --index)
+		{
+			DefaultAllocator::GetInstance().Delete(subtree[index - 1]); // Its children first: they still have their parent
 		}
 	}
 
@@ -311,19 +317,13 @@ namespace hod::inline game
 	}
 
 	/// @brief
-	void Scene::Clear()
-	{
-		for (auto it : _entities)
-		{
-			it.second->SetScene(nullptr);
-		}
-		_entities.clear();
-		_rootEntities.Clear();
-	}
-
-	/// @brief
 	void Scene::ProcessActivation()
 	{
+		if (_world == nullptr)
+		{
+			return;
+		}
+
 		for (const auto& entityPair : _entities)
 		{
 			Entity* entity = entityPair.second;
@@ -356,28 +356,64 @@ namespace hod::inline game
 		}
 
 		// Play: each step for all the roots before the next
+		ProcessPlayStep(PlayStep::Awake);
+		ProcessPlayStep(PlayStep::Enable);
+		ProcessPlayStep(PlayStep::Start);
+	}
+
+	void Scene::ProcessPlayStep(PlayStep step)
+	{
+		Vector<Entity*> roots;
 		for (const auto& entityPair : _entities)
 		{
-			Entity* entity = entityPair.second;
-			if (entity->GetParent() == nullptr && entity->GetActive())
+			if (entityPair.second->GetParent() == nullptr && entityPair.second->GetActive())
 			{
-				entity->Awake();
+				roots.PushBack(entityPair.second);
 			}
 		}
-		for (const auto& entityPair : _entities)
+		for (Entity* root : roots)
 		{
-			Entity* entity = entityPair.second;
-			if (entity->GetParent() == nullptr && entity->GetActive())
+			switch (step)
 			{
-				entity->Enable();
+				case PlayStep::Awake: root->Awake(); break;
+				case PlayStep::Enable: root->Enable(); break;
+				case PlayStep::Start: root->Start(); break;
 			}
 		}
+	}
+
+	void Scene::DestructEntities()
+	{
+		Vector<Entity*> roots;
 		for (const auto& entityPair : _entities)
 		{
-			Entity* entity = entityPair.second;
-			if (entity->GetParent() == nullptr && entity->GetActive())
+			if (entityPair.second->GetParent() == nullptr)
 			{
-				entity->Start();
+				roots.PushBack(entityPair.second);
+			}
+		}
+
+		for (Entity* root : roots)
+		{
+			root->Disable();
+		}
+		for (Entity* root : roots)
+		{
+			root->Deactivate();
+		}
+		for (Entity* root : roots)
+		{
+			root->Destruct();
+		}
+	}
+
+	void Scene::ResetEntitiesLifecycle()
+	{
+		for (const auto& entityPair : _entities)
+		{
+			if (entityPair.second->GetParent() == nullptr)
+			{
+				entityPair.second->ResetLifecycle();
 			}
 		}
 	}
@@ -414,10 +450,9 @@ namespace hod::inline game
 
 	/// @brief
 	/// @return
-	Scene* Scene::Clone(World* newWorld)
+	Scene* Scene::Clone()
 	{
 		Scene* clone = DefaultAllocator::GetInstance().New<Scene>();
-		clone->SetWorld(newWorld);
 
 		Document document;
 		SerializeInDocument(document.GetRootNode());

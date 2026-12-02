@@ -42,8 +42,7 @@ namespace hod::inline editor
 		_editingWorld = DefaultAllocator::GetInstance().New<game::World>();
 		_editingWorld->Init();
 		_editingWorld->SetDrawnOnMainWindow(false); // Drawn by its viewports
-		_editingWorld->AddScene(_scene);
-		_editingWorld->ProcessActication();
+		_editingWorld->AddScene(_scene); // Empty: what the tab loads in it is activated as it is deserialized
 		_world = _editingWorld;
 	}
 
@@ -142,9 +141,8 @@ namespace hod::inline editor
 		_playingWorld->SetDrawnOnMainWindow(false); // Drawn by its viewports
 		_world = _playingWorld;
 
-		_playingWorld->SetEditorPlaying(_playing);
 		_playingWorld->SetEditorPaused(_paused);
-		_playingWorld->ProcessActication();
+		_playingWorld->SetEditorPlaying(_playing); // Its copies awaked, enabled, started
 	}
 
 	/// @brief 
@@ -947,8 +945,7 @@ namespace hod::inline editor
 
 		CancelCut(); // Its entities are replaced
 		_scene->DestroyEntities();
-		bool restored = _scene->DeserializeFromDocument(document.GetRootNode());
-		_scene->ProcessActivation();
+		bool restored = _scene->DeserializeFromDocument(document.GetRootNode()); // Activated
 
 		_selection.Clear();
 		for (const Vector<uint64_t>& selectionPath : selectionPaths)

@@ -257,6 +257,13 @@ namespace hod::inline game
 		OnDestruct();
 	}
 
+	void Component::ResetLifecycle()
+	{
+		assert(_internalState == InternalState::None || _internalState == InternalState::Destructed);
+		_internalState = InternalState::None;
+		_onEnableCalled = false;
+	}
+
 	/// @brief 
 	void Component::OnConstruct()
 	{

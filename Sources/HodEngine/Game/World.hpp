@@ -41,6 +41,8 @@ namespace hod::inline game
 		bool						IsDrawnOnMainWindow() const;
 
 // todo
+		/// @brief Set to true, its entities in effect are awaked, enabled and started, then updated: the editor plays a copy of its
+		/// world (Clone), constructed in edit mode. Back to false isn't supported
 		void						SetEditorPlaying(bool editorPlaying);
 		bool						GetEditorPlaying() const;
 
@@ -50,15 +52,25 @@ namespace hod::inline game
 		void						EditorNextFrame();
 //
 
+		/// @brief Its scenes copied (not playing: see SetEditorPlaying)
 		World*						Clone();
-		void						ProcessActication();
 
 		void						Update();
 
+		/// @brief An empty scene, added to it
 		Scene*						CreateScene();
-		void						DestroyScene(Scene* pScene);
+		/// @brief Removed (see RemoveScene) and deleted. From an update (its own scene's included): deleted at the end of the frame
+		void						DestroyScene(Scene* scene);
 
+		/// @brief Its entities constructed and activated at once (in play: awaked, enabled, started), as one batch, then updated each
+		/// frame; owned by the world until removed. A scene can be loaded before (deserialized, prepared), nothing of it constructed
+		/// until then. From an update: updated from the next loop
+		/// @return false (with an error) if already in a world
 		bool						AddScene(Scene* scene);
+		/// @brief Its entities' lives ended (disabled, out of effect, destructed: their services' objects gone), the entities kept, back to
+		/// not constructed: the scene is given back as before AddScene (added again, to this world or another, they live again from their
+		/// construction). From its own update, never delete it there: DestroyScene
+		/// @return false (with an error) if not in this world
 		bool						RemoveScene(Scene* scene);
 
 		const Vector<Scene*>&		GetScenes() const;
@@ -67,6 +79,7 @@ namespace hod::inline game
 		Scene*						GetPersistentScene() const;
 
 		Entity*						CreateEntity(const std::string_view& name = "");
+		/// @brief Destroyed by its scene (Scene::DestroyEntity): its descendants too, deleted
 		void						DestroyEntity(Entity* entity);
 		
 		Entity*						FindEntity(uint64_t entityId);
@@ -93,6 +106,10 @@ namespace hod::inline game
 		void						RemoveSystem(const WorldSystemType& type);
 
 		void						UpdatePlaying(SystemTime::TimeStamp now);
+		/// @brief What its frame updates: its scenes at the time, the persistent one included (one added meanwhile waits for the next
+		/// loop, one removed is skipped, see IsUpdated)
+		Vector<Scene*>				GetUpdatedScenes() const;
+		bool						IsUpdated(const Scene* scene) const;
 
 	private:
 // todo
@@ -109,6 +126,8 @@ namespace hod::inline game
 		SystemTime::TimeStamp		_lastUpdateTimestamp = SystemTime::INVALID_TIMESTAMP;
 
 		bool						_jobInserted = false;
+		bool						_updating = false;
+		Vector<Scene*>				_scenesToDelete; // Destroyed during an update
 
 		WorldTime					_time;
 		uint64_t					_changeTick = 1;

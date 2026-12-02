@@ -15,6 +15,8 @@
 
 #include "HodEngine/Game/WorldSystem.hpp"
 
+#include <algorithm>
+
 namespace hod::inline game
 {
 	/// @brief
@@ -33,7 +35,26 @@ namespace hod::inline game
 
 	void World::SetEditorPlaying(bool editorPlaying)
 	{
-		_editorPlaying = editorPlaying;
+		if (_editorPlaying == editorPlaying)
+		{
+			return;
+		}
+		if (editorPlaying == false)
+		{
+			OUTPUT_ERROR("World: going back from play to edit isn't supported (the editor plays a copy of its world)");
+			return;
+		}
+		_editorPlaying = true;
+		_lastUpdateTimestamp = SystemTime::Now(); // Its play starts now
+
+		// Constructed in edit mode: now awaked, enabled, started, each step for all its scenes before the next
+		for (Scene::PlayStep step : {Scene::PlayStep::Awake, Scene::PlayStep::Enable, Scene::PlayStep::Start})
+		{
+			for (Scene* scene : GetUpdatedScenes())
+			{
+				scene->ProcessPlayStep(step);
+			}
+		}
 	}
 
 	/// @brief
@@ -126,11 +147,16 @@ namespace hod::inline game
 	{
 		for (Scene* scene : _scenes)
 		{
-			DefaultAllocator::GetInstance().Delete(scene);
+			DefaultAllocator::GetInstance().Delete(scene); // Its entities destructed and deleted
 		}
 		_scenes.Clear();
+		for (Scene* scene : _scenesToDelete)
+		{
+			DefaultAllocator::GetInstance().Delete(scene);
+		}
+		_scenesToDelete.Clear();
 
-		_persistanteScene->Clear();
+		_persistanteScene->DestroyEntities();
 	}
 
 	/// @brief
@@ -140,60 +166,43 @@ namespace hod::inline game
 		World* clone = DefaultAllocator::GetInstance().New<World>();
 		clone->Init();
 
-		DefaultAllocator::GetInstance().Delete(clone->_persistanteScene);
-		clone->_persistanteScene = _persistanteScene->Clone(clone);
+		Document persistentDocument;
+		_persistanteScene->SerializeInDocument(persistentDocument.GetRootNode());
+		clone->_persistanteScene->DeserializeFromDocument(persistentDocument.GetRootNode());
 
 		for (Scene* scene : _scenes)
 		{
-			Scene* sceneClone = scene->Clone(clone);
-
-			clone->AddScene(sceneClone);
+			clone->AddScene(scene->Clone());
 		}
 
 		return clone;
 	}
 
 	/// @brief
-	void World::ProcessActication()
-	{
-		_lastUpdateTimestamp = SystemTime::Now();
-
-		_persistanteScene->ProcessActivation();
-		for (Scene* scene : _scenes)
-		{
-			scene->ProcessActivation();
-		}
-	}
-
-	/// @brief
 	/// @return
 	Scene* World::CreateScene()
 	{
-		Scene* pScene = DefaultAllocator::GetInstance().New<Scene>();
-		pScene->SetWorld(this);
-
-		_scenes.push_back(pScene);
-
-		return pScene;
+		Scene* scene = DefaultAllocator::GetInstance().New<Scene>();
+		AddScene(scene);
+		return scene;
 	}
 
 	/// @brief
 	/// @param pScene
-	void World::DestroyScene(Scene* pScene)
+	void World::DestroyScene(Scene* scene)
 	{
-		auto it = _scenes.Begin();
-		auto itEnd = _scenes.End();
-		while (it != itEnd)
+		if (RemoveScene(scene) == false)
 		{
-			if (*it == pScene)
-			{
-				_scenes.Erase(it);
-				DefaultAllocator::GetInstance().Delete(pScene);
-				return;
-			}
+			return;
 		}
-
-		// Todo message not found
+		if (_updating)
+		{
+			_scenesToDelete.PushBack(scene); // Its own update may be running
+		}
+		else
+		{
+			DefaultAllocator::GetInstance().Delete(scene);
+		}
 	}
 
 	/// @brief
@@ -201,21 +210,15 @@ namespace hod::inline game
 	/// @return
 	bool World::AddScene(Scene* scene)
 	{
-		auto it = _scenes.Begin();
-		auto itEnd = _scenes.End();
-		while (it != itEnd)
+		if (scene->GetWorld() != nullptr)
 		{
-			if (*it == scene)
-			{
-				// Todo message already
-				return false;
-			}
-			++it;
+			OUTPUT_ERROR("World: the scene '{}' is in a world already", scene->GetName());
+			return false;
 		}
 
 		scene->SetWorld(this);
-
-		_scenes.push_back(scene);
+		_scenes.PushBack(scene);
+		scene->ProcessActivation();
 		return true;
 	}
 
@@ -224,22 +227,25 @@ namespace hod::inline game
 	/// @return
 	bool World::RemoveScene(Scene* scene)
 	{
-		auto it = _scenes.Begin();
-		auto itEnd = _scenes.End();
-		while (it != itEnd)
+		auto it = std::find(_scenes.Begin(), _scenes.End(), scene);
+		if (it == _scenes.End())
 		{
-			if (*it == scene)
-			{
-				_scenes.Erase(it);
-				return true;
-			}
-			++it;
+			OUTPUT_ERROR("World: the scene '{}' isn't in this world", scene->GetName());
+			return false;
 		}
 
-		scene->SetWorld(nullptr);
+		// In the world until their lives end: their services are its systems
+		scene->DestructEntities();
+		scene->ResetEntitiesLifecycle();
 
-		// Todo message not found
-		return false;
+		it = std::find(_scenes.Begin(), _scenes.End(), scene); // Again: a hook may have changed the scenes, or removed this one
+		if (it == _scenes.End())
+		{
+			return true;
+		}
+		_scenes.Erase(it);
+		scene->SetWorld(nullptr);
+		return true;
 	}
 
 	/// @brief
@@ -253,7 +259,9 @@ namespace hod::inline game
 		}
 		else
 		{
+			_updating = true;
 			UpdatePlaying(now);
+			_updating = false;
 		}
 
 		// Played or not: the editor's edits reach the services too
@@ -261,6 +269,39 @@ namespace hod::inline game
 		{
 			systemInstance._system->OnSynchronize();
 		}
+
+		for (Scene* scene : _scenesToDelete)
+		{
+			DefaultAllocator::GetInstance().Delete(scene);
+		}
+		_scenesToDelete.Clear();
+	}
+
+	Vector<Scene*> World::GetUpdatedScenes() const
+	{
+		Vector<Scene*> scenes;
+		scenes.PushBack(_persistanteScene);
+		for (Scene* scene : _scenes)
+		{
+			scenes.PushBack(scene);
+		}
+		return scenes;
+	}
+
+	bool World::IsUpdated(const Scene* scene) const
+	{
+		if (scene == _persistanteScene)
+		{
+			return true;
+		}
+		for (const Scene* added : _scenes)
+		{
+			if (added == scene)
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/// @brief Its gameplay and systems' frame
@@ -280,9 +321,12 @@ namespace hod::inline game
 
 		while (_time.ConsumeFixedStep())
 		{
-			for (Scene* scene : _scenes)
+			for (Scene* scene : GetUpdatedScenes())
 			{
-				scene->FixedUpdate();
+				if (IsUpdated(scene))
+				{
+					scene->FixedUpdate();
+				}
 			}
 			for (const SystemInstance& systemInstance : _systems)
 			{
@@ -291,9 +335,12 @@ namespace hod::inline game
 		}
 
 		float deltaTime = _time.GetDeltaTime();
-		for (Scene* scene : _scenes)
+		for (Scene* scene : GetUpdatedScenes())
 		{
-			scene->Update(deltaTime);
+			if (IsUpdated(scene))
+			{
+				scene->Update(deltaTime);
+			}
 		}
 		for (const SystemInstance& systemInstance : _systems)
 		{
@@ -341,13 +388,15 @@ namespace hod::inline game
 	/// @param entity
 	void World::DestroyEntity(Entity* entity)
 	{
-		for (Scene* scene : _scenes)
+		Scene* scene = entity->GetScene();
+		if (scene != nullptr)
 		{
 			scene->DestroyEntity(entity);
 		}
-		_persistanteScene->DestroyEntity(entity);
-
-		DefaultAllocator::GetInstance().Delete(entity);
+		else
+		{
+			DefaultAllocator::GetInstance().Delete(entity);
+		}
 	}
 
 	/// @brief

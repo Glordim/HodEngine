@@ -51,8 +51,6 @@ namespace hod::inline editor
 			{
 				return; // todo message + bool
 			}
-
-			_scene->ProcessActivation();
 		}
 	}
 

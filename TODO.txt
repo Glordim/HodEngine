@@ -143,4 +143,9 @@ Lifecycle left
 - Structural changes from a hook (destroy, SetActive, SetParent, RemoveComponent) applied at once in the middle of a batch: to defer to the end of the batch
 	- Deactivating its own entity from OnAwake: Entity::Start then asserts _active
 - OnStart is called for a component disabled during its batch (Unity calls it at its first enable)
+- Entities created or destroyed from a hook during Scene::Update/FixedUpdate change the map being gone through (unordered_map): to defer
+  as above (a scene removed or destroyed from an update is safe: World::GetUpdatedScenes / IsUpdated)
+- Scene preloading left: resolving its ResourceRef ahead (loaded today on the first GetResource, often at OnConstruct, so at AddScene),
+  constructing a big scene over several frames, deserializing on another thread (not checked to be safe)
+- Prefab::DestroyEntity / Clear leak their entities (as Scene's did)
 

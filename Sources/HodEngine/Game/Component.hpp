@@ -64,8 +64,8 @@ namespace hod::inline game
 		// OnConstruct, in effect, then in play OnAwake, OnEnable, OnStart. Out of effect: OnDisable, then not in effect anymore.
 		// Destroyed: the same, then OnDestruct.
 
-		/// @brief Once, first, in the editor and in play: its properties loaded, its RequiredComponent members filled. Creates its own
-		/// resources. The other components of the batch may not be constructed yet
+		/// @brief Once, first, in the editor and in play, only in a world (its scene added to one): its properties loaded, its
+		/// RequiredComponent members filled. Creates its own resources. The other components of the batch may not be constructed yet
 		virtual void			OnConstruct();
 		/// @brief Play only, once, at its entity's first activation: the whole batch constructed and in effect. Finds and keeps its references
 		virtual void			OnAwake();
@@ -79,7 +79,8 @@ namespace hod::inline game
 		virtual void			OnFixedUpdate();
 		/// @brief Play only, when it stops being in effect (its OnEnable called), still in effect
 		virtual void			OnDisable();
-		/// @brief Once, last, in the editor and in play: after OnDisable, not in effect anymore. Releases its own resources
+		/// @brief Once, last, in the editor and in play: after OnDisable, not in effect anymore. Releases its own resources, leaving it as
+		/// before its OnConstruct: its scene removed from its world then added to one again, it is constructed again
 		virtual void			OnDestruct();
 
 		/// @brief Added to its entity (GetOwner set), before its construction, in the editor and in play
@@ -128,6 +129,8 @@ namespace hod::inline game
 		void					Disable();
 		void					Deactivate();
 		void					Destruct();
+		/// @brief Destructed, back to not constructed: constructed again in a world (its scene removed then added again)
+		void					ResetLifecycle();
 
 	private:
 

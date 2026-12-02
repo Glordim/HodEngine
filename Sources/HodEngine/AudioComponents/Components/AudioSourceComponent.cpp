@@ -53,6 +53,7 @@ namespace hod::inline audio
 		if (_playingId != AudioManager::InvalidPlayingId)
 		{
 			AudioManager::GetInstance()->Stop(_playingId);
+			_playingId = AudioManager::InvalidPlayingId;
 		}
 	}
 }

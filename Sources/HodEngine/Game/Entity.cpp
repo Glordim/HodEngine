@@ -690,6 +690,10 @@ namespace hod::inline game
 		{
 			return; // Its end (Scene::DestroyEntity) unparents it: nothing to bring back
 		}
+		if (_scene == nullptr || _scene->GetWorld() == nullptr)
+		{
+			return; // Constructed only in a world: when its scene is added to one (World::AddScene)
+		}
 
 		Construct();
 
@@ -891,5 +895,19 @@ namespace hod::inline game
 		}
 
 		_internalState = InternalState::Destructed;
+	}
+
+	void Entity::ResetLifecycle()
+	{
+		for (Component* component : _components)
+		{
+			component->ResetLifecycle();
+		}
+		_internalState = InternalState::None;
+
+		for (const WeakEntity& child : _children)
+		{
+			child.Get()->ResetLifecycle();
+		}
 	}
 }

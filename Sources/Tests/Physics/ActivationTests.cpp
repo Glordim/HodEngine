@@ -216,6 +216,27 @@ namespace hod
 		EXPECT_FALSE(IsBodyEnabled(rigidbody));
 	}
 
+	// Its scene removed then added to another world (its ticks elsewhere): its body there in effect
+	TEST_F(PhysicsActivationTest, MovedToAnotherWorld)
+	{
+		_world->SetEditorPlaying(true);
+		Rigidbody2dComponent* rigidbody = NewBody();
+		for (int step = 0; step < 10; ++step)
+		{
+			Step();
+		}
+		ASSERT_TRUE(_world->RemoveScene(_scene));
+
+		game::World* other = DefaultAllocator::GetInstance().New<game::World>();
+		other->Init();
+		other->SetEditorPlaying(true);
+		ASSERT_TRUE(other->AddScene(_scene)); // Deletes it
+		_scene->FixedUpdate();
+		PhysicsWorldSystem::Get(*other)->OnFixedUpdate(1.0f / 60.0f);
+		EXPECT_TRUE(IsBodyEnabled(rigidbody));
+		DefaultAllocator::GetInstance().Delete(other);
+	}
+
 	// Destroyed, pending or not: forgotten by the system
 	TEST_F(PhysicsActivationTest, Destroyed)
 	{

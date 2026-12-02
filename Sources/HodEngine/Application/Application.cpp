@@ -135,9 +135,8 @@ namespace hod::inline application
 
 		_world = hod::DefaultAllocator::GetInstance().New<hod::game::World>();
 		_world->Init();
+		_world->SetEditorPlaying(true); // Before its scene: started as it is added
 		_world->AddScene(startupScene);
-		_world->SetEditorPlaying(true);
-		startupScene->ProcessActivation();
 #endif
 		return true;
 	}

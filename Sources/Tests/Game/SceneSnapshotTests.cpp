@@ -61,7 +61,6 @@ namespace hod
 		_scene->DestroyEntities();
 		EXPECT_TRUE(_scene->GetEntities().empty());
 		ASSERT_TRUE(_scene->DeserializeFromDocument(document.GetRootNode()));
-		_scene->ProcessActivation();
 
 		EXPECT_EQ(_scene->GetEntities().size(), 10u);
 		EXPECT_EQ(Write(), written);
@@ -127,6 +126,5 @@ namespace hod
 		ASSERT_EQ(roots.Size(), 2u);
 		EXPECT_EQ(roots[0], b);
 		EXPECT_EQ(roots[1], a);
-		DefaultAllocator::GetInstance().Delete(c);
 	}
 }
