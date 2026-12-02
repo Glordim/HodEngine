@@ -1,5 +1,4 @@
 #include "HodEngine/AudioComponents/Pch.hpp"
-#include "HodEngine/AudioComponents/AudioWorldSystem.hpp"
 #include "HodEngine/Audio/AudioManager.hpp"
 #include "HodEngine/Core/Reflection/ReflectionHelper.hpp"
 #include "HodEngine/AudioComponents/Components/AudioSourceComponent.hpp"
@@ -18,11 +17,6 @@ namespace hod::inline audio
 
 		HOD_PROPERTY_NAMED(_audioResource, "Audio");
 		HOD_PROPERTY(_loop);
-	}
-
-	void AudioSourceComponent::OnConstruct()
-	{
-		AudioWorldSystem::Get(*GetWorld())->AddSource(this);
 	}
 
 	void AudioSourceComponent::OnStart()
@@ -48,8 +42,6 @@ namespace hod::inline audio
 
 	void AudioSourceComponent::OnDestruct()
 	{
-		AudioWorldSystem::Get(*GetWorld())->RemoveSource(this);
-
 		if (_playingId != AudioManager::InvalidPlayingId)
 		{
 			AudioManager::GetInstance()->Stop(_playingId);

@@ -120,7 +120,8 @@ Only the data items use it so far; the others still write their type by hand, ea
 Done: the two kinds of hooks (Component.hpp). The engine's, in the editor and in play: OnConstruct/OnDestruct.
 The gameplay's, in play only: OnAwake, OnEnable/OnDisable, OnStart, OnUpdate, OnFixedUpdate.
 Done: the state (being in effect, the node's transform) has no hook, it is dated (Component::GetActivationTick, NodeComponent::GetChangedTick)
-and the services synchronize it (WorldSystem::OnSynchronize). Physics and Audio do for the activation, the transform is next (Physics)
+and the services synchronize it (WorldSystem::OnSynchronize), going through what changed only (the world's log, World::RecordChange).
+Physics and Audio do for the activation, the transform is next (Physics)
 
 Target, once Renderer/Physics/Audio hold scenes of their own (a render scene graph...)
 - Registered for its whole life: OnConstruct creates its proxy / body / emitter in its world's scene of the service (one per World: edited, playing, preview), OnDestruct removes it

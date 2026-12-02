@@ -13,14 +13,23 @@
 #include <HodEngine/GameSystems/Job/MemberFunctionJob.hpp>
 
 #include <HodEngine/Core/Time/SystemTime.hpp>
+#include <HodEngine/Core/Weakable/WeakPtr.hpp>
 
 namespace hod::inline math { struct Color; class Vector2; }
 
 namespace hod::inline game
 {
+	class Component;
 	class Scene;
 	class WorldSystem;
 	struct WorldSystemType;
+
+	/// @brief What changed of a component, in its world's log (see World::RecordChange)
+	enum class ChangeKind : uint8_t
+	{
+		Activation, ///< It started or stopped being in effect (Component::IsEnabledInHierarchy, GetActivationTick)
+		Transform,  ///< A node's world matrix: itself, an ancestor, its construction (NodeComponent::GetChangedTick)
+	};
 
 	//-----------------------------------------------------------------------------
 	//! @brief		
@@ -99,8 +108,32 @@ namespace hod::inline game
 		/// @return The tick until then, that it keeps: next time, it synchronizes what changed at a greater one (0 the first time)
 		uint64_t					AdvanceChangeTick();
 
+		/// @brief Recorded in its log, in order, for the systems reading it (WorldSystem::EnableChangeLog, ForEachChange): what mirrors
+		/// the world in a service goes through what changed only, not through all its objects. Nothing recorded without a reader. The same
+		/// component may be there several times (a change at each tick); destroyed, it is skipped. Called by Component (activation) and
+		/// NodeComponent (transform), in the editor and in play
+		void						RecordChange(Component& component, ChangeKind kind);
+		/// @brief The changes kept: not read yet by all its readers (they are dropped at the end of its frame once all have)
+		uint32_t					GetChangeLogSize() const;
+
 	private:
 		friend class WorldSystemRegistry;
+		friend class WorldSystem; // Reads its log
+
+		struct Change
+		{
+			WeakPtr<Component>	_component;
+			ChangeKind			_kind;
+		};
+
+		void						AddChangeReader(WorldSystem& reader);
+		void						RemoveChangeReader(WorldSystem& reader);
+		/// @brief The position after its last change ever recorded: a reader's cursor goes up to it
+		uint64_t					GetChangeLogEnd() const;
+		/// @return nullptr if destroyed since
+		Component*					GetChange(uint64_t position, ChangeKind& kind) const;
+		/// @brief Drops what all its readers have read
+		void						TrimChangeLog();
 
 		void						AddSystem(const WorldSystemType& type);
 		void						RemoveSystem(const WorldSystemType& type);
@@ -131,6 +164,10 @@ namespace hod::inline game
 
 		WorldTime					_time;
 		uint64_t					_changeTick = 1;
+
+		Vector<Change>				_changes;
+		uint64_t					_changesBegin = 0; // The position of _changes[0]
+		Vector<WorldSystem*>		_changeReaders;
 
 		struct SystemInstance
 		{

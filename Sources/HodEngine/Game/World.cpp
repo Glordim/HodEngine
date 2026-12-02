@@ -275,6 +275,62 @@ namespace hod::inline game
 			DefaultAllocator::GetInstance().Delete(scene);
 		}
 		_scenesToDelete.Clear();
+
+		TrimChangeLog();
+	}
+
+	void World::RecordChange(Component& component, ChangeKind kind)
+	{
+		if (_changeReaders.Empty())
+		{
+			return;
+		}
+		_changes.PushBack({WeakPtr<Component>(component), kind});
+	}
+
+	uint32_t World::GetChangeLogSize() const
+	{
+		return _changes.Size();
+	}
+
+	void World::AddChangeReader(WorldSystem& reader)
+	{
+		_changeReaders.PushBack(&reader);
+	}
+
+	void World::RemoveChangeReader(WorldSystem& reader)
+	{
+		auto it = std::find(_changeReaders.Begin(), _changeReaders.End(), &reader);
+		if (it != _changeReaders.End())
+		{
+			_changeReaders.Erase(it);
+		}
+	}
+
+	uint64_t World::GetChangeLogEnd() const
+	{
+		return _changesBegin + _changes.Size();
+	}
+
+	Component* World::GetChange(uint64_t position, ChangeKind& kind) const
+	{
+		const Change& change = _changes[static_cast<uint32_t>(position - _changesBegin)];
+		kind = change._kind;
+		return change._component.Get();
+	}
+
+	void World::TrimChangeLog()
+	{
+		uint64_t readByAll = GetChangeLogEnd();
+		for (const WorldSystem* reader : _changeReaders)
+		{
+			readByAll = Min(readByAll, reader->_changeCursor);
+		}
+		if (readByAll > _changesBegin)
+		{
+			_changes.Erase(0, static_cast<uint32_t>(readByAll - _changesBegin));
+			_changesBegin = readByAll;
+		}
 	}
 
 	Vector<Scene*> World::GetUpdatedScenes() const

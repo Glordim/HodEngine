@@ -3,8 +3,6 @@
 
 #include <HodEngine/Game/WorldSystem.hpp>
 
-#include <cstdint>
-
 namespace hod::inline audio
 {
 	class AudioSourceComponent;
@@ -13,7 +11,7 @@ namespace hod::inline audio
 	class HOD_AUDIO_COMPONENTS_API AudioWorldSystem : public game::WorldSystem
 	{
 	public:
-		using game::WorldSystem::WorldSystem;
+		explicit AudioWorldSystem(game::World& world);
 
 	public:
 		static const game::WorldSystemType& GetType();
@@ -21,14 +19,7 @@ namespace hod::inline audio
 		/// @return nullptr if the world has no sound (the Audio module isn't registered)
 		static AudioWorldSystem* Get(const game::World& world);
 
-		/// @brief From its construction to its destruction, in effect or not
-		void AddSource(AudioSourceComponent* source);
-		void RemoveSource(AudioSourceComponent* source);
-
+		/// @brief The sources that started or stopped being in effect (its world's log, World::RecordChange)
 		void OnSynchronize() override;
-
-	private:
-		Vector<AudioSourceComponent*> _sources;
-		uint64_t                      _lastSyncTick = 0;
 	};
 }

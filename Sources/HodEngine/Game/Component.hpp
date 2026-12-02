@@ -26,7 +26,9 @@ namespace hod::inline game
 	public:
 
 		Entity*					GetOwner() const;
+		/// @return nullptr without an owner or a scene
 		Scene*					GetScene() const;
+		/// @return nullptr without an owner, a scene or a world (see World::AddScene)
 		World*					GetWorld() const;
 
 		// The components of its entity (see Entity): null without an owner
@@ -131,6 +133,8 @@ namespace hod::inline game
 		void					Destruct();
 		/// @brief Destructed, back to not constructed: constructed again in a world (its scene removed then added again)
 		void					ResetLifecycle();
+		/// @brief Dated (GetActivationTick), in its world's log (World::RecordChange)
+		void					RecordActivationChange();
 
 	private:
 

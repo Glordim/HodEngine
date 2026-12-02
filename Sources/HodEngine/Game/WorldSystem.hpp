@@ -3,10 +3,15 @@
 
 #include <HodEngine/Core/Vector.hpp>
 
+#include <cstdint>
+#include <functional>
+
 namespace hod::inline game
 {
+	class Component;
 	class World;
 	class WorldSystem;
+	enum class ChangeKind : uint8_t;
 
 	/// @brief A kind of WorldSystem, registered by a runtime module (see GameRegistrar::RegisterWorldSystem): each World gets one
 	/// instance of every registered type, the existing worlds included, in the registration order (the modules' order: dependencies first),
@@ -24,7 +29,7 @@ namespace hod::inline game
 		explicit WorldSystem(World& world);
 		WorldSystem(const WorldSystem&) = delete;
 		WorldSystem(WorldSystem&&) = delete;
-		virtual ~WorldSystem() = default;
+		virtual ~WorldSystem();
 
 		WorldSystem& operator=(const WorldSystem&) = delete;
 		WorldSystem& operator=(WorldSystem&&) = delete;
@@ -42,8 +47,20 @@ namespace hod::inline game
 
 		World& GetWorld() const;
 
+	protected:
+		/// @brief Its world's changes kept for it from now on (World::RecordChange): in the constructor of a system mirroring the world in
+		/// its service. Read with ForEachChange
+		void EnableChangeLog();
+		/// @brief The changes recorded since its last call, in order: a component may come several times, one destroyed since is skipped.
+		/// Those recorded by function are for its next call
+		void ForEachChange(const std::function<void(Component& component, ChangeKind kind)>& function);
+
 	private:
-		World& _world;
+		friend class World; // Its cursor, for the log's trim
+
+		World&   _world;
+		bool     _readsChangeLog = false;
+		uint64_t _changeCursor = 0; // In its world's log (World::GetChangeLogEnd)
 	};
 
 	/// @brief The registered WorldSystemType, and the live worlds they are instantiated in

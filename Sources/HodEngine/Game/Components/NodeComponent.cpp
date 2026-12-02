@@ -2,6 +2,7 @@
 #include "HodEngine/Game/Components/NodeComponent.hpp"
 
 #include "HodEngine/Game/Entity.hpp"
+#include "HodEngine/Game/World.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitHide.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitIcon.hpp"
 #include <HodEngine/ImGui/Font/IconsMaterialDesignIcons.h>
@@ -107,6 +108,10 @@ namespace hod::inline game
 		}
 		_worldMatrixDirty = true;
 		_changedTick = tick;
+		if (World* world = GetWorld())
+		{
+			world->RecordChange(*this, ChangeKind::Transform);
+		}
 
 		if (GetOwner() != nullptr)
 		{

@@ -28,6 +28,38 @@ namespace hod::inline game
 	{
 	}
 
+	WorldSystem::~WorldSystem()
+	{
+		if (_readsChangeLog)
+		{
+			_world.RemoveChangeReader(*this);
+		}
+	}
+
+	void WorldSystem::EnableChangeLog()
+	{
+		if (_readsChangeLog == false)
+		{
+			_readsChangeLog = true;
+			_changeCursor = _world.GetChangeLogEnd();
+			_world.AddChangeReader(*this);
+		}
+	}
+
+	void WorldSystem::ForEachChange(const std::function<void(Component& component, ChangeKind kind)>& function)
+	{
+		uint64_t end = _world.GetChangeLogEnd();
+		for (; _changeCursor < end; ++_changeCursor)
+		{
+			ChangeKind kind;
+			Component* component = _world.GetChange(_changeCursor, kind);
+			if (component != nullptr)
+			{
+				function(*component, kind);
+			}
+		}
+	}
+
 	/// @brief
 	/// @param fixedDeltaTime
 	void WorldSystem::OnFixedUpdate(float fixedDeltaTime)

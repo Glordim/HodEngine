@@ -4,7 +4,6 @@
 
 #include <HodEngine/Game/World.hpp>
 
-#include <algorithm>
 
 namespace hod::inline audio
 {
@@ -16,35 +15,26 @@ namespace hod::inline audio
 		return type;
 	}
 
+	AudioWorldSystem::AudioWorldSystem(game::World& world)
+	: game::WorldSystem(world)
+	{
+		EnableChangeLog();
+	}
+
 	AudioWorldSystem* AudioWorldSystem::Get(const game::World& world)
 	{
 		return static_cast<AudioWorldSystem*>(world.FindSystem(GetType()));
 	}
 
-	void AudioWorldSystem::AddSource(AudioSourceComponent* source)
-	{
-		_sources.PushBack(source);
-	}
-
-	void AudioWorldSystem::RemoveSource(AudioSourceComponent* source)
-	{
-		auto it = std::find(_sources.Begin(), _sources.End(), source);
-		if (it != _sources.End())
-		{
-			_sources.Erase(it);
-		}
-	}
-
 	void AudioWorldSystem::OnSynchronize()
 	{
-		uint64_t tick = GetWorld().AdvanceChangeTick();
-		for (AudioSourceComponent* source : _sources)
-		{
-			if (source->GetActivationTick() > _lastSyncTick)
+		ForEachChange(
+			[](Component& component, ChangeKind kind)
 			{
-				source->SynchronizeActivation();
-			}
-		}
-		_lastSyncTick = tick;
+				if (kind == ChangeKind::Activation && component.GetReflectionDescriptorV().IsCompatible(AudioSourceComponent::GetReflectionDescriptor()))
+				{
+					static_cast<AudioSourceComponent&>(component).SynchronizeActivation(); // Several times: the same state
+				}
+			});
 	}
 }

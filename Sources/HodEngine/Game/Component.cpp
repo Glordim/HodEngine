@@ -88,14 +88,16 @@ namespace hod::inline game
 	/// @return 
 	Scene* Component::GetScene() const
 	{
-		return _owner->GetScene();
+		Entity* owner = GetOwner();
+		return owner != nullptr ? owner->GetScene() : nullptr;
 	}
 
 	/// @brief 
 	/// @return 
 	World* Component::GetWorld() const
 	{
-		return _owner->GetScene()->GetWorld();
+		Scene* scene = GetScene();
+		return scene != nullptr ? scene->GetWorld() : nullptr;
 	}
 
 	/// @brief 
@@ -149,6 +151,16 @@ namespace hod::inline game
 		return _enabledInHierarchy;
 	}
 
+	void Component::RecordActivationChange()
+	{
+		World* world = GetWorld();
+		if (world != nullptr)
+		{
+			_activationTick = world->GetChangeTick();
+			world->RecordChange(*this, ChangeKind::Activation);
+		}
+	}
+
 	uint64_t Component::GetActivationTick() const
 	{
 		return _activationTick;
@@ -156,9 +168,7 @@ namespace hod::inline game
 
 	uint64_t Component::GetCurrentTick() const
 	{
-		Entity* owner = GetOwner();
-		Scene*  scene = owner != nullptr ? owner->GetScene() : nullptr;
-		World*  world = scene != nullptr ? scene->GetWorld() : nullptr;
+		World* world = GetWorld();
 		return world != nullptr ? world->GetChangeTick() : 0;
 	}
 
@@ -198,7 +208,7 @@ namespace hod::inline game
 			return;
 		}
 		_enabledInHierarchy = true;
-		_activationTick = GetCurrentTick();
+		RecordActivationChange();
 	}
 
 	/// @brief Play only: once in effect and awaked (never in the editor, where nothing is awaked), once until Disable
@@ -242,7 +252,7 @@ namespace hod::inline game
 		}
 		Disable(); // The gameplay first: its OnDisable sees its services still ready
 		_enabledInHierarchy = false;
-		_activationTick = GetCurrentTick();
+		RecordActivationChange();
 	}
 
 	/// @brief Whatever its state (awaked, started): out of effect first

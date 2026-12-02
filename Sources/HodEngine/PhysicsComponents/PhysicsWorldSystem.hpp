@@ -9,7 +9,7 @@ namespace hod::inline physics
 	class World;
 
 	/// @brief The physics simulation of a game::World: steps its physics World each fixed step, after the scenes' FixedUpdate. Reflects the
-	/// rigidbodies being in effect or not into it, before each step and each frame (World::AdvanceChangeTick)
+	/// rigidbodies being in effect or not into it, before each step and each frame: those changed only (its world's log, World::RecordChange)
 	class HOD_PHYSICS_COMPONENTS_API PhysicsWorldSystem : public game::WorldSystem
 	{
 	public:
@@ -27,15 +27,10 @@ namespace hod::inline physics
 
 		World* GetPhysicsWorld() const;
 
-		/// @brief From its construction to its destruction, in effect or not
-		void AddRigidbody(Rigidbody2dComponent* rigidbody);
-		void RemoveRigidbody(Rigidbody2dComponent* rigidbody);
-
 		void OnFixedUpdate(float fixedDeltaTime) override;
 		void OnSynchronize() override;
 
 	private:
-		World*                        _physicsWorld = nullptr;
-		Vector<Rigidbody2dComponent*> _rigidbodies;
+		World* _physicsWorld = nullptr;
 	};
 }

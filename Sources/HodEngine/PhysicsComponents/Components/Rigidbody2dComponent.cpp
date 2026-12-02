@@ -49,9 +49,7 @@ namespace hod::inline physics
 	/// @brief
 	void Rigidbody2dComponent::OnDestruct()
 	{
-		PhysicsWorldSystem* system = PhysicsWorldSystem::Get(*GetWorld());
-		system->RemoveRigidbody(this);
-		system->GetPhysicsWorld()->DeleteBody(_body);
+		PhysicsWorldSystem::GetPhysicsWorld(*GetWorld())->DeleteBody(_body);
 		_body = nullptr;
 		_activationSyncTick = 0; // Constructed again (in another world?): its ticks start over
 	}
@@ -68,9 +66,7 @@ namespace hod::inline physics
 		Vector2 position = Vector2::Zero;
 		float   rotation = 0.0f;
 
-		PhysicsWorldSystem* system = PhysicsWorldSystem::Get(*GetWorld());
-		system->AddRigidbody(this);
-		_body = system->GetPhysicsWorld()->CreateBody(modeToTypeMapping[std::to_underlying(_mode)], position, rotation);
+		_body = PhysicsWorldSystem::GetPhysicsWorld(*GetWorld())->CreateBody(modeToTypeMapping[std::to_underlying(_mode)], position, rotation);
 		_body->SetUserData(this);
 		_body->SetMoveEventCallback(
 			[this](const Vector2& position, float rotation)

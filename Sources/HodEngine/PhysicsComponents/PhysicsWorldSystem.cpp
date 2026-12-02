@@ -6,7 +6,6 @@
 
 #include <HodEngine/Game/World.hpp>
 
-#include <algorithm>
 
 namespace hod::inline physics
 {
@@ -16,6 +15,7 @@ namespace hod::inline physics
 	: game::WorldSystem(world)
 	, _physicsWorld(Physics::GetInstance()->CreateWorld())
 	{
+		EnableChangeLog();
 	}
 
 	/// @brief
@@ -69,23 +69,13 @@ namespace hod::inline physics
 	void PhysicsWorldSystem::OnSynchronize()
 	{
 		uint64_t tick = GetWorld().AdvanceChangeTick();
-		for (Rigidbody2dComponent* rigidbody : _rigidbodies)
-		{
-			rigidbody->SynchronizeActivation(tick);
-		}
-	}
-
-	void PhysicsWorldSystem::AddRigidbody(Rigidbody2dComponent* rigidbody)
-	{
-		_rigidbodies.PushBack(rigidbody);
-	}
-
-	void PhysicsWorldSystem::RemoveRigidbody(Rigidbody2dComponent* rigidbody)
-	{
-		auto it = std::find(_rigidbodies.Begin(), _rigidbodies.End(), rigidbody);
-		if (it != _rigidbodies.End())
-		{
-			_rigidbodies.Erase(it);
-		}
+		ForEachChange(
+			[tick](Component& component, ChangeKind kind)
+			{
+				if (kind == ChangeKind::Activation && component.GetReflectionDescriptorV().IsCompatible(Rigidbody2dComponent::GetReflectionDescriptor()))
+				{
+					static_cast<Rigidbody2dComponent&>(component).SynchronizeActivation(tick);
+				}
+			});
 	}
 }

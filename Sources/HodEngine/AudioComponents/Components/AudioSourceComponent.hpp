@@ -26,7 +26,6 @@ namespace hod::inline audio
 		void				operator=(const AudioSourceComponent&) = delete;
 		void				operator=(AudioSourceComponent&&) = delete;
 
-		void				OnConstruct() override;
 		void				OnStart() override;
 		void				OnDestruct() override;
 
