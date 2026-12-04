@@ -29,7 +29,7 @@ namespace hod::inline physics
 
 			Vector2	_origin = Vector2::Zero;
 			Vector2	_size = Vector2::One;
-			float	_angle = 0.0f;
+			float	_angle = 0.0f; // In degrees
 		};
 
 	public:
@@ -45,6 +45,8 @@ namespace hod::inline physics
 	public:
 
 		void			OnStart() override;
+
+		void			GetGeometry(const ShapeTransform& transform, ColliderGeometry& geometry) const override;
 
 		void			ClearAllShapes();
 

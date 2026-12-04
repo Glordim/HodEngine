@@ -9,7 +9,10 @@
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitCategory.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitDescription.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitIcon.hpp"
+#include <HodEngine/Core/Math.hpp>
 #include <HodEngine/ImGui/Font/IconsMaterialDesignIcons.h>
+
+#include <cmath>
 
 namespace hod::inline physics
 {
@@ -83,5 +86,14 @@ namespace hod::inline physics
 	float CircleCollider2dComponent::GetRadius() const
 	{
 		return _radius;
+	}
+
+	/// @brief
+	void CircleCollider2dComponent::GetGeometry(const ShapeTransform& transform, ColliderGeometry& geometry) const
+	{
+		ColliderGeometry::Circle circle;
+		circle._center = transform.Apply(_offset);
+		circle._radius = _radius * Max(std::abs(transform._scale.GetX()), std::abs(transform._scale.GetY()));
+		geometry._circles.PushBack(circle);
 	}
 }

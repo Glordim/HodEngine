@@ -9,7 +9,10 @@
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitCategory.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitDescription.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitIcon.hpp"
+#include <HodEngine/Core/Math.hpp>
 #include <HodEngine/ImGui/Font/IconsMaterialDesignIcons.h>
+
+#include <cmath>
 
 namespace hod::inline physics
 {
@@ -135,5 +138,22 @@ namespace hod::inline physics
 	const Vector<MultiShapeCollider2dComponent::BoxShape>& MultiShapeCollider2dComponent::GetBoxShapes() const
 	{
 		return _boxes;
+	}
+
+	/// @brief
+	void MultiShapeCollider2dComponent::GetGeometry(const ShapeTransform& transform, ColliderGeometry& geometry) const
+	{
+		float circleScale = Max(std::abs(transform._scale.GetX()), std::abs(transform._scale.GetY()));
+		for (const CircleShape& circle : _circles)
+		{
+			geometry._circles.PushBack({transform.Apply(circle._origin), circle._radius * circleScale});
+		}
+		for (const BoxShape& boxShape : _boxes)
+		{
+			ColliderGeometry::Box box;
+			box._center = transform.Apply(boxShape._origin);
+			transform.ApplyToBox(boxShape._size, boxShape._angle, box._size, box._rotation);
+			geometry._boxes.PushBack(box);
+		}
 	}
 }

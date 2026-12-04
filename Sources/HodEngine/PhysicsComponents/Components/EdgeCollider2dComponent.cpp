@@ -9,7 +9,10 @@
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitCategory.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitDescription.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitIcon.hpp"
+#include <HodEngine/Core/Math.hpp>
 #include <HodEngine/ImGui/Font/IconsMaterialDesignIcons.h>
+
+#include <cmath>
 
 namespace hod::inline physics
 {
@@ -82,5 +85,11 @@ namespace hod::inline physics
 	const Vector2& EdgeCollider2dComponent::GetEnd() const
 	{
 		return _end;
+	}
+
+	/// @brief
+	void EdgeCollider2dComponent::GetGeometry(const ShapeTransform& transform, ColliderGeometry& geometry) const
+	{
+		geometry._edges.PushBack({transform.Apply(_start), transform.Apply(_end)});
 	}
 }

@@ -9,7 +9,10 @@
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitCategory.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitDescription.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitIcon.hpp"
+#include <HodEngine/Core/Math.hpp>
 #include <HodEngine/ImGui/Font/IconsMaterialDesignIcons.h>
+
+#include <cmath>
 
 namespace hod::inline physics
 {
@@ -102,5 +105,14 @@ namespace hod::inline physics
 	float BoxCollider2dComponent::GetRotation() const
 	{
 		return _rotation;
+	}
+
+	/// @brief
+	void BoxCollider2dComponent::GetGeometry(const ShapeTransform& transform, ColliderGeometry& geometry) const
+	{
+		ColliderGeometry::Box box;
+		box._center = transform.Apply(_offset);
+		transform.ApplyToBox(_size, _rotation, box._size, box._rotation);
+		geometry._boxes.PushBack(box);
 	}
 }

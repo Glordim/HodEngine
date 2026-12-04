@@ -1,21 +1,12 @@
 #include "HodEngine/PhysicsEditor/Pch.hpp"
 #include <HodEngine/Core/Module.hpp>
 
-#include "HodEngine/PhysicsEditor/ComponentGizmo/BoxCollider2dGizmo.hpp"
-#include "HodEngine/PhysicsEditor/ComponentGizmo/CapsuleCollider2dGizmo.hpp"
-#include "HodEngine/PhysicsEditor/ComponentGizmo/CircleCollider2dGizmo.hpp"
-#include "HodEngine/PhysicsEditor/ComponentGizmo/EdgeCollider2dGizmo.hpp"
-#include "HodEngine/PhysicsEditor/ComponentGizmo/MultiShapeCollider2dGizmo.hpp"
+#include "HodEngine/PhysicsEditor/ComponentGizmo/Collider2dGizmo.hpp"
 
 #include <HodEngine/Editor/EditorRegistrar.hpp>
 #include <HodEngine/GameEditor/EntityBasedTabEditor/ViewportDebugView.hpp>
 #include <HodEngine/GameEditor/GameEditorRegistrar.hpp>
 
-#include <HodEngine/PhysicsComponents/Components/BoxCollider2dComponent.hpp>
-#include <HodEngine/PhysicsComponents/Components/CapsuleCollider2dComponent.hpp>
-#include <HodEngine/PhysicsComponents/Components/CircleCollider2dComponent.hpp>
-#include <HodEngine/PhysicsComponents/Components/EdgeCollider2dComponent.hpp>
-#include <HodEngine/PhysicsComponents/Components/MultiShapeCollider2dComponent.hpp>
 #include <HodEngine/PhysicsComponents/Components/Rigidbody2dComponent.hpp>
 
 #include <HodEngine/Game/Entity.hpp>
@@ -180,11 +171,7 @@ namespace hod::inline physics
 	HOD_STARTUP_MODULE(PhysicsEditor, registration)
 	{
 		GameEditorRegistrar gameEditorRegistrar(registration);
-		gameEditorRegistrar.RegisterComponentGizmo<BoxCollider2dGizmo>();
-		gameEditorRegistrar.RegisterComponentGizmo<CircleCollider2dGizmo>();
-		gameEditorRegistrar.RegisterComponentGizmo<CapsuleCollider2dGizmo>();
-		gameEditorRegistrar.RegisterComponentGizmo<EdgeCollider2dGizmo>();
-		gameEditorRegistrar.RegisterComponentGizmo<MultiShapeCollider2dGizmo>();
+		gameEditorRegistrar.RegisterComponentGizmo<Collider2dGizmo>(); // Every collider type
 		gameEditorRegistrar.RegisterViewportDebugView(GetPhysicsViewportDebugViewType());
 		return true;
 	}

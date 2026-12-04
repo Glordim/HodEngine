@@ -26,6 +26,8 @@ namespace hod::inline physics
 
 		void			OnStart() override;
 
+		void			GetGeometry(const ShapeTransform& transform, ColliderGeometry& geometry) const override;
+
 		void			SetStart(const Vector2& start);
 		const Vector2&	GetStart() const;
 
