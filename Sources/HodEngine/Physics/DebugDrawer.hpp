@@ -26,35 +26,32 @@ namespace hod::inline physics
 		virtual void Point(const Vector2& position, float pixelSize, const Color& color) = 0;
 	};
 
-	/// @brief The debug view of a physics World: its shapes, joints... (see the flags), given to a DebugDrawTarget
+	/// @brief The debug view of a World (its own, World::GetDebugDrawer): its shapes, joints... (see the flags), given to a
+	/// DebugDrawTarget
 	class HOD_PHYSICS_API DebugDrawer
 	{
 	public:
-
 		struct Flag
 		{
-			Flag(const char* label, uint32_t value)
-			: _label(label)
-			, _value(value)
-			{
-
-			}
-
 			const char* _label = nullptr;
-			uint32_t _value = 0;
+			uint32_t    _value = 0;
 		};
 
 	public:
-										DebugDrawer() = default;
-		virtual							~DebugDrawer() = default;
+		/// @brief The debug view of its world, as it is now, into target
+		void Draw(DebugDrawTarget& target) const;
 
-	public:
+		static const Vector<Flag>& GetAvailableFlags();
+		void                       SetFlags(uint32_t flags);
+		uint32_t                   GetFlags() const;
 
-		/// @brief The debug view of world, as it is now, into target
-		virtual void						Draw(World* world, DebugDrawTarget& target) = 0;
+	private:
+		friend class World;
 
-		virtual const Vector<Flag>&	GetAvailableFlags() const = 0;
-		virtual void						SetFlags(uint32_t flags) = 0;
-		virtual uint32_t					GetFlags() const = 0;
+		explicit DebugDrawer(const World& world);
+
+	private:
+		const World& _world;
+		uint32_t            _flags = 1 << 0; // Shapes
 	};
 }

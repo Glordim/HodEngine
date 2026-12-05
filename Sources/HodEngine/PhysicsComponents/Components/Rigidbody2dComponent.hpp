@@ -7,15 +7,9 @@
 #include "HodEngine/Game/Component.hpp"
 #include "HodEngine/Game/RequiredComponent.hpp"
 #include "HodEngine/PhysicsComponents/Components/CollisionEvent.hpp"
+#include <HodEngine/Physics/Body.hpp>
 
 #include "HodEngine/Core/Vector.hpp"
-
-namespace hod::inline physics
-{
-	class Body;
-	struct Collision;
-	class Collider;
-}
 
 namespace hod::inline game
 {
@@ -68,7 +62,8 @@ namespace hod::inline physics
 		/// kinematic one without pushing what is on the way (a respawn, a portal)
 		void TeleportToNode();
 
-		Body* GetInternalBody() const;
+		/// @return Its body, invalid while it isn't constructed
+		Body GetInternalBody() const;
 
 		void SetMode(Mode mode);
 		Mode GetMode() const;
@@ -130,8 +125,12 @@ namespace hod::inline physics
 		/// @brief Its node, in its node's parent's space, where the simulation moved its dynamic body
 		void WriteBackToNode(const Vector2& position, float rotation);
 
+		/// @brief One of its colliders' events (after the collider's own). Called by the PhysicsWorldSystem
+		void EmitCollision(const CollisionEvent& event, bool enter);
+		void EmitTrigger(const TriggerEvent& event, bool enter);
+
 	private:
-		Body*    _body = nullptr;
+		Body     _body;
 		/// @brief Its own last synchronization (World::AdvanceChangeTick): an order synchronizes its body alone
 		uint64_t _activationSyncTick = 0;
 		bool     _movedThisStep = false;    // A kinematic body moving over the step to come

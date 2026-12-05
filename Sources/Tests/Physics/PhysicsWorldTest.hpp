@@ -2,7 +2,6 @@
 #include <gtest/gtest.h>
 
 #include <HodEngine/Physics/Body.hpp>
-#include <HodEngine/Physics/Physics.hpp>
 #include <HodEngine/PhysicsComponents/Components/BoxCollider2dComponent.hpp>
 #include <HodEngine/PhysicsComponents/Components/Rigidbody2dComponent.hpp>
 #include <HodEngine/PhysicsComponents/PhysicsWorldSystem.hpp>
@@ -24,7 +23,6 @@ namespace hod
 		void SetUp() override
 		{
 			FrameSequencer::CreateInstance(); // For World::Init
-			ASSERT_TRUE(Physics::CreatePhysicsInstance()->Init());
 			ASSERT_TRUE(WorldSystemRegistry::Register(PhysicsWorldSystem::GetType()));
 			_world = DefaultAllocator::GetInstance().New<game::World>();
 			_world->Init();
@@ -36,7 +34,6 @@ namespace hod
 		{
 			DefaultAllocator::GetInstance().Delete(_world);
 			WorldSystemRegistry::Unregister(PhysicsWorldSystem::GetType());
-			Physics::DestroyPhysicsInstance();
 			FrameSequencer::DestroyInstance();
 		}
 
@@ -60,11 +57,11 @@ namespace hod
 		/// @brief An order straight to the body, nothing synchronized: a disabled one ignores it
 		static bool IsBodyEnabled(Rigidbody2dComponent* rigidbody)
 		{
-			Body*   body = rigidbody->GetInternalBody();
-			Vector2 velocity = body->GetVelocity();
-			body->SetVelocity(Vector2(3.0f, 0.0f));
-			bool enabled = body->GetVelocity().GetX() == 3.0f;
-			body->SetVelocity(velocity);
+			Body    body = rigidbody->GetInternalBody();
+			Vector2 velocity = body.GetVelocity();
+			body.SetVelocity(Vector2(3.0f, 0.0f));
+			bool enabled = body.GetVelocity().GetX() == 3.0f;
+			body.SetVelocity(velocity);
 			return enabled;
 		}
 

@@ -12,7 +12,6 @@
 #include <HodEngine/Game/Entity.hpp>
 #include <HodEngine/Game/Scene.hpp>
 #include <HodEngine/Game/World.hpp>
-#include <HodEngine/Physics/DebugDrawer.hpp>
 #include <HodEngine/PhysicsComponents/PhysicsWorldSystem.hpp>
 #include <HodEngine/Physics/World.hpp>
 
@@ -36,12 +35,12 @@ namespace hod::inline physics
 		public:
 			void Draw(renderer::RenderView& renderView, game::World& world, uint32_t sortingOrder) override
 			{
-				World* physicsWorld = PhysicsWorldSystem::GetPhysicsWorld(world);
+				physics::World* physicsWorld = PhysicsWorldSystem::GetPhysicsWorld(world);
 				if (physicsWorld != nullptr)
 				{
 					// The bodies follow the nodes edited meanwhile: PhysicsWorldSystem::OnSynchronize, each frame
 					_shapes.Clear();
-					physicsWorld->GetDebugDrawer()->Draw(physicsWorld, *this);
+					physicsWorld->GetDebugDrawer().Draw(*this);
 					renderer::ShapeDrawer::Draw(renderView, _shapes, sortingOrder);
 				}
 			}
@@ -99,16 +98,16 @@ namespace hod::inline physics
 		/// @brief Its draw flags
 		void DrawPhysicsDebugViewSettings(game::World& world)
 		{
-			World* physicsWorld = PhysicsWorldSystem::GetPhysicsWorld(world);
+			physics::World* physicsWorld = PhysicsWorldSystem::GetPhysicsWorld(world);
 			if (physicsWorld == nullptr)
 			{
 				ImGui::TextDisabled("No physics in this world");
 				return;
 			}
 
-			DebugDrawer* physicsDebugDrawer = physicsWorld->GetDebugDrawer();
-			uint32_t                   flags = physicsDebugDrawer->GetFlags();
-			for (const DebugDrawer::Flag& flag : physicsDebugDrawer->GetAvailableFlags())
+			DebugDrawer& physicsDebugDrawer = physicsWorld->GetDebugDrawer();
+			uint32_t     flags = physicsDebugDrawer.GetFlags();
+			for (const DebugDrawer::Flag& flag : DebugDrawer::GetAvailableFlags())
 			{
 				bool enabled = flags & flag._value;
 				if (ImGui::Checkbox(flag._label, &enabled))
@@ -121,7 +120,7 @@ namespace hod::inline physics
 					{
 						flags &= ~(flag._value);
 					}
-					physicsDebugDrawer->SetFlags(flags);
+					physicsDebugDrawer.SetFlags(flags);
 				}
 			}
 		}

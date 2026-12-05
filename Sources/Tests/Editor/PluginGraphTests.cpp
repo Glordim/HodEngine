@@ -272,9 +272,8 @@ namespace hod
 			}
 		}
 		ASSERT_NE(physics, nullptr);
-		ASSERT_EQ(physics->_runtimeModules.Size(), 2u);
-		EXPECT_EQ(physics->_runtimeModules[0], String("Physics"));
-		EXPECT_EQ(physics->_runtimeModules[1], String("PhysicsComponents"));
+		ASSERT_EQ(physics->_runtimeModules.Size(), 1u); // Its base, Physics, has nothing to start
+		EXPECT_EQ(physics->_runtimeModules[0], String("PhysicsComponents"));
 
 		if (ownsFileSystem)
 		{

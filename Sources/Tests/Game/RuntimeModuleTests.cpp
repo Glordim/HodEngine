@@ -147,12 +147,13 @@ namespace hod
 		Path modulesDirectory = FileSystem::GetExecutablePath().ParentPath();
 		ModuleHost host;
 
-		// A real one: Physics, a plugin base (it starts the physics engine, doesn't need Game)
-		EXPECT_TRUE(host.Load("Physics", modulesDirectory / "Physics"));
+		// A real one: PhysicsComponents, a plugin's Components layer (its components and world system through the registrars)
+		EXPECT_TRUE(host.Load("PhysicsComponents", modulesDirectory / "PhysicsComponents"));
 		EXPECT_EQ(host.GetModuleCount(), 1u);
 
-		// Not kept: a library without the entry point (Core isn't a module), one that doesn't exist
+		// Not kept: a library without the entry point (Core, Physics: nothing to start), one that doesn't exist
 		EXPECT_FALSE(host.Load("Core", modulesDirectory / "Core"));
+		EXPECT_FALSE(host.Load("Physics", modulesDirectory / "Physics"));
 		EXPECT_FALSE(host.Load("Missing", modulesDirectory / "NoSuchModule"));
 		EXPECT_EQ(host.GetModuleCount(), 1u);
 

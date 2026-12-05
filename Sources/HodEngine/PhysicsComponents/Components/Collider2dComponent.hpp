@@ -5,16 +5,11 @@
 #include "HodEngine/Game/RequiredComponent.hpp"
 #include "HodEngine/PhysicsComponents/Components/CollisionEvent.hpp"
 #include "HodEngine/Core/Event.hpp"
+#include <HodEngine/Physics/Body.hpp>
+#include <HodEngine/Physics/Shape.hpp>
 #include "HodEngine/Math/Vector2.hpp"
 
 #include "HodEngine/Core/Vector.hpp"
-
-namespace hod::inline physics
-{
-	class Body;
-	class Collider;
-	struct Collision;
-}
 
 namespace hod::inline game
 {
@@ -126,7 +121,7 @@ namespace hod::inline physics
 		/// @return Its shapes are on its entity's static body: no Rigidbody2d on it or above
 		bool						IsOnImplicitBody() const;
 		/// @return Its shapes in its body, empty if they are on none
-		const Vector<Collider*>&	GetInternalShapes() const;
+		const Vector<Shape>&		GetInternalShapes() const;
 
 		/// @brief Its shapes from its properties, through transform: what its body gets (its node's space to its body's, see
 		/// SynchronizeShapes), what its gizmo draws (to the world), the same
@@ -155,19 +150,17 @@ namespace hod::inline physics
 		void			SynchronizeShapes();
 		/// @brief Its geometry put on its body
 		/// @param toBody Its node's space to its body's
-		void			BuildShapes(Body& body, const ShapeTransform& toBody);
+		void			BuildShapes(Body body, const ShapeTransform& toBody);
 		/// @brief One of its shapes, created on its body by BuildShapes: its own from now on (removed with the others), its material set
-		void			AddShape(Collider* shape);
+		void			AddShape(Shape shape);
 		/// @brief Its shapes removed from its body
 		void			RemoveShapes();
 		/// @brief Its body deleted with its shapes (its Rigidbody2d destructed): on none now, put on another one at the next synchronization
 		void			ForgetShapes();
 
-		/// @brief A contact of a body (a Rigidbody2d's, an implicit one), its event emitted by its collider there then by bodyEvent (its
-		/// Rigidbody2d's, nullptr for an implicit body)
-		static void		EmitCollision(const Body& body, const Collision& collision, bool enter, Event<const CollisionEvent&>* bodyEvent);
-		/// @param collider On the body the event is for
-		static void		EmitTrigger(const Collider& collider, const Collider& other, bool enter, Event<const TriggerEvent&>* bodyEvent);
+		/// @brief Its own event (its Rigidbody2d's after it). Called by the PhysicsWorldSystem
+		void			EmitCollision(const CollisionEvent& event, bool enter);
+		void			EmitTrigger(const TriggerEvent& event, bool enter);
 
 	protected:
 
@@ -179,7 +172,7 @@ namespace hod::inline physics
 
 	private:
 
-		Vector<Collider*>				_shapes;
+		Vector<Shape>					_shapes;
 		WeakPtr<Rigidbody2dComponent>	_rigidbody;
 		ShapeTransform					_toBody;
 		bool							_shapesDirty = true;

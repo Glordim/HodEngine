@@ -101,7 +101,7 @@ namespace hod
 		rigidbody->GetComponent<Node2dComponent>()->SetPosition(Vector2(2.0f, 0.0f));
 		Step();
 		EXPECT_TRUE(IsBodyEnabled(rigidbody));
-		EXPECT_NEAR(rigidbody->GetInternalBody()->GetPosition().GetX(), 2.0f, 0.01f);
+		EXPECT_NEAR(rigidbody->GetInternalBody().GetPosition().GetX(), 2.0f, 0.01f);
 	}
 
 	// Pooled: released then taken again in the same frame, it starts over where its node is now

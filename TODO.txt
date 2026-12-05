@@ -88,13 +88,27 @@ Display name, description, category and icon only serve the editor, but stay dec
 
 ---------
 
+# Physics: next
+
+Done: Physics is concrete over Box2D (no backend interface: physics::World, Body and Shape opaque handles, a WorldListener), Box2D in
+none of its headers, nothing to start (not a runtime module)
+- PhysicsSettings (project settings): gravity, substeps (hard coded in physics::World's constructor: -9.8, 4)
+- Queries: raycast, overlap, shape cast (Physics: shapes; PhysicsComponents: Collider2dComponent with point and normal)
+- Layers: a list of layers and a collision matrix in the settings, a layer per collider, the queries' filter
+- One material for every collider: bounciness on all (only CircleCollider2dComponent has it, "tmp"), maybe a physics material asset
+- Box2D's global settings, before the first world (Physics a runtime module again then, its startup): b2SetAllocator (Box2D's memory
+  through the engine's memory manager, tracked), b2SetAssertFcn (its asserts to the engine's assert and log)
+- Later: joints, Box2D's multithreaded step on the job system (b2WorldDef workerCount, enqueueTask)
+
+---------
+
 # Physics: colliders without a Rigidbody2d (Unity's way)
 
 Done: without a Rigidbody2d on its entity or above, a collider is on its entity's static body (implicit, PhysicsWorldSystem, shared by
 the entity's colliders, teleported when its node changes); a Rigidbody2d added or removed moves them; the collisions and triggers are
 the collider's events too (its Rigidbody2d's for all its colliders), the other side's Rigidbody2d through GetRigidbody (nullptr without)
 A shape destroyed (a collider rebuilt, removed, its body deleted) sends the exits of what it touches at once, both sides there
-(Box2dWorld::EndTouchesOf); the events of a step skip the shapes destroyed meanwhile (by a callback before)
+(physics::World::EndTouchesOf); the events of a step skip the shapes destroyed meanwhile (by a callback before)
 Left
 - A callback destroying a shape whose enter is still to come in the same step: its exit sent, then its enter skipped (an exit without
   an enter for the other side)
@@ -135,7 +149,7 @@ Physics and Audio do for the activation, Physics for the transform (see Rigidbod
 PhysicsWorldSystem, in the editor too, see Collider2dComponent). Left: interpolation of the poses between two steps (the bodies drawn at
 the last step's); MultiShapeCollider2dComponent's shapes edited in the inspector (_circles, _boxes: no set method, so no
 RecordPropertiesChange, see "Reflection: a set method for the array properties") are seen at its next rebuild only; a box turned in a node with a non-uniform scale is a parallelogram, approximated
-by a box (ShapeTransform::ApplyToBox: AddConvexShape isn't implemented)
+by a box (ShapeTransform::ApplyToBox; Body::AddConvexShape exists now: a ColliderGeometry polygon would give it exactly)
 
 Target, once Renderer/Physics/Audio hold scenes of their own (a render scene graph...)
 - Registered for its whole life: OnConstruct creates its proxy / body / emitter in its world's scene of the service (one per World: edited, playing, preview), OnDestruct removes it

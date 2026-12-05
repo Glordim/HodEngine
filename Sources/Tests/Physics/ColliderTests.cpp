@@ -1,7 +1,5 @@
 #include "PhysicsWorldTest.hpp"
 
-#include <HodEngine/Physics/Collider.hpp>
-#include <HodEngine/Physics/DebugDrawer.hpp>
 #include <HodEngine/Physics/World.hpp>
 #include <HodEngine/PhysicsComponents/Components/CapsuleCollider2dComponent.hpp>
 #include <HodEngine/PhysicsComponents/Components/CircleCollider2dComponent.hpp>
@@ -82,7 +80,7 @@ namespace hod
 		{
 			physics::World* physicsWorld = PhysicsWorldSystem::GetPhysicsWorld(*_world);
 			ShapesTarget target;
-			physicsWorld->GetDebugDrawer()->Draw(physicsWorld, target);
+			physicsWorld->GetDebugDrawer().Draw(target);
 			return target;
 		}
 
@@ -139,7 +137,7 @@ namespace hod
 		ShapesTarget drawn = Draw();
 		ASSERT_EQ(drawn._polygons.size(), 1u);
 		ExpectBounds(drawn._polygons[0], 0.0f, -2.0f, 2.0f, 2.0f);
-		EXPECT_EQ(rigidbody->GetInternalBody()->GetShapes().Size(), 1u);
+		EXPECT_EQ(rigidbody->GetInternalBody().GetShapeCount(), 1u);
 	}
 
 	// Its rotation in degrees, its node's scale applied
@@ -170,7 +168,7 @@ namespace hod
 		ShapesTarget drawn = Draw();
 		ASSERT_EQ(drawn._polygons.size(), 1u);
 		ExpectBounds(drawn._polygons[0], 9.5f, 2.0f, 10.5f, 4.0f);
-		EXPECT_EQ(rigidbody->GetInternalBody()->GetShapes().Size(), 1u);
+		EXPECT_EQ(rigidbody->GetInternalBody().GetShapeCount(), 1u);
 
 		// Moved in its body's space: built again there
 		GetNode(child->GetComponent<BoxCollider2dComponent>())->SetPosition(Vector2(0.0f, 0.0f));
@@ -188,8 +186,8 @@ namespace hod
 		Entity*               child = NewChild(rigidbody->GetOwner(), Vector2(0.0f, 3.0f));
 		child->AddComponent<CircleCollider2dComponent>();
 		Step();
-		const Collider* own = GetBox(rigidbody)->GetInternalShapes()[0];
-		const Collider* childs = child->GetComponent<CircleCollider2dComponent>()->GetInternalShapes()[0];
+		Shape own = GetBox(rigidbody)->GetInternalShapes()[0];
+		Shape childs = child->GetComponent<CircleCollider2dComponent>()->GetInternalShapes()[0];
 
 		rigidbody->SetVelocity(Vector2(6.0f, 3.0f));
 		for (int step = 0; step < 10; ++step)
@@ -244,12 +242,12 @@ namespace hod
 
 		GetBox(rigidbody)->SetEnabled(false);
 		_world->Update();
-		EXPECT_EQ(rigidbody->GetInternalBody()->GetShapes().Size(), 0u);
+		EXPECT_EQ(rigidbody->GetInternalBody().GetShapeCount(), 0u);
 		EXPECT_EQ(GetBox(rigidbody)->GetRigidbody(), nullptr);
 
 		GetBox(rigidbody)->SetEnabled(true);
 		_world->Update();
-		EXPECT_EQ(rigidbody->GetInternalBody()->GetShapes().Size(), 1u);
+		EXPECT_EQ(rigidbody->GetInternalBody().GetShapeCount(), 1u);
 	}
 
 	// A Rigidbody2d added after its colliders takes them; removed, they go to the one above
@@ -264,14 +262,14 @@ namespace hod
 		Rigidbody2dComponent* own = child->AddComponent<Rigidbody2dComponent>();
 		_world->Update();
 		EXPECT_EQ(collider->GetRigidbody(), own);
-		EXPECT_EQ(own->GetInternalBody()->GetShapes().Size(), 1u);
-		EXPECT_EQ(parent->GetInternalBody()->GetShapes().Size(), 1u); // Its own box only
+		EXPECT_EQ(own->GetInternalBody().GetShapeCount(), 1u);
+		EXPECT_EQ(parent->GetInternalBody().GetShapeCount(), 1u); // Its own box only
 
 		ASSERT_TRUE(child->RemoveComponent(own));
 		EXPECT_EQ(collider->GetRigidbody(), nullptr); // Its body deleted with its shapes
 		_world->Update();
 		EXPECT_EQ(collider->GetRigidbody(), parent);
-		EXPECT_EQ(parent->GetInternalBody()->GetShapes().Size(), 2u);
+		EXPECT_EQ(parent->GetInternalBody().GetShapeCount(), 2u);
 	}
 
 	// Its scene removed from its world then added again: its shapes built again on the new body
@@ -326,7 +324,7 @@ namespace hod
 		_world->Update();
 		ASSERT_EQ(box->GetInternalShapes().Size(), 1u);
 		ASSERT_EQ(circle->GetInternalShapes().Size(), 1u);
-		EXPECT_EQ(box->GetInternalShapes()[0]->GetBody(), circle->GetInternalShapes()[0]->GetBody());
+		EXPECT_EQ(box->GetInternalShapes()[0].GetBody(), circle->GetInternalShapes()[0].GetBody());
 
 		ASSERT_TRUE(entity->RemoveComponent(box));
 		_world->Update();
@@ -612,7 +610,7 @@ namespace hod
 
 		collider->ClearAllShapes();
 		_world->Update();
-		EXPECT_EQ(rigidbody->GetInternalBody()->GetShapes().Size(), 0u);
+		EXPECT_EQ(rigidbody->GetInternalBody().GetShapeCount(), 0u);
 	}
 
 	// Its height along its y axis, turned by its rotation

@@ -11,7 +11,7 @@ namespace hod
 	protected:
 		static Vector2 GetBodyPosition(Rigidbody2dComponent* rigidbody)
 		{
-			return rigidbody->GetInternalBody()->GetPosition();
+			return rigidbody->GetInternalBody().GetPosition();
 		}
 
 		static Node2dComponent* GetNode(Rigidbody2dComponent* rigidbody)
@@ -46,10 +46,10 @@ namespace hod
 		GetNode(rigidbody)->SetPosition(Vector2(1.0f, 0.0f));
 		Step();
 		EXPECT_NEAR(GetBodyPosition(rigidbody).GetX(), 1.0f, 0.001f);
-		EXPECT_NEAR(rigidbody->GetInternalBody()->GetVelocity().GetX(), 60.0f, 0.01f);
+		EXPECT_NEAR(rigidbody->GetInternalBody().GetVelocity().GetX(), 60.0f, 0.01f);
 
 		Step();
-		EXPECT_EQ(rigidbody->GetInternalBody()->GetVelocity().GetX(), 0.0f);
+		EXPECT_EQ(rigidbody->GetInternalBody().GetVelocity().GetX(), 0.0f);
 		EXPECT_NEAR(GetBodyPosition(rigidbody).GetX(), 1.0f, 0.001f);
 	}
 
@@ -105,7 +105,7 @@ namespace hod
 		_world->Update();
 		EXPECT_NEAR(GetBodyPosition(dynamic).GetX(), 3.0f, 0.001f);
 		EXPECT_NEAR(GetBodyPosition(kinematic).GetX(), 4.0f, 0.001f);
-		EXPECT_EQ(kinematic->GetInternalBody()->GetVelocity().GetX(), 0.0f); // Teleported, not moving
+		EXPECT_EQ(kinematic->GetInternalBody().GetVelocity().GetX(), 0.0f); // Teleported, not moving
 	}
 
 	TEST_F(PhysicsTransformTest, PausedTeleports)

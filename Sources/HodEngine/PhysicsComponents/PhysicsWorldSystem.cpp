@@ -2,9 +2,6 @@
 #include "HodEngine/PhysicsComponents/Components/Collider2dComponent.hpp"
 #include "HodEngine/PhysicsComponents/Components/Rigidbody2dComponent.hpp"
 #include "HodEngine/PhysicsComponents/PhysicsWorldSystem.hpp"
-#include "HodEngine/Physics/Body.hpp"
-#include "HodEngine/Physics/Physics.hpp"
-#include "HodEngine/Physics/World.hpp"
 
 #include <HodEngine/Game/Components/NodeComponent.hpp>
 #include <HodEngine/Game/Entity.hpp>
@@ -17,16 +14,15 @@ namespace hod::inline physics
 	/// @param world
 	PhysicsWorldSystem::PhysicsWorldSystem(game::World& world)
 	: game::WorldSystem(world)
-	, _physicsWorld(Physics::GetInstance()->CreateWorld())
 	{
+		_physicsWorld.SetListener(this);
 		EnableChangeLog();
 	}
 
 	/// @brief
 	PhysicsWorldSystem::~PhysicsWorldSystem()
 	{
-		// Its implicit bodies with it
-		DefaultAllocator::GetInstance().Delete(_physicsWorld);
+		// Its implicit bodies with its physics::World
 	}
 
 	/// @brief
@@ -50,15 +46,15 @@ namespace hod::inline physics
 	/// @brief
 	/// @param world
 	/// @return
-	World* PhysicsWorldSystem::GetPhysicsWorld(const game::World& world)
+	physics::World* PhysicsWorldSystem::GetPhysicsWorld(const game::World& world)
 	{
 		PhysicsWorldSystem* system = Get(world);
-		return system != nullptr ? system->_physicsWorld : nullptr;
+		return system != nullptr ? &system->_physicsWorld : nullptr;
 	}
 
 	/// @brief
 	/// @return
-	World* PhysicsWorldSystem::GetPhysicsWorld() const
+	physics::World& PhysicsWorldSystem::GetPhysicsWorld()
 	{
 		return _physicsWorld;
 	}
@@ -68,7 +64,7 @@ namespace hod::inline physics
 	void PhysicsWorldSystem::OnFixedUpdate(float fixedDeltaTime)
 	{
 		Synchronize(fixedDeltaTime);
-		_physicsWorld->Update(fixedDeltaTime);
+		_physicsWorld.Step(fixedDeltaTime);
 	}
 
 	void PhysicsWorldSystem::OnSynchronize()
@@ -145,7 +141,7 @@ namespace hod::inline physics
 						auto it = _implicitBodies.find(component.GetOwner());
 						if (it != _implicitBodies.end())
 						{
-							PlaceImplicitBody(*it->second._body, static_cast<NodeComponent&>(component));
+							PlaceImplicitBody(it->second._body, static_cast<NodeComponent&>(component));
 						}
 					}
 
@@ -196,29 +192,24 @@ namespace hod::inline physics
 		_movingKinematics = std::move(moving);
 	}
 
-	Body& PhysicsWorldSystem::AcquireImplicitBody(const Entity& entity, NodeComponent& node)
+	Body PhysicsWorldSystem::AcquireImplicitBody(const Entity& entity, NodeComponent& node)
 	{
 		ImplicitBody& implicitBody = _implicitBodies[&entity];
-		if (implicitBody._body == nullptr)
+		if (implicitBody._body.IsValid() == false)
 		{
-			Body* body = _physicsWorld->CreateBody(Body::Type::Static, Vector2::Zero, 0.0f);
-			body->SetMoveEventCallback([](const Vector2&, float) {}); // Static
-			body->SetCollisionEnterCallback([body](const Collision& collision) { Collider2dComponent::EmitCollision(*body, collision, true, nullptr); });
-			body->SetCollisionExitCallback([body](const Collision& collision) { Collider2dComponent::EmitCollision(*body, collision, false, nullptr); });
-			body->SetTriggerEnterCallback([](const Collider& collider, const Collider& other) { Collider2dComponent::EmitTrigger(collider, other, true, nullptr); });
-			body->SetTriggerExitCallback([](const Collider& collider, const Collider& other) { Collider2dComponent::EmitTrigger(collider, other, false, nullptr); });
-			PlaceImplicitBody(*body, node);
-			body->SetEnabled(true);
-			implicitBody._body = body;
+			// No user data: no Rigidbody2d, its colliders' events only
+			implicitBody._body = _physicsWorld.CreateBody(Body::Type::Static, Vector2::Zero, 0.0f);
+			PlaceImplicitBody(implicitBody._body, node);
+			implicitBody._body.SetEnabled(true);
 		}
 		++implicitBody._colliderCount;
-		return *implicitBody._body;
+		return implicitBody._body;
 	}
 
-	Body* PhysicsWorldSystem::FindImplicitBody(const Entity& entity) const
+	Body PhysicsWorldSystem::FindImplicitBody(const Entity& entity) const
 	{
 		auto it = _implicitBodies.find(&entity);
-		return it != _implicitBodies.end() ? it->second._body : nullptr;
+		return it != _implicitBodies.end() ? it->second._body : Body();
 	}
 
 	void PhysicsWorldSystem::ReleaseImplicitBody(const Entity& entity)
@@ -226,8 +217,9 @@ namespace hod::inline physics
 		auto it = _implicitBodies.find(&entity);
 		if (it != _implicitBodies.end() && --it->second._colliderCount == 0)
 		{
-			_physicsWorld->DeleteBody(it->second._body);
+			Body body = it->second._body;
 			_implicitBodies.erase(it);
+			body.Destroy(); // Its shapes gone already
 		}
 	}
 
@@ -238,9 +230,81 @@ namespace hod::inline physics
 		return matrix;
 	}
 
-	void PhysicsWorldSystem::PlaceImplicitBody(Body& body, NodeComponent& node)
+	void PhysicsWorldSystem::PlaceImplicitBody(Body body, NodeComponent& node)
 	{
 		ShapeTransform transform = ShapeTransform::FromMatrix(GetImplicitBodyMatrix(node));
-		body.SetTransform(transform._position, transform._rotation, Vector2::One);
+		body.SetTransform(transform._position, transform._rotation);
+	}
+
+	void PhysicsWorldSystem::OnBodyMoved(Body body, const Vector2& position, float rotation)
+	{
+		if (Rigidbody2dComponent* rigidbody = static_cast<Rigidbody2dComponent*>(body.GetUserData()))
+		{
+			rigidbody->WriteBackToNode(position, rotation);
+		}
+	}
+
+	void PhysicsWorldSystem::OnContactBegin(const Contact& contact)
+	{
+		DispatchContact(contact, true);
+	}
+
+	void PhysicsWorldSystem::OnContactEnd(const Contact& contact)
+	{
+		DispatchContact(contact, false);
+	}
+
+	void PhysicsWorldSystem::OnTriggerBegin(const TriggerOverlap& overlap)
+	{
+		DispatchTrigger(overlap._trigger, overlap._visitor, true);
+		DispatchTrigger(overlap._visitor, overlap._trigger, true);
+	}
+
+	void PhysicsWorldSystem::OnTriggerEnd(const TriggerOverlap& overlap)
+	{
+		DispatchTrigger(overlap._trigger, overlap._visitor, false);
+		DispatchTrigger(overlap._visitor, overlap._trigger, false);
+	}
+
+	void PhysicsWorldSystem::DispatchContact(const Contact& contact, bool enter)
+	{
+		DispatchCollision(contact._shapeA, contact._shapeB, contact._normal, enter);
+		DispatchCollision(contact._shapeB, contact._shapeA, -contact._normal, enter);
+	}
+
+	void PhysicsWorldSystem::DispatchCollision(Shape shape, Shape other, const Vector2& normal, bool enter)
+	{
+		// Checked each time: a callback before may have destroyed a side
+		if (shape.IsValid() == false || other.IsValid() == false)
+		{
+			return;
+		}
+
+		CollisionEvent event;
+		event._collider = static_cast<Collider2dComponent*>(shape.GetUserData());
+		event._other = static_cast<Collider2dComponent*>(other.GetUserData());
+		event._normal = normal;
+		event._collider->EmitCollision(event, enter);
+		if (Rigidbody2dComponent* rigidbody = static_cast<Rigidbody2dComponent*>(shape.GetBody().GetUserData()))
+		{
+			rigidbody->EmitCollision(event, enter);
+		}
+	}
+
+	void PhysicsWorldSystem::DispatchTrigger(Shape shape, Shape other, bool enter)
+	{
+		if (shape.IsValid() == false || other.IsValid() == false)
+		{
+			return;
+		}
+
+		TriggerEvent event;
+		event._collider = static_cast<Collider2dComponent*>(shape.GetUserData());
+		event._other = static_cast<Collider2dComponent*>(other.GetUserData());
+		event._collider->EmitTrigger(event, enter);
+		if (Rigidbody2dComponent* rigidbody = static_cast<Rigidbody2dComponent*>(shape.GetBody().GetUserData()))
+		{
+			rigidbody->EmitTrigger(event, enter);
+		}
 	}
 }

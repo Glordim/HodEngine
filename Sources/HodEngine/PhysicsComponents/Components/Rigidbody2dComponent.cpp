@@ -9,7 +9,6 @@
 #include <HodEngine/Math/Math.hpp>
 #include <HodEngine/Math/Vector4.hpp>
 #include <HodEngine/Physics/Body.hpp>
-#include <HodEngine/Physics/Collider.hpp>
 #include <HodEngine/Physics/World.hpp>
 #include <HodEngine/PhysicsComponents/PhysicsWorldSystem.hpp>
 
@@ -50,7 +49,9 @@ namespace hod::inline physics
 	/// @brief
 	void Rigidbody2dComponent::OnDestruct()
 	{
-		// Its body deleted with their shapes
+		// Its body deleted with their shapes: the exits of what they touch sent first, its colliders still on it
+		_body.Destroy();
+		_body = Body();
 		Vector<WeakPtr<Collider2dComponent>> colliders = std::move(_colliders);
 		_colliders.Clear();
 		for (const WeakPtr<Collider2dComponent>& collider : colliders)
@@ -60,9 +61,6 @@ namespace hod::inline physics
 				collider.Get()->ForgetShapes();
 			}
 		}
-
-		PhysicsWorldSystem::GetPhysicsWorld(*GetWorld())->DeleteBody(_body);
-		_body = nullptr;
 		_activationSyncTick = 0; // Constructed again (in another world?): its ticks start over
 	}
 
@@ -75,42 +73,15 @@ namespace hod::inline physics
 			Body::Type::Dynamic,
 		};
 
-		Vector2 position = Vector2::Zero;
-		float   rotation = 0.0f;
-
-		_body = PhysicsWorldSystem::GetPhysicsWorld(*GetWorld())->CreateBody(modeToTypeMapping[std::to_underlying(_mode)], position, rotation);
-		_body->SetUserData(this);
-		_body->SetMoveEventCallback(
-			[this](const Vector2& position, float rotation)
-			{
-				WriteBackToNode(position, rotation);
-			});
-		_body->SetCollisionEnterCallback(
-			[this](const Collision& collision)
-			{
-				Collider2dComponent::EmitCollision(*_body, collision, true, &_onCollisionEnterEvent);
-			});
-		_body->SetCollisionExitCallback(
-			[this](const Collision& collision)
-			{
-				Collider2dComponent::EmitCollision(*_body, collision, false, &_onCollisionExitEvent);
-			});
-		_body->SetTriggerEnterCallback(
-			[this](const Collider& collider, const Collider& other)
-			{
-				Collider2dComponent::EmitTrigger(collider, other, true, &_onTriggerEnterEvent);
-			});
-		_body->SetTriggerExitCallback(
-			[this](const Collider& collider, const Collider& other)
-			{
-				Collider2dComponent::EmitTrigger(collider, other, false, &_onTriggerExitEvent);
-			});
+		// Its events and its moves given by the PhysicsWorldSystem (its user data)
+		_body = PhysicsWorldSystem::GetPhysicsWorld(*GetWorld())->CreateBody(modeToTypeMapping[std::to_underlying(_mode)], Vector2::Zero, 0.0f);
+		_body.SetUserData(this);
 
 		SetMode(GetMode());
 		SetGravityScale(GetGravityScale());
 		SetFixedRotation(GetFixedRotation());
 		SetContinuousCollision(GetContinuousCollision());
-		_body->SetFreezePosition(_freezePositionX, _freezePositionY);
+		_body.SetFreezePosition(_freezePositionX, _freezePositionY);
 	}
 
 	/// @brief
@@ -119,7 +90,7 @@ namespace hod::inline physics
 	/// @brief
 	void Rigidbody2dComponent::OnStart()
 	{
-		_body->SetType(_body->GetType());
+		_body.SetType(_body.GetType());
 	}
 
 	void Rigidbody2dComponent::SynchronizeActivation(uint64_t tick)
@@ -127,11 +98,11 @@ namespace hod::inline physics
 		if (GetActivationTick() > _activationSyncTick)
 		{
 			// Disabled first in any case: stopped then started again since, it starts over (no velocity, its contacts ended)
-			_body->SetEnabled(false);
+			_body.SetEnabled(false);
 			if (IsEnabledInHierarchy())
 			{
 				PlaceOnNode();
-				_body->SetEnabled(true);
+				_body.SetEnabled(true);
 			}
 		}
 		_activationSyncTick = tick;
@@ -139,7 +110,7 @@ namespace hod::inline physics
 
 	void Rigidbody2dComponent::SynchronizePendingActivation()
 	{
-		if (_body != nullptr && GetActivationTick() > _activationSyncTick)
+		if (_body.IsValid() && GetActivationTick() > _activationSyncTick)
 		{
 			SynchronizeActivation(GetWorld()->AdvanceChangeTick());
 		}
@@ -147,7 +118,7 @@ namespace hod::inline physics
 
 	bool Rigidbody2dComponent::SynchronizeTransform(bool simulating, float timeStep)
 	{
-		if (_body == nullptr || IsEnabledInHierarchy() == false)
+		if (_body.IsValid() == false || IsEnabledInHierarchy() == false)
 		{
 			return false; // Placed when it comes back in effect (SynchronizeActivation)
 		}
@@ -162,7 +133,7 @@ namespace hod::inline physics
 			Vector2 position;
 			float   rotation = 0.0f;
 			GetNodeTransform(position, rotation);
-			_body->MoveTo(position, rotation, timeStep);
+			_body.MoveTo(position, rotation, timeStep);
 			return true;
 		}
 		return false; // Dynamic: moved by the simulation only (its own write back included)
@@ -170,12 +141,12 @@ namespace hod::inline physics
 
 	void Rigidbody2dComponent::StopKinematic(float timeStep)
 	{
-		if (_body != nullptr && _mode == Mode::Kinematic && IsEnabledInHierarchy())
+		if (_body.IsValid() && _mode == Mode::Kinematic && IsEnabledInHierarchy())
 		{
 			Vector2 position;
 			float   rotation = 0.0f;
 			GetNodeTransform(position, rotation);
-			_body->MoveTo(position, rotation, timeStep);
+			_body.MoveTo(position, rotation, timeStep);
 		}
 	}
 
@@ -213,21 +184,21 @@ namespace hod::inline physics
 	{
 		Vector2 position;
 		float   rotation = 0.0f;
-		if (_body != nullptr)
+		if (_body.IsValid())
 		{
 			GetNodeTransform(position, rotation);
-			_body->SetTransform(position, rotation, Vector2::One);
+			_body.SetTransform(position, rotation);
 			if (_mode == Mode::Kinematic)
 			{
 				// Its velocity was only to reach its node (see SynchronizeTransform): there already, it stops
-				_body->MoveTo(position, rotation, GetWorld()->GetTime().GetFixedTimestep());
+				_body.MoveTo(position, rotation, GetWorld()->GetTime().GetFixedTimestep());
 			}
 		}
 	}
 
 	/// @brief
 	/// @return
-	Body* Rigidbody2dComponent::GetInternalBody() const
+	Body Rigidbody2dComponent::GetInternalBody() const
 	{
 		return _body;
 	}
@@ -246,7 +217,7 @@ namespace hod::inline physics
 	void Rigidbody2dComponent::SetMode(Mode mode)
 	{
 		_mode = mode;
-		if (_body != nullptr)
+		if (_body.IsValid())
 		{
 			static Body::Type modeToTypeMapping[static_cast<uint32_t>(Mode::Count)] = {
 				Body::Type::Static,
@@ -254,7 +225,7 @@ namespace hod::inline physics
 				Body::Type::Dynamic,
 			};
 
-			_body->SetType(modeToTypeMapping[std::to_underlying(_mode)]);
+			_body.SetType(modeToTypeMapping[std::to_underlying(_mode)]);
 		}
 	}
 
@@ -270,9 +241,9 @@ namespace hod::inline physics
 	void Rigidbody2dComponent::SetGravityScale(float gravityScale)
 	{
 		_gravityScale = gravityScale;
-		if (_body != nullptr)
+		if (_body.IsValid())
 		{
-			_body->SetGravityScale(_gravityScale);
+			_body.SetGravityScale(_gravityScale);
 		}
 	}
 
@@ -288,9 +259,9 @@ namespace hod::inline physics
 	void Rigidbody2dComponent::SetFixedRotation(bool fixedRotation)
 	{
 		_fixedRotation = fixedRotation;
-		if (_body != nullptr)
+		if (_body.IsValid())
 		{
-			_body->SetFixedRotation(_fixedRotation);
+			_body.SetFixedRotation(_fixedRotation);
 		}
 	}
 
@@ -306,9 +277,9 @@ namespace hod::inline physics
 	void Rigidbody2dComponent::SetContinuousCollision(bool continuousCollision)
 	{
 		_continuousCollision = continuousCollision;
-		if (_body != nullptr)
+		if (_body.IsValid())
 		{
-			_body->SetContinuousCollision(_continuousCollision);
+			_body.SetContinuousCollision(_continuousCollision);
 		}
 	}
 
@@ -324,9 +295,9 @@ namespace hod::inline physics
 	void Rigidbody2dComponent::SetFreezePositionX(bool freeze)
 	{
 		_freezePositionX = freeze;
-		if (_body != nullptr)
+		if (_body.IsValid())
 		{
-			_body->SetFreezePosition(_freezePositionX, _freezePositionY);
+			_body.SetFreezePosition(_freezePositionX, _freezePositionY);
 		}
 	}
 
@@ -342,9 +313,9 @@ namespace hod::inline physics
 	void Rigidbody2dComponent::SetFreezePositionY(bool freeze)
 	{
 		_freezePositionY = freeze;
-		if (_body != nullptr)
+		if (_body.IsValid())
 		{
-			_body->SetFreezePosition(_freezePositionX, _freezePositionY);
+			_body.SetFreezePosition(_freezePositionX, _freezePositionY);
 		}
 	}
 
@@ -359,10 +330,10 @@ namespace hod::inline physics
 	/// @param velocity
 	void Rigidbody2dComponent::SetVelocity(const Vector2& velocity)
 	{
-		if (_body != nullptr)
+		if (_body.IsValid())
 		{
 			SynchronizePendingActivation();
-			_body->SetVelocity(velocity);
+			_body.SetVelocity(velocity);
 		}
 	}
 
@@ -370,10 +341,10 @@ namespace hod::inline physics
 	/// @return
 	Vector2 Rigidbody2dComponent::GetVelocity()
 	{
-		if (_body != nullptr)
+		if (_body.IsValid())
 		{
 			SynchronizePendingActivation();
-			return _body->GetVelocity();
+			return _body.GetVelocity();
 		}
 		else
 		{
@@ -385,10 +356,10 @@ namespace hod::inline physics
 	/// @param force
 	void Rigidbody2dComponent::AddForce(const Vector2& force)
 	{
-		if (_body != nullptr)
+		if (_body.IsValid())
 		{
 			SynchronizePendingActivation();
-			_body->AddForce(force);
+			_body.AddForce(force);
 		}
 	}
 
@@ -396,10 +367,10 @@ namespace hod::inline physics
 	/// @param impulse
 	void Rigidbody2dComponent::AddImpulse(const Vector2& impulse)
 	{
-		if (_body != nullptr)
+		if (_body.IsValid())
 		{
 			SynchronizePendingActivation();
-			_body->AddImpulse(impulse);
+			_body.AddImpulse(impulse);
 		}
 	}
 
@@ -436,5 +407,21 @@ namespace hod::inline physics
 	bool Rigidbody2dComponent::IsDynamic() const
 	{
 		return _mode == Mode::Dynamic;
+	}
+
+	/// @brief
+	/// @param event
+	/// @param enter
+	void Rigidbody2dComponent::EmitCollision(const CollisionEvent& event, bool enter)
+	{
+		(enter ? _onCollisionEnterEvent : _onCollisionExitEvent).Emit(event);
+	}
+
+	/// @brief
+	/// @param event
+	/// @param enter
+	void Rigidbody2dComponent::EmitTrigger(const TriggerEvent& event, bool enter)
+	{
+		(enter ? _onTriggerEnterEvent : _onTriggerExitEvent).Emit(event);
 	}
 }

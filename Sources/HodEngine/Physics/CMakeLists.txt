@@ -16,8 +16,8 @@ target_include_directories(Physics PUBLIC
 )
 target_precompile_headers(Physics PRIVATE $<$<COMPILE_LANGUAGE:CXX>:"${CMAKE_CURRENT_SOURCE_DIR}/Pch.hpp">)
 
-# The base layer of the Physics plugin (see HodPlugin.json): the physics service, usable without Game (the components, the world system and
-# the runtime module are in PhysicsComponents)
+# The base layer of the Physics plugin (see HodPlugin.json): the physics engine over Box2D, usable without Game, nothing to start (not a
+# runtime module: the components, the world system and the module are PhysicsComponents'). Box2D stays private: never seen in its headers
 target_link_libraries(Physics
 	PUBLIC Core Math
 	PRIVATE Box2d::Box2d

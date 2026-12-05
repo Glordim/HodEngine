@@ -5,9 +5,6 @@
 #include "HodEngine/Game/Components/Node2dComponent.hpp"
 #include "HodEngine/Game/Entity.hpp"
 
-#include <HodEngine/Physics/Body.hpp>
-#include <HodEngine/Physics/Collider.hpp>
-#include <HodEngine/Physics/Collision.hpp>
 
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitHide.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitIcon.hpp"
@@ -167,7 +164,7 @@ namespace hod::inline physics
 
 	/// @brief
 	/// @return
-	const Vector<Collider*>& Collider2dComponent::GetInternalShapes() const
+	const Vector<Shape>& Collider2dComponent::GetInternalShapes() const
 	{
 		return _shapes;
 	}
@@ -198,7 +195,7 @@ namespace hod::inline physics
 	/// @brief
 	/// @param body
 	/// @param toBody
-	void Collider2dComponent::BuildShapes(Body& body, const ShapeTransform& toBody)
+	void Collider2dComponent::BuildShapes(Body body, const ShapeTransform& toBody)
 	{
 		ColliderGeometry geometry;
 		GetGeometry(toBody, geometry);
@@ -222,12 +219,12 @@ namespace hod::inline physics
 
 	/// @brief
 	/// @param shape
-	void Collider2dComponent::AddShape(Collider* shape)
+	void Collider2dComponent::AddShape(Shape shape)
 	{
-		shape->SetUserData(this);
-		shape->SetFriction(_friction);
-		shape->SetDensity(_density);
-		shape->SetBounciness(GetBounciness());
+		shape.SetUserData(this); // Its events given by the PhysicsWorldSystem
+		shape.SetFriction(_friction);
+		shape.SetDensity(_density);
+		shape.SetBounciness(GetBounciness());
 		_shapes.PushBack(shape);
 	}
 
@@ -247,7 +244,7 @@ namespace hod::inline physics
 		if (IsEnabledInHierarchy())
 		{
 			rigidbody = GetComponentInParent<Rigidbody2dComponent>();
-			if (rigidbody != nullptr && rigidbody->GetInternalBody() == nullptr)
+			if (rigidbody != nullptr && rigidbody->GetInternalBody().IsValid() == false)
 			{
 				rigidbody = nullptr; // Not constructed
 			}
@@ -269,7 +266,7 @@ namespace hod::inline physics
 		{
 			_rigidbody = rigidbody;
 			rigidbody->_colliders.PushBack(WeakPtr<Collider2dComponent>(this));
-			BuildShapes(*rigidbody->GetInternalBody(), toBody);
+			BuildShapes(rigidbody->GetInternalBody(), toBody);
 		}
 		else if (onImplicitBody)
 		{
@@ -281,8 +278,8 @@ namespace hod::inline physics
 	/// @brief
 	void Collider2dComponent::RemoveShapes()
 	{
-		// Its state cleared first: the exit events of its shapes (sent as they are deleted) may come back to it
-		Vector<Collider*>     shapes = std::move(_shapes);
+		// Its state cleared first: the exit events of its shapes (sent as they are destroyed) may come back to it
+		Vector<Shape>         shapes = std::move(_shapes);
 		Rigidbody2dComponent* rigidbody = _rigidbody.Get();
 		bool                  onImplicitBody = _onImplicitBody;
 		_shapes.Clear();
@@ -297,25 +294,17 @@ namespace hod::inline physics
 			{
 				colliders.Erase(it);
 			}
-
-			Body* body = rigidbody->GetInternalBody();
-			for (Collider* shape : shapes)
-			{
-				body->RemoveShape(shape); // Its body there: deleted, it would have told it (ForgetShapes)
-			}
 		}
-		else if (onImplicitBody)
+
+		for (Shape shape : shapes)
+		{
+			shape.Destroy(); // Invalid already if its body was deleted
+		}
+
+		if (onImplicitBody)
 		{
 			// Its world there: its shapes are removed when it goes (OnDestruct)
-			PhysicsWorldSystem* system = PhysicsWorldSystem::Get(*GetWorld());
-			if (Body* body = system->FindImplicitBody(*GetOwner()))
-			{
-				for (Collider* shape : shapes)
-				{
-					body->RemoveShape(shape);
-				}
-			}
-			system->ReleaseImplicitBody(*GetOwner());
+			PhysicsWorldSystem::Get(*GetWorld())->ReleaseImplicitBody(*GetOwner());
 		}
 	}
 
@@ -328,42 +317,19 @@ namespace hod::inline physics
 	}
 
 	/// @brief
-	/// @param body
-	/// @param collision
+	/// @param event
 	/// @param enter
-	/// @param bodyEvent
-	void Collider2dComponent::EmitCollision(const Body& body, const Collision& collision, bool enter, Event<const CollisionEvent&>* bodyEvent)
+	void Collider2dComponent::EmitCollision(const CollisionEvent& event, bool enter)
 	{
-		// Box2D's normal goes from A to B
-		bool           onA = (collision._colliderA.GetBody() == &body);
-		CollisionEvent event;
-		event._collider = static_cast<Collider2dComponent*>((onA ? collision._colliderA : collision._colliderB).GetUserData());
-		event._other = static_cast<Collider2dComponent*>((onA ? collision._colliderB : collision._colliderA).GetUserData());
-		event._normal = onA ? collision._normal : -collision._normal;
-
-		(enter ? event._collider->_onCollisionEnterEvent : event._collider->_onCollisionExitEvent).Emit(event);
-		if (bodyEvent != nullptr)
-		{
-			bodyEvent->Emit(event);
-		}
+		(enter ? _onCollisionEnterEvent : _onCollisionExitEvent).Emit(event);
 	}
 
 	/// @brief
-	/// @param collider
-	/// @param other
+	/// @param event
 	/// @param enter
-	/// @param bodyEvent
-	void Collider2dComponent::EmitTrigger(const Collider& collider, const Collider& other, bool enter, Event<const TriggerEvent&>* bodyEvent)
+	void Collider2dComponent::EmitTrigger(const TriggerEvent& event, bool enter)
 	{
-		TriggerEvent event;
-		event._collider = static_cast<Collider2dComponent*>(collider.GetUserData());
-		event._other = static_cast<Collider2dComponent*>(other.GetUserData());
-
-		(enter ? event._collider->_onTriggerEnterEvent : event._collider->_onTriggerExitEvent).Emit(event);
-		if (bodyEvent != nullptr)
-		{
-			bodyEvent->Emit(event);
-		}
+		(enter ? _onTriggerEnterEvent : _onTriggerExitEvent).Emit(event);
 	}
 
 	/// @brief
