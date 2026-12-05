@@ -157,6 +157,15 @@ namespace hod::change_log_tests
 		EXPECT_TRUE(Reader::Get(*_world)->Read().empty());
 	}
 
+	// Its scene removed from the world before being read (no longer constructed): skipped
+	TEST_F(ChangeLogTest, RemovedSceneSkipped)
+	{
+		Node2dComponent* node = _scene->CreateEntity("Entity")->AddComponent<Node2dComponent>();
+		ASSERT_TRUE(_world->RemoveScene(_scene));
+		EXPECT_EQ(Count(Reader::Get(*_world)->Read(), node, ChangeKind::Activation), 0u);
+		ASSERT_TRUE(_world->AddScene(_scene));
+	}
+
 	// Recorded while reading (a service writing back): for the next read
 	TEST_F(ChangeLogTest, RecordedWhileReading)
 	{

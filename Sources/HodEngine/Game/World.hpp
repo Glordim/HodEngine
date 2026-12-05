@@ -29,6 +29,7 @@ namespace hod::inline game
 	{
 		Activation, ///< It started or stopped being in effect (Component::IsEnabledInHierarchy, GetActivationTick)
 		Transform,  ///< A node's world matrix: itself, an ancestor, its construction (NodeComponent::GetChangedTick)
+		Properties, ///< Its own data mirrored by a service (a collider's shape), written by the component (Component::RecordPropertiesChange)
 	};
 
 	//-----------------------------------------------------------------------------

@@ -51,8 +51,8 @@ namespace hod::inline game
 		/// @brief Its world's changes kept for it from now on (World::RecordChange): in the constructor of a system mirroring the world in
 		/// its service. Read with ForEachChange
 		void EnableChangeLog();
-		/// @brief The changes recorded since its last call, in order: a component may come several times, one destroyed since is skipped.
-		/// Those recorded by function are for its next call
+		/// @brief The changes recorded since its last call, in order: a component may come several times, one destroyed or out of the world
+		/// since (its scene removed) is skipped. Those recorded by function are for its next call
 		void ForEachChange(const std::function<void(Component& component, ChangeKind kind)>& function);
 
 	private:

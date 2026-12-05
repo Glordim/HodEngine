@@ -46,9 +46,14 @@ namespace hod::inline physics
 		void				SetTriggerExitCallback(std::function<void(const Collider& trigger, const Collider& visitor)> callback);
 		const std::function<void(const Collider& trigger, const Collider& visitor)>& GetTriggerExitCallback() const;
 
+		// Its shapes, in its own space (positions relative to it, angles in degrees): owned by it, deleted with it
 		virtual void		ClearAllShapes() = 0;
+		/// @brief Deletes this shape of its
+		void				RemoveShape(Collider* collider);
+		const Vector<Collider*>& GetShapes() const;
 		virtual Collider*	AddEdgeShape(bool isTrigger, const Vector2& startPosition, const Vector2& endPosition) = 0;
 		virtual Collider*	AddCircleShape(bool isTrigger, const Vector2& position, float radius) = 0;
+		/// @param height Along its y axis before its rotation, the round ends included
 		virtual Collider*	AddCapsuleShape(bool isTrigger, const Vector2& position, float height, float radius, float angle) = 0;
 		virtual Collider*	AddBoxShape(bool isTrigger, const Vector2& position, const Vector2& size, float angle) = 0;
 		virtual Collider*	AddConvexShape(bool isTrigger, const Vector<Vector2>& vertices) = 0;

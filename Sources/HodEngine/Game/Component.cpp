@@ -161,6 +161,15 @@ namespace hod::inline game
 		}
 	}
 
+	void Component::RecordPropertiesChange()
+	{
+		World* world = GetWorld();
+		if (world != nullptr && _internalState != InternalState::None && _internalState != InternalState::Destructed)
+		{
+			world->RecordChange(*this, ChangeKind::Properties);
+		}
+	}
+
 	uint64_t Component::GetActivationTick() const
 	{
 		return _activationTick;

@@ -27,6 +27,9 @@ namespace hod::inline physics
 		virtual void		SetAsConvexShape(const Vector<Vector2>& vertices) = 0;
 
 		virtual void		SetBounciness(float bounciness) = 0;
+		virtual void		SetFriction(float friction) = 0;
+		/// @brief Its body's mass computed again
+		virtual void		SetDensity(float density) = 0;
 
 		Body*				GetBody() const;
 

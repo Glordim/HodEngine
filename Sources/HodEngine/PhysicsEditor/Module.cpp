@@ -33,43 +33,13 @@ namespace hod::inline physics
 		/// @brief The physics shapes of the world, in place of its render or over it: the physics' debug view gathered in a ShapeList, drawn at once
 		class PhysicsViewportDebugView : public ViewportDebugView, public DebugDrawTarget
 		{
-		private:
-			static void SyncBodiesWithNodes(game::Scene& scene)
-			{
-				for (const auto& entityPair : scene.GetEntities())
-				{
-					game::Entity* entity = entityPair.second;
-					if (entity->IsActiveInHierarchy())
-					{
-						if (Rigidbody2dComponent* rigidbody = entity->GetComponent<Rigidbody2dComponent>())
-						{
-							rigidbody->TeleportToNode();
-						}
-					}
-				}
-			}
-
-			static void SyncBodiesWithNodes(game::World& world)
-			{
-				for (game::Scene* scene : world.GetScenes())
-				{
-					SyncBodiesWithNodes(*scene);
-				}
-				SyncBodiesWithNodes(*world.GetPersistentScene());
-			}
-
 		public:
 			void Draw(renderer::RenderView& renderView, game::World& world, uint32_t sortingOrder) override
 			{
 				World* physicsWorld = PhysicsWorldSystem::GetPhysicsWorld(world);
 				if (physicsWorld != nullptr)
 				{
-					// The simulation not running (editing, paused), nothing moves the bodies: they follow the nodes, edited meanwhile
-					if (world.GetEditorPlaying() == false || world.GetEditorPaused())
-					{
-						SyncBodiesWithNodes(world);
-					}
-
+					// The bodies follow the nodes edited meanwhile: PhysicsWorldSystem::OnSynchronize, each frame
 					_shapes.Clear();
 					physicsWorld->GetDebugDrawer()->Draw(physicsWorld, *this);
 					renderer::ShapeDrawer::Draw(renderView, _shapes, sortingOrder);

@@ -119,6 +119,10 @@ namespace hod::inline game
 		/// @brief Its world's current tick (World::GetChangeTick), 0 out of a world
 		uint64_t				GetCurrentTick() const;
 
+		/// @brief Its own data mirrored by a service changed (a collider's shape, by its setters): in its world's log
+		/// (World::RecordChange, ChangeKind::Properties), applied at the service's next synchronization; nothing out of a world
+		void					RecordPropertiesChange();
+
 	private:
 
 		void					AttachTo(Entity* owner);

@@ -9,6 +9,7 @@
 
 namespace hod::inline physics
 {
+	class Body;
 	class Collider;
 }
 
@@ -42,6 +43,8 @@ namespace hod::inline physics
 		/// (a box turned in a node stretched along one axis), what isn't a box anymore (a non-uniform scale and a rotation other than a
 		/// quarter turn) approximated
 		void    ApplyToBox(const Vector2& size, float rotation, Vector2& bodySize, float& bodyRotation) const;
+
+		bool IsNear(const ShapeTransform& other) const;
 	};
 
 	/// @brief The shapes of a collider in a space (see Collider2dComponent::GetGeometry), angles in degrees
@@ -81,77 +84,86 @@ namespace hod::inline physics
 		Vector<Edge>    _edges;
 	};
 
-		/*
-	struct HOD_PHYSICS_COMPONENTS_API EdgeShape : public Shape
-	{
-		REFLECTED_CLASS(EdgeShape, Shape, HOD_PHYSICS_COMPONENTS_API)
-	public:
-
-		~EdgeShape() override = default;
-
-		Vector2 _start;
-		Vector2 _end;
-	};
-
-	struct HOD_PHYSICS_COMPONENTS_API CircleShape : public Shape
-	{
-		REFLECTED_CLASS(CircleShape, Shape, HOD_PHYSICS_COMPONENTS_API)
-	public:
-
-		~CircleShape() override = default;
-
-		Vector2	_origin;
-		float	_radius;
-	};
-
-	struct HOD_PHYSICS_COMPONENTS_API BoxShape : public Shape
-	{
-		REFLECTED_CLASS(BoxShape, Shape, HOD_PHYSICS_COMPONENTS_API)
-	public:
-
-		~BoxShape() override = default;
-
-		Vector2	_origin;
-		Vector2	_size;
-		float	_angle;
-	};
-		*/
-
-	/// @brief 
+	/// @brief The base of the colliders: its shapes are its data (its properties), put on the body of the closest Rigidbody2d (its entity's,
+	/// otherwise above) by the PhysicsWorldSystem, in the editor as in play, from its world's log: while it is in effect, built again when a
+	/// property changes (its setters, RecordPropertiesChange) or when its node moves in its body's space (an offset, a scale, another
+	/// parent: not when its body moves with it). Never built by itself
 	class HOD_PHYSICS_COMPONENTS_API Collider2dComponent : public Component
 	{
 		REFLECTED_CLASS(Collider2dComponent, Component)
 
 	public:
 
-						Collider2dComponent();
+						Collider2dComponent() = default;
 						Collider2dComponent(const Collider2dComponent&) = delete;
 						Collider2dComponent(Collider2dComponent&&) = delete;
-						~Collider2dComponent() override;
+						~Collider2dComponent() override = default;
 
 		void			operator=(const Collider2dComponent&) = delete;
 		void			operator=(Collider2dComponent&&) = delete;
 
 	public:
 
-		void			OnStart() override;
+		void			OnDestruct() override;
 
-		Rigidbody2dComponent*		GetRigidbody();
-		Vector2						GetScale() const;
+		void			SetTrigger(bool isTrigger);
+		bool			IsTrigger() const;
 
-		/// @brief Its shapes from its properties, through transform (its node's space to another): what its gizmo draws (to the world)
+		void			SetFriction(float friction);
+		float			GetFriction() const;
+
+		void			SetDensity(float density);
+		float			GetDensity() const;
+
+		/// @return The one its shapes are on, nullptr if they are on none (not in effect, no Rigidbody2d)
+		Rigidbody2dComponent*		GetRigidbody() const;
+		/// @return Its shapes in its body, empty if they are on none
+		const Vector<Collider*>&	GetInternalShapes() const;
+
+		/// @brief Its shapes from its properties, through transform: what its body gets (its node's space to its body's, see
+		/// SynchronizeShapes), what its gizmo draws (to the world), the same
 		virtual void				GetGeometry(const ShapeTransform& transform, ColliderGeometry& geometry) const;
 
 	protected:
 
-		Collider*	_collider = nullptr;
+		/// @brief Its shapes to build again: by its setters
+		void			SetShapesDirty();
+
+		/// @brief Of each of its shapes
+		virtual float	GetBounciness() const;
+
+	private:
+
+		friend class PhysicsWorldSystem;
+		friend class Rigidbody2dComponent;
+
+		/// @brief Its shapes on the body they should be on now, built again if they changed. Called by the PhysicsWorldSystem
+		void			SynchronizeShapes();
+		/// @brief Its geometry put on its body
+		/// @param toBody Its node's space to its body's
+		void			BuildShapes(Body& body, const ShapeTransform& toBody);
+		/// @brief One of its shapes, created on its body by BuildShapes: its own from now on (removed with the others), its material set
+		void			AddShape(Collider* shape);
+		/// @brief Its shapes removed from its body
+		void			RemoveShapes();
+		/// @brief Its body deleted with its shapes (its Rigidbody2d destructed): on none now, put on another one at the next synchronization
+		void			ForgetShapes();
+
+	protected:
 
 		bool			_isTrigger = false;
 		float			_friction = 0.5f;
 		float			_density = 1.0f;
 
-		WeakPtr<Rigidbody2dComponent>	_rigidbody;
-
 		RequiredComponent<Node2dComponent>	_node2d;
+
+	private:
+
+		Vector<Collider*>				_shapes;
+		WeakPtr<Rigidbody2dComponent>	_rigidbody;
+		ShapeTransform					_toBody;
+		bool							_shapesDirty = true;
+		bool							_shapesPending = false; // In the PhysicsWorldSystem's list for its synchronization
+		bool							_missingRigidbodyReported = false;
 	};
 }

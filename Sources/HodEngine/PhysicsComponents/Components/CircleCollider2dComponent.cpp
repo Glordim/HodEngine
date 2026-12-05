@@ -1,11 +1,6 @@
 #include "HodEngine/PhysicsComponents/Pch.hpp"
 #include "HodEngine/PhysicsComponents/Components/CircleCollider2dComponent.hpp"
-#include "HodEngine/PhysicsComponents/Components/Rigidbody2dComponent.hpp"
 
-#include "HodEngine/Physics/Body.hpp"
-#include "HodEngine/Physics/Collider.hpp"
-
-#include "HodEngine/Game/Scene.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitCategory.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitDescription.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitIcon.hpp"
@@ -28,36 +23,27 @@ namespace hod::inline physics
 		HOD_PROPERTY(_bounciness); // tmp
 	}
 
-	/// @brief 
-	void CircleCollider2dComponent::OnStart()
+	/// @brief
+	void CircleCollider2dComponent::GetGeometry(const ShapeTransform& transform, ColliderGeometry& geometry) const
 	{
-		Collider2dComponent::OnStart();
-
-		Rigidbody2dComponent* rigidbody = GetRigidbody();
-		if (rigidbody == nullptr)
-		{
-			return;
-		}
-		Vector2 parentOffset = rigidbody->GetParentOffset(this);
-
-		Vector2 scale = GetScale();
-		_collider = rigidbody->GetInternalBody()->AddCircleShape(_isTrigger, parentOffset + _offset * scale, _radius * std::max(scale.GetX(), scale.GetY()));
-		_collider->SetUserData(this);
-		_collider->SetBounciness(_bounciness);
+		ColliderGeometry::Circle circle;
+		circle._center = transform.Apply(_offset);
+		circle._radius = _radius * Max(std::abs(transform._scale.GetX()), std::abs(transform._scale.GetY()));
+		geometry._circles.PushBack(circle);
 	}
 
-	/// @brief 
+	/// @brief
+	/// @return
+	float CircleCollider2dComponent::GetBounciness() const
+	{
+		return _bounciness;
+	}
+
+	/// @brief
 	void CircleCollider2dComponent::SetOffset(const Vector2& offset)
 	{
 		_offset = offset;
-		if (_collider != nullptr)
-		{
-			Rigidbody2dComponent* rigidbody = GetRigidbody();
-			Vector2 parentOffset = rigidbody->GetParentOffset(this);
-
-			Vector2 scale = GetScale();
-			_collider->SetAsCircleShape(parentOffset + _offset * scale, _radius * std::max(scale.GetX(), scale.GetY()));
-		}
+		SetShapesDirty();
 	}
 
 	/// @brief 
@@ -67,18 +53,11 @@ namespace hod::inline physics
 		return _offset;
 	}
 
-	/// @brief 
+	/// @brief
 	void CircleCollider2dComponent::SetRadius(float radius)
 	{
 		_radius = radius;
-		if (_collider != nullptr)
-		{
-			Rigidbody2dComponent* rigidbody = GetRigidbody();
-			Vector2 parentOffset = rigidbody->GetParentOffset(this);
-
-			Vector2 scale = GetScale();
-			_collider->SetAsCircleShape(parentOffset + _offset * scale, _radius * std::max(scale.GetX(), scale.GetY()));
-		}
+		SetShapesDirty();
 	}
 
 	/// @brief 
@@ -86,14 +65,5 @@ namespace hod::inline physics
 	float CircleCollider2dComponent::GetRadius() const
 	{
 		return _radius;
-	}
-
-	/// @brief
-	void CircleCollider2dComponent::GetGeometry(const ShapeTransform& transform, ColliderGeometry& geometry) const
-	{
-		ColliderGeometry::Circle circle;
-		circle._center = transform.Apply(_offset);
-		circle._radius = _radius * Max(std::abs(transform._scale.GetX()), std::abs(transform._scale.GetY()));
-		geometry._circles.PushBack(circle);
 	}
 }

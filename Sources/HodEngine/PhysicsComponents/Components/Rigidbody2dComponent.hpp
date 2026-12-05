@@ -2,6 +2,7 @@
 #include "HodEngine/PhysicsComponents/Export.hpp"
 
 #include "HodEngine/Core/Event.hpp"
+#include "HodEngine/Math/Matrix4.hpp"
 #include "HodEngine/Math/Vector2.hpp"
 #include "HodEngine/Game/Component.hpp"
 #include "HodEngine/Game/RequiredComponent.hpp"
@@ -66,17 +67,20 @@ namespace hod::inline physics
 		void OnConstruct() override;
 		void OnAwake() override;
 		void OnStart() override;
-		void OnFixedUpdate() override;
 		void OnDestruct() override;
 
-		/// @brief Teleports its body where its node is: to call after moving the node of a kinematic body somewhere else (a respawn, a portal),
-		/// else it would go there through its velocity at the next step, pushing what is on the way (see Body::MoveTo). A dynamic body is
-		/// always teleported on its node (its velocity kept). Also done by the editor while the simulation doesn't run (editing, paused), for
-		/// the physics shown to follow the edited nodes
+		// Its body follows its node, synchronized by the PhysicsWorldSystem from its world's log, before each step and at the end of each
+		// frame:
+		// - the simulation not running (the editor, a pause): every body is teleported to its node changed;
+		// - in play, a static body is teleported to its node changed, a kinematic one goes there over the step through its velocity (what
+		//   it meets is pushed, not crossed, see Body::MoveTo) and stops at the next synchronization if its node didn't move again, a dynamic one is
+		//   moved by the simulation only: its node follows it (in its parent's space), a change of its node is ignored (TeleportToNode).
+
+		/// @brief Teleports its body where its node is, at once: in play, to put a dynamic body elsewhere (its velocity kept), or a
+		/// kinematic one without pushing what is on the way (a respawn, a portal)
 		void TeleportToNode();
 
 		Body* GetInternalBody() const;
-		Vector2        GetParentOffset(Collider2dComponent* collider) const;
 
 		void SetMode(Mode mode);
 		Mode GetMode() const;
@@ -114,19 +118,36 @@ namespace hod::inline physics
 
 	private:
 		friend class PhysicsWorldSystem;
+		friend class Collider2dComponent;
 
 		void GetNodeTransform(Vector2& position, float& rotation) const;
+		/// @brief Where its body is put on its node: its node's world matrix without its scale (a body has none)
+		Matrix4 GetBodyMatrix() const;
 
 		/// @brief Its body in the physics while it is in effect, placed on its node when it comes back. Called by the PhysicsWorldSystem
 		/// @param tick From World::AdvanceChangeTick
 		void SynchronizeActivation(uint64_t tick);
 		/// @brief Its own now, without waiting for the PhysicsWorldSystem: before an order to its body, ignored by a disabled one
 		void SynchronizePendingActivation();
+		/// @brief Its body where its node is (TeleportToNode without its activation synchronized first: called by the synchronizations)
+		void PlaceOnNode();
+		/// @brief Its node changed (see above). Called by the PhysicsWorldSystem
+		/// @param simulating In play and not paused
+		/// @param timeStep Of the step to come, for a kinematic body
+		/// @return It is a kinematic body moving over this step
+		bool SynchronizeTransform(bool simulating, float timeStep);
+		/// @brief A kinematic body moved by the previous step and not since: there already, its velocity back to 0
+		void StopKinematic(float timeStep);
+		/// @brief Its node, in its node's parent's space, where the simulation moved its dynamic body
+		void WriteBackToNode(const Vector2& position, float rotation);
 
 	private:
 		Body*    _body = nullptr;
 		/// @brief Its own last synchronization (World::AdvanceChangeTick): an order synchronizes its body alone
 		uint64_t _activationSyncTick = 0;
+		bool     _movedThisStep = false;    // A kinematic body moving over the step to come
+		/// @brief Those whose shapes are on its body (Collider2dComponent::SynchronizeShapes): told when it is deleted
+		Vector<WeakPtr<Collider2dComponent>> _colliders;
 
 		Mode  _mode = Mode::Static;
 		float _gravityScale = 1.0f;

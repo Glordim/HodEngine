@@ -7,6 +7,7 @@
 
 #include <HodEngine/Core/Reflection/EnumTrait.hpp>
 #include <HodEngine/Math/Math.hpp>
+#include <HodEngine/Math/Vector4.hpp>
 #include <HodEngine/Physics/Body.hpp>
 #include <HodEngine/Physics/Collider.hpp>
 #include <HodEngine/Physics/World.hpp>
@@ -49,6 +50,17 @@ namespace hod::inline physics
 	/// @brief
 	void Rigidbody2dComponent::OnDestruct()
 	{
+		// Its body deleted with their shapes
+		Vector<WeakPtr<Collider2dComponent>> colliders = std::move(_colliders);
+		_colliders.Clear();
+		for (const WeakPtr<Collider2dComponent>& collider : colliders)
+		{
+			if (collider.Get() != nullptr)
+			{
+				collider.Get()->ForgetShapes();
+			}
+		}
+
 		PhysicsWorldSystem::GetPhysicsWorld(*GetWorld())->DeleteBody(_body);
 		_body = nullptr;
 		_activationSyncTick = 0; // Constructed again (in another world?): its ticks start over
@@ -71,8 +83,7 @@ namespace hod::inline physics
 		_body->SetMoveEventCallback(
 			[this](const Vector2& position, float rotation)
 			{
-				_node2d->SetPosition(position);
-				_node2d->SetRotation(rotation);
+				WriteBackToNode(position, rotation);
 			});
 		_body->SetCollisionEnterCallback(
 			[this](const Collision& collision)
@@ -126,8 +137,6 @@ namespace hod::inline physics
 	/// @brief
 	void Rigidbody2dComponent::OnStart()
 	{
-		TeleportToNode();
-
 		_body->SetType(_body->GetType());
 	}
 
@@ -139,7 +148,7 @@ namespace hod::inline physics
 			_body->SetEnabled(false);
 			if (IsEnabledInHierarchy())
 			{
-				TeleportToNode();
+				PlaceOnNode();
 				_body->SetEnabled(true);
 			}
 		}
@@ -154,6 +163,55 @@ namespace hod::inline physics
 		}
 	}
 
+	bool Rigidbody2dComponent::SynchronizeTransform(bool simulating, float timeStep)
+	{
+		if (_body == nullptr || IsEnabledInHierarchy() == false)
+		{
+			return false; // Placed when it comes back in effect (SynchronizeActivation)
+		}
+
+		if (simulating == false || _mode == Mode::Static)
+		{
+			PlaceOnNode();
+			return false;
+		}
+		if (_mode == Mode::Kinematic)
+		{
+			Vector2 position;
+			float   rotation = 0.0f;
+			GetNodeTransform(position, rotation);
+			_body->MoveTo(position, rotation, timeStep);
+			return true;
+		}
+		return false; // Dynamic: moved by the simulation only (its own write back included)
+	}
+
+	void Rigidbody2dComponent::StopKinematic(float timeStep)
+	{
+		if (_body != nullptr && _mode == Mode::Kinematic && IsEnabledInHierarchy())
+		{
+			Vector2 position;
+			float   rotation = 0.0f;
+			GetNodeTransform(position, rotation);
+			_body->MoveTo(position, rotation, timeStep);
+		}
+	}
+
+	void Rigidbody2dComponent::WriteBackToNode(const Vector2& position, float rotation)
+	{
+		if (_mode != Mode::Dynamic)
+		{
+			return; // A kinematic body follows its node, a static one doesn't move
+		}
+
+		// The body's transform is in the world, the node's in its parent's space
+		Matrix4 parentWorld = _node2d->GetWorldMatrix() * Matrix4::Inverse(_node2d->GetLocalMatrix());
+		Vector4 localPosition = Matrix4::Inverse(parentWorld) * Vector4(position.GetX(), position.GetY(), 0.0f, 1.0f);
+		float   parentRotation = RadianToDegree(parentWorld.GetRotation().GetAngleZ());
+		_node2d->SetPosition(Vector2(localPosition.GetX(), localPosition.GetY()));
+		_node2d->SetRotation(rotation - parentRotation);
+	}
+
 	/// @brief
 	void Rigidbody2dComponent::GetNodeTransform(Vector2& position, float& rotation) const
 	{
@@ -165,6 +223,12 @@ namespace hod::inline physics
 	/// @brief
 	void Rigidbody2dComponent::TeleportToNode()
 	{
+		SynchronizePendingActivation(); // An order: on its body as it is now
+		PlaceOnNode();
+	}
+
+	void Rigidbody2dComponent::PlaceOnNode()
+	{
 		Vector2 position;
 		float   rotation = 0.0f;
 		if (_body != nullptr)
@@ -173,37 +237,10 @@ namespace hod::inline physics
 			_body->SetTransform(position, rotation, Vector2::One);
 			if (_mode == Mode::Kinematic)
 			{
-				// Its velocity was only to reach its node (see OnFixedUpdate): there already, it stops
+				// Its velocity was only to reach its node (see SynchronizeTransform): there already, it stops
 				_body->MoveTo(position, rotation, GetWorld()->GetTime().GetFixedTimestep());
 			}
 		}
-	}
-
-	/// @brief
-	void Rigidbody2dComponent::OnFixedUpdate()
-	{
-		// A kinematic body goes where its node is over the step (a velocity, not a teleport): what it pushes is pushed, not crossed
-		Vector2 position;
-		float   rotation = 0.0f;
-		if (_mode == Mode::Kinematic && _body != nullptr)
-		{
-			GetNodeTransform(position, rotation);
-			_body->MoveTo(position, rotation, GetWorld()->GetTime().GetFixedTimestep());
-		}
-		else
-		{
-			TeleportToNode();
-		}
-
-		/*
-		// todo check if have slot connected ?
-		Vector<Collision> collisions;
-		_body->GetCollisions(collisions);
-		for (const Collision& collision : collisions)
-		{
-		    _onCollisionEnterEvent.Emit(collision);
-		}
-		*/
 	}
 
 	/// @brief
@@ -214,20 +251,12 @@ namespace hod::inline physics
 	}
 
 	/// @brief
-	/// @param collider
 	/// @return
-	Vector2 Rigidbody2dComponent::GetParentOffset(Collider2dComponent* collider) const
+	Matrix4 Rigidbody2dComponent::GetBodyMatrix() const
 	{
-		Node2dComponent* colliderNode2dComponent = collider->GetComponent<Node2dComponent>();
-		Node2dComponent* bodyNode2dComponent = _node2d;
-		if (colliderNode2dComponent == bodyNode2dComponent)
-		{
-			return Vector2::Zero;
-		}
-
-		Matrix4 colliderWorldMatrix = colliderNode2dComponent->GetWorldMatrix();
-		Matrix4 bodyWorldMatrix = bodyNode2dComponent->GetWorldMatrix();
-		return colliderWorldMatrix.GetTranslation() - bodyWorldMatrix.GetTranslation();
+		Matrix4 matrix = _node2d->GetWorldMatrix();
+		matrix.RemoveScale();
+		return matrix;
 	}
 
 	/// @brief

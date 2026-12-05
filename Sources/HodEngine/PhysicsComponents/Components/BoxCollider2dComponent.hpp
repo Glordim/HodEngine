@@ -24,10 +24,6 @@ namespace hod::inline physics
 
 	public:
 
-		void			OnStart() override;
-
-		void			GetGeometry(const ShapeTransform& transform, ColliderGeometry& geometry) const override;
-
 		void			SetOffset(const Vector2& offset);
 		const Vector2&	GetOffset() const;
 
@@ -36,6 +32,8 @@ namespace hod::inline physics
 
 		void			SetRotation(float rotation);
 		float			GetRotation() const;
+
+		void			GetGeometry(const ShapeTransform& transform, ColliderGeometry& geometry) const override;
 
 	private:
 

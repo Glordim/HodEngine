@@ -1,11 +1,6 @@
 #include "HodEngine/PhysicsComponents/Pch.hpp"
 #include "HodEngine/PhysicsComponents/Components/BoxCollider2dComponent.hpp"
-#include "HodEngine/PhysicsComponents/Components/Rigidbody2dComponent.hpp"
 
-#include "HodEngine/Physics/Body.hpp"
-#include "HodEngine/Physics/Collider.hpp"
-
-#include "HodEngine/Game/Scene.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitCategory.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitDescription.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitIcon.hpp"
@@ -28,34 +23,19 @@ namespace hod::inline physics
 	}
 
 	/// @brief
-	void BoxCollider2dComponent::OnStart()
+	void BoxCollider2dComponent::GetGeometry(const ShapeTransform& transform, ColliderGeometry& geometry) const
 	{
-		Collider2dComponent::OnStart();
-
-		Rigidbody2dComponent* rigidbody = GetRigidbody();
-		if (rigidbody == nullptr)
-		{
-			return;
-		}
-		Vector2               parentOffset = rigidbody->GetParentOffset(this);
-
-		Vector2 scale = GetScale();
-		_collider = rigidbody->GetInternalBody()->AddBoxShape(_isTrigger, parentOffset + _offset * scale, _size * scale, _rotation);
-		_collider->SetUserData(this);
+		ColliderGeometry::Box box;
+		box._center = transform.Apply(_offset);
+		transform.ApplyToBox(_size, _rotation, box._size, box._rotation);
+		geometry._boxes.PushBack(box);
 	}
 
 	/// @brief
 	void BoxCollider2dComponent::SetOffset(const Vector2& offset)
 	{
 		_offset = offset;
-		if (_collider != nullptr)
-		{
-			Rigidbody2dComponent* rigidbody = GetRigidbody();
-			Vector2               parentOffset = rigidbody->GetParentOffset(this);
-
-			Vector2 scale = GetScale();
-			_collider->SetAsBoxShape(parentOffset + _offset * scale, _size * scale, _rotation);
-		}
+		SetShapesDirty();
 	}
 
 	/// @brief
@@ -66,17 +46,10 @@ namespace hod::inline physics
 	}
 
 	/// @brief
-	void BoxCollider2dComponent::SetSize(const Vector2& Size)
+	void BoxCollider2dComponent::SetSize(const Vector2& size)
 	{
-		_size = Size;
-		if (_collider != nullptr)
-		{
-			Rigidbody2dComponent* rigidbody = GetRigidbody();
-			Vector2               parentOffset = rigidbody->GetParentOffset(this);
-
-			Vector2 scale = GetScale();
-			_collider->SetAsBoxShape(parentOffset + _offset * scale, _size * scale, _rotation);
-		}
+		_size = size;
+		SetShapesDirty();
 	}
 
 	/// @brief
@@ -90,14 +63,7 @@ namespace hod::inline physics
 	void BoxCollider2dComponent::SetRotation(float rotation)
 	{
 		_rotation = rotation;
-		if (_collider != nullptr)
-		{
-			Rigidbody2dComponent* rigidbody = GetRigidbody();
-			Vector2               parentOffset = rigidbody->GetParentOffset(this);
-
-			Vector2 scale = GetScale();
-			_collider->SetAsBoxShape(parentOffset + _offset * scale, _size * scale, _rotation);
-		}
+		SetShapesDirty();
 	}
 
 	/// @brief
@@ -105,14 +71,5 @@ namespace hod::inline physics
 	float BoxCollider2dComponent::GetRotation() const
 	{
 		return _rotation;
-	}
-
-	/// @brief
-	void BoxCollider2dComponent::GetGeometry(const ShapeTransform& transform, ColliderGeometry& geometry) const
-	{
-		ColliderGeometry::Box box;
-		box._center = transform.Apply(_offset);
-		transform.ApplyToBox(_size, _rotation, box._size, box._rotation);
-		geometry._boxes.PushBack(box);
 	}
 }

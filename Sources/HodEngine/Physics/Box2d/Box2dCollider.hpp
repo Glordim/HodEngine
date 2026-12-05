@@ -27,6 +27,8 @@ namespace hod::inline physics
 		void	SetAsConvexShape(const Vector<Vector2>& vertices) override;
 
 		void	SetBounciness(float bounciness) override;
+		void	SetFriction(float friction) override;
+		void	SetDensity(float density) override;
 
 		b2ShapeId	GetShapeId() const;
 

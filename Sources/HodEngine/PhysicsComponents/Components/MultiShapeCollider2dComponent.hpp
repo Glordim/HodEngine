@@ -44,10 +44,6 @@ namespace hod::inline physics
 
 	public:
 
-		void			OnStart() override;
-
-		void			GetGeometry(const ShapeTransform& transform, ColliderGeometry& geometry) const override;
-
 		void			ClearAllShapes();
 
 		void			AddCircleShape(const CircleShape& circleShape);
@@ -55,6 +51,8 @@ namespace hod::inline physics
 
 		void			AddBoxShape(const BoxShape& boxshape);
 		const Vector<BoxShape>&	GetBoxShapes() const;
+
+		void			GetGeometry(const ShapeTransform& transform, ColliderGeometry& geometry) const override;
 
 	private:
 

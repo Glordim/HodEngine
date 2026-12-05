@@ -2,6 +2,8 @@
 #include "HodEngine/Physics/Body.hpp"
 #include "HodEngine/Physics/Collider.hpp"
 
+#include <algorithm>
+
 namespace hod::inline physics
 {
 	Body::~Body()
@@ -12,8 +14,27 @@ namespace hod::inline physics
 		}
 	}
 	
-	/// @brief 
-	/// @param userData 
+	/// @brief
+	/// @param collider
+	void Body::RemoveShape(Collider* collider)
+	{
+		auto it = std::find(_colliders.Begin(), _colliders.End(), collider);
+		if (it != _colliders.End())
+		{
+			_colliders.Erase(it);
+			DefaultAllocator::GetInstance().Delete(collider);
+		}
+	}
+
+	/// @brief
+	/// @return
+	const Vector<Collider*>& Body::GetShapes() const
+	{
+		return _colliders;
+	}
+
+	/// @brief
+	/// @param userData
 	void Body::SetUserData(void* userData)
 	{
 		_userData = userData;

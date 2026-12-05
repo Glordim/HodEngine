@@ -2,6 +2,9 @@
 #include "HodEngine/Physics/Box2d/Box2dBody.hpp"
 #include "HodEngine/Physics/Box2d/Box2dCollider.hpp"
 
+#include <HodEngine/Core/Math.hpp>
+#include <HodEngine/Math/Math.hpp>
+
 #include <box2d/box2d.h>
 
 namespace hod::inline physics
@@ -76,7 +79,7 @@ namespace hod::inline physics
 	/// @param density
 	void Box2dCollider::SetAsBoxShape(const Vector2& position, const Vector2& Size, float angle)
 	{
-		b2Polygon polygon = b2MakeOffsetBox(Size.GetX() * 0.5f, Size.GetY() * 0.5f, {position.GetX(), position.GetY()}, b2MakeRot(angle));
+		b2Polygon polygon = b2MakeOffsetBox(Size.GetX() * 0.5f, Size.GetY() * 0.5f, {position.GetX(), position.GetY()}, b2MakeRot(DegreeToRadian(angle)));
 		b2Shape_SetPolygon(_shape, &polygon);
 	}
 
@@ -87,13 +90,15 @@ namespace hod::inline physics
 	/// @param density
 	void Box2dCollider::SetAsCapsuleShape(const Vector2& position, float height, float radius, float angle)
 	{
+		// Its centers along its y axis turned by angle, the round ends in its height
+		float  halfSegment = Max(height * 0.5f - radius, 0.0f);
+		b2Vec2 axis = b2RotateVector(b2MakeRot(DegreeToRadian(angle)), {0.0f, halfSegment});
+
 		b2Capsule capsule;
-		capsule.center1 = {position.GetX(), position.GetY() + (height * 0.5f) - radius};
-		capsule.center2 = {position.GetX(), position.GetY() - (height * 0.5f) + radius};
+		capsule.center1 = {position.GetX() + axis.x, position.GetY() + axis.y};
+		capsule.center2 = {position.GetX() - axis.x, position.GetY() - axis.y};
 		capsule.radius = radius;
 		b2Shape_SetCapsule(_shape, &capsule);
-
-		(void)angle; // TODO
 	}
 
 	/// @brief
@@ -115,6 +120,20 @@ namespace hod::inline physics
 	void Box2dCollider::SetBounciness(float bounciness)
 	{
 		b2Shape_SetRestitution(_shape, bounciness);
+	}
+
+	/// @brief
+	/// @param friction
+	void Box2dCollider::SetFriction(float friction)
+	{
+		b2Shape_SetFriction(_shape, friction);
+	}
+
+	/// @brief
+	/// @param density
+	void Box2dCollider::SetDensity(float density)
+	{
+		b2Shape_SetDensity(_shape, density, true);
 	}
 
 	b2ShapeId Box2dCollider::GetShapeId() const

@@ -53,7 +53,7 @@ namespace hod::inline game
 		{
 			ChangeKind kind;
 			Component* component = _world.GetChange(_changeCursor, kind);
-			if (component != nullptr)
+			if (component != nullptr && component->GetWorld() == &_world) // Its scene removed since: not constructed anymore
 			{
 				function(*component, kind);
 			}

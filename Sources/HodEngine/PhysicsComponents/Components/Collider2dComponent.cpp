@@ -4,20 +4,17 @@
 #include "HodEngine/Game/Components/Node2dComponent.hpp"
 #include "HodEngine/Game/Entity.hpp"
 
-#include "HodEngine/Game/Scene.hpp"
-
-#include <HodEngine/Physics/Physics.hpp>
 #include <HodEngine/Physics/Body.hpp>
 #include <HodEngine/Physics/Collider.hpp>
 
 #include <HodEngine/Core/Output/OutputService.hpp>
-#include <HodEngine/Core/Reflection/Traits/ReflectionTraitAllowedClasses.hpp>
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitHide.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitIcon.hpp"
 #include <HodEngine/ImGui/Font/IconsMaterialDesignIcons.h>
 #include <HodEngine/Math/Math.hpp>
 #include <HodEngine/Math/Matrix4.hpp>
 
+#include <algorithm>
 #include <cmath>
 
 namespace hod::inline physics
@@ -31,19 +28,9 @@ namespace hod::inline physics
 		// Not a Rigidbody2d: a collider without one is static (see TODO.txt)
 		HOD_REQUIRED_COMPONENT(_node2d);
 
-		HOD_PROPERTY(_isTrigger);
-		HOD_PROPERTY(_friction);
-		HOD_PROPERTY(_density);
-	}
-
-	Collider2dComponent::Collider2dComponent()
-	{
-		
-	}
-
-	Collider2dComponent::~Collider2dComponent()
-	{
-		// collider owned by rigidoby
+		HOD_PROPERTY(_isTrigger, &Collider2dComponent::SetTrigger);
+		HOD_PROPERTY(_friction, &Collider2dComponent::SetFriction);
+		HOD_PROPERTY(_density, &Collider2dComponent::SetDensity);
 	}
 
 	/// @brief
@@ -98,32 +85,91 @@ namespace hod::inline physics
 		}
 	}
 
-	/// @brief 
-	void Collider2dComponent::OnStart()
+	/// @brief
+	/// @param other
+	/// @return
+	bool ShapeTransform::IsNear(const ShapeTransform& other) const
 	{
-		_rigidbody = GetComponentInParent<Rigidbody2dComponent>();
-		if (_rigidbody == nullptr)
-		{
-			OUTPUT_ERROR("{} on '{}': no Rigidbody2d on the entity or its parents, the collider is ignored", GetReflectionDescriptorV().GetDisplayName(), GetOwner()->GetName());
-		}
+		// Computed again from the world matrices each time its body moves: what differs by their rounding only is the same
+		constexpr float tolerance = 1e-4f;
+		return std::abs(_position.GetX() - other._position.GetX()) < tolerance && std::abs(_position.GetY() - other._position.GetY()) < tolerance &&
+		       std::abs(std::remainder(_rotation - other._rotation, 360.0f)) < 0.01f && std::abs(_scale.GetX() - other._scale.GetX()) < tolerance &&
+		       std::abs(_scale.GetY() - other._scale.GetY()) < tolerance;
+	}
+
+	/// @brief
+	void Collider2dComponent::OnDestruct()
+	{
+		RemoveShapes();
+		// As before its construction: built again if it is constructed again
+		_shapesDirty = true;
+		_missingRigidbodyReported = false;
+	}
+
+	/// @brief
+	/// @param isTrigger
+	void Collider2dComponent::SetTrigger(bool isTrigger)
+	{
+		_isTrigger = isTrigger;
+		SetShapesDirty();
 	}
 
 	/// @brief
 	/// @return
-	Rigidbody2dComponent* Collider2dComponent::GetRigidbody()
+	bool Collider2dComponent::IsTrigger() const
 	{
-		if (_rigidbody == nullptr)
-		{
-			_rigidbody = GetComponentInParent<Rigidbody2dComponent>();
-		}
+		return _isTrigger;
+	}
+
+	/// @brief
+	/// @param friction
+	void Collider2dComponent::SetFriction(float friction)
+	{
+		_friction = friction;
+		SetShapesDirty();
+	}
+
+	/// @brief
+	/// @return
+	float Collider2dComponent::GetFriction() const
+	{
+		return _friction;
+	}
+
+	/// @brief
+	/// @param density
+	void Collider2dComponent::SetDensity(float density)
+	{
+		_density = density;
+		SetShapesDirty();
+	}
+
+	/// @brief
+	/// @return
+	float Collider2dComponent::GetDensity() const
+	{
+		return _density;
+	}
+
+	/// @brief
+	/// @return
+	Rigidbody2dComponent* Collider2dComponent::GetRigidbody() const
+	{
 		return _rigidbody.Get();
 	}
 
-	/// @brief 
-	/// @return 
-	Vector2 Collider2dComponent::GetScale() const
+	/// @brief
+	/// @return
+	const Vector<Collider*>& Collider2dComponent::GetInternalShapes() const
 	{
-		return _node2d->GetScale();
+		return _shapes;
+	}
+
+	/// @brief
+	void Collider2dComponent::SetShapesDirty()
+	{
+		_shapesDirty = true;
+		RecordPropertiesChange();
 	}
 
 	/// @brief
@@ -133,5 +179,126 @@ namespace hod::inline physics
 	{
 		(void)transform;
 		(void)geometry;
+	}
+
+	/// @brief
+	/// @return
+	float Collider2dComponent::GetBounciness() const
+	{
+		return 0.0f;
+	}
+
+	/// @brief
+	/// @param body
+	/// @param toBody
+	void Collider2dComponent::BuildShapes(Body& body, const ShapeTransform& toBody)
+	{
+		ColliderGeometry geometry;
+		GetGeometry(toBody, geometry);
+		for (const ColliderGeometry::Box& box : geometry._boxes)
+		{
+			AddShape(body.AddBoxShape(_isTrigger, box._center, box._size, box._rotation));
+		}
+		for (const ColliderGeometry::Circle& circle : geometry._circles)
+		{
+			AddShape(body.AddCircleShape(_isTrigger, circle._center, circle._radius));
+		}
+		for (const ColliderGeometry::Capsule& capsule : geometry._capsules)
+		{
+			AddShape(body.AddCapsuleShape(_isTrigger, capsule._center, capsule._height, capsule._radius, capsule._rotation));
+		}
+		for (const ColliderGeometry::Edge& edge : geometry._edges)
+		{
+			AddShape(body.AddEdgeShape(_isTrigger, edge._start, edge._end));
+		}
+	}
+
+	/// @brief
+	/// @param shape
+	void Collider2dComponent::AddShape(Collider* shape)
+	{
+		shape->SetUserData(this);
+		shape->SetFriction(_friction);
+		shape->SetDensity(_density);
+		shape->SetBounciness(GetBounciness());
+		_shapes.PushBack(shape);
+	}
+
+	/// @brief
+	void Collider2dComponent::SynchronizeShapes()
+	{
+		_shapesPending = false;
+		if (GetWorld() == nullptr)
+		{
+			return; // Its scene removed from its world since the change
+		}
+
+		Rigidbody2dComponent* rigidbody = nullptr;
+		if (IsEnabledInHierarchy())
+		{
+			rigidbody = GetComponentInParent<Rigidbody2dComponent>();
+			if (rigidbody != nullptr && rigidbody->GetInternalBody() == nullptr)
+			{
+				rigidbody = nullptr; // Not constructed
+			}
+			if (rigidbody == nullptr && _missingRigidbodyReported == false)
+			{
+				OUTPUT_ERROR("{} on '{}': no Rigidbody2d on the entity or its parents, the collider is ignored", GetReflectionDescriptorV().GetDisplayName(),
+				             GetOwner()->GetName());
+			}
+			_missingRigidbodyReported = (rigidbody == nullptr);
+		}
+
+		ShapeTransform toBody;
+		if (rigidbody != nullptr)
+		{
+			toBody = ShapeTransform::FromMatrix(Matrix4::Inverse(rigidbody->GetBodyMatrix()) * _node2d->GetWorldMatrix());
+		}
+
+		if (rigidbody == _rigidbody.Get() && _shapesDirty == false && (rigidbody == nullptr || toBody.IsNear(_toBody)))
+		{
+			return; // Its body moved with it, nothing else
+		}
+
+		RemoveShapes();
+		_shapesDirty = false;
+		if (rigidbody != nullptr)
+		{
+			_rigidbody = rigidbody;
+			_toBody = toBody;
+			rigidbody->_colliders.PushBack(WeakPtr<Collider2dComponent>(this));
+			BuildShapes(*rigidbody->GetInternalBody(), toBody);
+		}
+	}
+
+	/// @brief
+	void Collider2dComponent::RemoveShapes()
+	{
+		Rigidbody2dComponent* rigidbody = _rigidbody.Get();
+		if (rigidbody != nullptr)
+		{
+			Body* body = rigidbody->GetInternalBody();
+			for (Collider* shape : _shapes)
+			{
+				body->RemoveShape(shape); // Its body there: deleted, it would have told it (ForgetShapes)
+			}
+
+			Vector<WeakPtr<Collider2dComponent>>& colliders = rigidbody->_colliders;
+			auto it = std::find_if(colliders.Begin(), colliders.End(), [this](const WeakPtr<Collider2dComponent>& collider) { return collider.Get() == this; });
+			if (it != colliders.End())
+			{
+				colliders.Erase(it);
+			}
+		}
+		_shapes.Clear();
+		_rigidbody = nullptr;
+	}
+
+	/// @brief
+	void Collider2dComponent::ForgetShapes()
+	{
+		_shapes.Clear();
+		_rigidbody = nullptr;
+		SetShapesDirty(); // Another one above?
 	}
 }

@@ -91,16 +91,14 @@ Display name, description, category and icon only serve the editor, but stay dec
 # Physics: colliders without a Rigidbody2d (Unity's way)
 
 For now a collider without a Rigidbody2d on its entity or its parents logs an error and creates no shape
-- Lookup unchanged: GetComponentInParent<Rigidbody2dComponent> first (a child's collider stays a fixture of its parent's body, GetParentOffset already handles it)
+- Lookup unchanged: GetComponentInParent<Rigidbody2dComponent> first (a child's collider stays a fixture of its parent's body, Collider2dComponent::SynchronizeShapes)
 - Only when none is found: an implicit static body, one per entity holding such colliders (not a single global body: it can follow its node with SetTransform)
 	- Follows its node only when the node changes, not every step
-- Rigidbody2d added / removed at runtime: its colliders (and its children's) move between it and the implicit body
-	- Also fixes the shape left on a removed rigidbody's body
+- Rigidbody2d added / removed: its colliders (and its children's) move between it and the implicit body (between rigidbodies: done, PhysicsWorldSystem)
 - Collision / trigger events on the collider (its entity), not only on the Rigidbody2d: a static trigger zone (checkpoint, death zone) then needs no rigidbody
 	- In the callbacks, the other side is the rigidbody or, without one, the collider
 - Then a static Rigidbody2d only serves to group colliders (one body for a whole level's tiles, one place for the group's events)
 	- Its other options (GravityScale, FixedRotation, ContinuousCollision, FreezePosition) do nothing in Static: hide them in the inspector in that mode?
-- Rigidbody2dComponent::OnFixedUpdate teleports a static body to its node every step (TeleportToNode), even if it never moves
 
 ---------
 
@@ -121,7 +119,11 @@ Done: the two kinds of hooks (Component.hpp). The engine's, in the editor and in
 The gameplay's, in play only: OnAwake, OnEnable/OnDisable, OnStart, OnUpdate, OnFixedUpdate.
 Done: the state (being in effect, the node's transform) has no hook, it is dated (Component::GetActivationTick, NodeComponent::GetChangedTick)
 and the services synchronize it (WorldSystem::OnSynchronize), going through what changed only (the world's log, World::RecordChange).
-Physics and Audio do for the activation, the transform is next (Physics)
+Physics and Audio do for the activation, Physics for the transform (see Rigidbody2dComponent) and the colliders' shapes (built by the
+PhysicsWorldSystem, in the editor too, see Collider2dComponent). Left: interpolation of the poses between two steps (the bodies drawn at
+the last step's); MultiShapeCollider2dComponent's shapes edited in the inspector (_circles, _boxes: no set method, so no
+RecordPropertiesChange) are seen at its next rebuild only; a box turned in a node with a non-uniform scale is a parallelogram, approximated
+by a box (ShapeTransform::ApplyToBox: AddConvexShape isn't implemented)
 
 Target, once Renderer/Physics/Audio hold scenes of their own (a render scene graph...)
 - Registered for its whole life: OnConstruct creates its proxy / body / emitter in its world's scene of the service (one per World: edited, playing, preview), OnDestruct removes it
@@ -135,8 +137,8 @@ Target, once Renderer/Physics/Audio hold scenes of their own (a render scene gra
 	- Reading back (physics queries, text measure, UI bounds): explicit, up to date (physics: a synchronous step, parallel inside) or a frame late (render)
 	- An error at creation (missing resource) doesn't go back to the caller: the service logs and falls back
 - Rendering today walks every entity each frame (RendererWorldSystem::DrawScene, its first RendererComponent only): replaced by the registered proxies
-- Pattern (Circle) generates its mesh and collider in OnEnable, so not in the editor anymore: in OnConstruct, once the colliders own their shapes
-  (AddBoxShape does nothing without a body), then again only when its properties change
+- Pattern (Circle) generates its mesh and collider in OnEnable, so not in the editor anymore: in OnConstruct now that the colliders own their
+  shapes (AddBoxShape keeps them as data), then again only when its properties change
 - An order given from a physics event still reaches Box2D while its events are gone through (SetEnabled then AddImpulse in the same event,
   destroying the body): to defer
 
