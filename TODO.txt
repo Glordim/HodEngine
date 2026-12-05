@@ -52,7 +52,7 @@ Build: bc7enc_rdo / astcenc -thorough
 # Modules: manifests declaring what a module brings (as _versionControlSystems for the new project form)
 
 So that what needs a module not loaded (disabled, or not loaded yet) can name it
-- Components: a MissingComponent suggests the disabled module that has its type ("RigidBody2d: module Physics disabled, enable it?")
+- Components: a MissingComponent suggests the disabled module that has its type ("RigidBody2d: module Physics2d disabled, enable it?")
 - Asset types: an asset of an unknown type suggests its module
 	- The asset header must hold the type's name, not only its hash, to find it in the manifests
 - Project templates, offered in NewProjectForm (a template can check the modules it needs)
@@ -88,27 +88,35 @@ Display name, description, category and icon only serve the editor, but stay dec
 
 ---------
 
-# Physics: next
+# Build: what a renamed or removed library leaves behind
 
-Done: Physics is concrete over Box2D (no backend interface: physics::World, Body and Shape opaque handles, a WorldListener), Box2D in
+The plugin Physics renamed Physics2d: its old <bin>/Plugins/Physics.json and Physics*.dll stay in the output directory (nothing removes
+them), the editor then reads two manifests providing "Physics2d"; a test refusing a project named after an engine library passed on the
+stale DLL. To remove: hod_plugin_manifest (or a configure step) dropping the manifests no target writes anymore
+
+---------
+
+# Physics2d: next
+
+Done: Physics2d is concrete over Box2D (no backend interface: physics2d::World, Body and Shape opaque handles, a WorldListener), Box2D in
 none of its headers, nothing to start (not a runtime module)
-- PhysicsSettings (project settings): gravity, substeps (hard coded in physics::World's constructor: -9.8, 4)
-- Queries: raycast, overlap, shape cast (Physics: shapes; PhysicsComponents: Collider2dComponent with point and normal)
+- Physics2dSettings (project settings): gravity, substeps (hard coded in physics2d::World's constructor: -9.8, 4)
+- Queries: raycast, overlap, shape cast (Physics2d: shapes; Physics2dComponents: Collider2dComponent with point and normal)
 - Layers: a list of layers and a collision matrix in the settings, a layer per collider, the queries' filter
 - One material for every collider: bounciness on all (only CircleCollider2dComponent has it, "tmp"), maybe a physics material asset
-- Box2D's global settings, before the first world (Physics a runtime module again then, its startup): b2SetAllocator (Box2D's memory
+- Box2D's global settings, before the first world (Physics2d a runtime module again then, its startup): b2SetAllocator (Box2D's memory
   through the engine's memory manager, tracked), b2SetAssertFcn (its asserts to the engine's assert and log)
 - Later: joints, Box2D's multithreaded step on the job system (b2WorldDef workerCount, enqueueTask)
 
 ---------
 
-# Physics: colliders without a Rigidbody2d (Unity's way)
+# Physics2d: colliders without a Rigidbody2d (Unity's way)
 
-Done: without a Rigidbody2d on its entity or above, a collider is on its entity's static body (implicit, PhysicsWorldSystem, shared by
+Done: without a Rigidbody2d on its entity or above, a collider is on its entity's static body (implicit, Physics2dWorldSystem, shared by
 the entity's colliders, teleported when its node changes); a Rigidbody2d added or removed moves them; the collisions and triggers are
 the collider's events too (its Rigidbody2d's for all its colliders), the other side's Rigidbody2d through GetRigidbody (nullptr without)
 A shape destroyed (a collider rebuilt, removed, its body deleted) sends the exits of what it touches at once, both sides there
-(physics::World::EndTouchesOf); the events of a step skip the shapes destroyed meanwhile (by a callback before)
+(physics2d::World::EndTouchesOf); the events of a step skip the shapes destroyed meanwhile (by a callback before)
 Left
 - A callback destroying a shape whose enter is still to come in the same step: its exit sent, then its enter skipped (an exit without
   an enter for the other side)
@@ -145,13 +153,13 @@ Done: the two kinds of hooks (Component.hpp). The engine's, in the editor and in
 The gameplay's, in play only: OnAwake, OnEnable/OnDisable, OnStart, OnUpdate, OnFixedUpdate.
 Done: the state (being in effect, the node's transform) has no hook, it is dated (Component::GetActivationTick, NodeComponent::GetChangedTick)
 and the services synchronize it (WorldSystem::OnSynchronize), going through what changed only (the world's log, World::RecordChange).
-Physics and Audio do for the activation, Physics for the transform (see Rigidbody2dComponent) and the colliders' shapes (built by the
-PhysicsWorldSystem, in the editor too, see Collider2dComponent). Left: interpolation of the poses between two steps (the bodies drawn at
+Physics2d and Audio do for the activation, Physics2d for the transform (see Rigidbody2dComponent) and the colliders' shapes (built by the
+Physics2dWorldSystem, in the editor too, see Collider2dComponent). Left: interpolation of the poses between two steps (the bodies drawn at
 the last step's); MultiShapeCollider2dComponent's shapes edited in the inspector (_circles, _boxes: no set method, so no
 RecordPropertiesChange, see "Reflection: a set method for the array properties") are seen at its next rebuild only; a box turned in a node with a non-uniform scale is a parallelogram, approximated
 by a box (ShapeTransform::ApplyToBox; Body::AddConvexShape exists now: a ColliderGeometry polygon would give it exactly)
 
-Target, once Renderer/Physics/Audio hold scenes of their own (a render scene graph...)
+Target, once Renderer/Physics2d/Audio hold scenes of their own (a render scene graph...)
 - Registered for its whole life: OnConstruct creates its proxy / body / emitter in its world's scene of the service (one per World: edited, playing, preview), OnDestruct removes it
 - Activation is a flag on a registered proxy (shown, body enabled, voice paused), synchronized with the rest of the state, never a register/unregister
 	- The service decides what inactive means for it: skipped, out of its spatial structure or broadphase (Box2D disabling a body)

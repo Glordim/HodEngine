@@ -33,7 +33,7 @@ target_link_libraries(TestsGame
 target_compile_definitions(TestsGame PUBLIC ${HOD_PLATFORM_DEFINE})
 
 # Loaded, not linked, by the ModuleHost tests (RuntimeModuleTests.cpp)
-add_dependencies(TestsGame PhysicsComponents)
+add_dependencies(TestsGame Physics2dComponents)
 
 include(GoogleTest)
 gtest_discover_tests(TestsGame)

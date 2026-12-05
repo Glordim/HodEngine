@@ -45,9 +45,9 @@ add_dependencies(HodEditor
 	Audio
 	AudioComponents
 	AudioEditor
-	Physics
-	PhysicsComponents
-	PhysicsEditor
+	Physics2d
+	Physics2dComponents
+	Physics2dEditor
 	VersionControlEditor
 )
 

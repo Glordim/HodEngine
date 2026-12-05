@@ -147,13 +147,13 @@ namespace hod
 		Path modulesDirectory = FileSystem::GetExecutablePath().ParentPath();
 		ModuleHost host;
 
-		// A real one: PhysicsComponents, a plugin's Components layer (its components and world system through the registrars)
-		EXPECT_TRUE(host.Load("PhysicsComponents", modulesDirectory / "PhysicsComponents"));
+		// A real one: Physics2dComponents, a plugin's Components layer (its components and world system through the registrars)
+		EXPECT_TRUE(host.Load("Physics2dComponents", modulesDirectory / "Physics2dComponents"));
 		EXPECT_EQ(host.GetModuleCount(), 1u);
 
-		// Not kept: a library without the entry point (Core, Physics: nothing to start), one that doesn't exist
+		// Not kept: a library without the entry point (Core, Physics2d: nothing to start), one that doesn't exist
 		EXPECT_FALSE(host.Load("Core", modulesDirectory / "Core"));
-		EXPECT_FALSE(host.Load("Physics", modulesDirectory / "Physics"));
+		EXPECT_FALSE(host.Load("Physics2d", modulesDirectory / "Physics2d"));
 		EXPECT_FALSE(host.Load("Missing", modulesDirectory / "NoSuchModule"));
 		EXPECT_EQ(host.GetModuleCount(), 1u);
 

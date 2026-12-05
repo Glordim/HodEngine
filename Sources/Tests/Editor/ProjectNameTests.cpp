@@ -19,6 +19,6 @@ namespace hod
 		EXPECT_FALSE(Project::CheckName("Hod").Empty());
 		EXPECT_FALSE(Project::CheckName("hod_Circle").Empty());
 		EXPECT_FALSE(Project::CheckName("Game").Empty());    // Game, next to the tests as next to the editor
-		EXPECT_FALSE(Project::CheckName("Physics").Empty()); // PhysicsEditor
+		EXPECT_FALSE(Project::CheckName("Physics2d").Empty()); // Physics2dEditor
 	}
 }

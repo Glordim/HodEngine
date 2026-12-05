@@ -133,7 +133,7 @@ namespace hod
 		Vector<PluginManifest> manifests;
 		manifests.PushBack(Manifest("Core", {}, true));
 		manifests.PushBack(Manifest("Game", {"Core"}, true));
-		manifests.PushBack(Manifest("Physics", {"Game"}, false, {}, {"Physics", "PhysicsComponents"}));
+		manifests.PushBack(Manifest("Physics", {"Game"}, false, {}, {"Physics", "Physics2dComponents"}));
 		manifests.PushBack(Manifest("Ragdoll", {"Physics"}, false, {}, {"RagdollComponents"}));
 
 		PluginGraph graph;
@@ -149,7 +149,7 @@ namespace hod
 		Vector<String> runtimeModules = graph.GetEnabledRuntimeModules();
 		ASSERT_EQ(runtimeModules.Size(), 3u); // In the plugins' order, each plugin's in its order
 		EXPECT_EQ(runtimeModules[0], String("Physics"));
-		EXPECT_EQ(runtimeModules[1], String("PhysicsComponents"));
+		EXPECT_EQ(runtimeModules[1], String("Physics2dComponents"));
 		EXPECT_EQ(runtimeModules[2], String("RagdollComponents"));
 	}
 
@@ -226,7 +226,7 @@ namespace hod
 		Vector<PluginManifest> manifests;
 		manifests.PushBack(Manifest("Core", {}, true));
 		manifests.PushBack(Manifest("Game", {"Core"}, true, {}, {"Game"}));
-		manifests.PushBack(Manifest("Physics", {"Game"}, false, {}, {"Physics", "PhysicsComponents"}));
+		manifests.PushBack(Manifest("Physics", {"Game"}, false, {}, {"Physics", "Physics2dComponents"}));
 		PluginGraph graph;
 		ASSERT_TRUE(graph.Build(manifests));
 
@@ -266,14 +266,14 @@ namespace hod
 		const PluginManifest* physics = nullptr;
 		for (const PluginManifest& manifest : manifests)
 		{
-			if (manifest._name == "Physics")
+			if (manifest._name == "Physics2d")
 			{
 				physics = &manifest;
 			}
 		}
 		ASSERT_NE(physics, nullptr);
-		ASSERT_EQ(physics->_runtimeModules.Size(), 1u); // Its base, Physics, has nothing to start
-		EXPECT_EQ(physics->_runtimeModules[0], String("PhysicsComponents"));
+		ASSERT_EQ(physics->_runtimeModules.Size(), 1u); // Its base, Physics2d, has nothing to start
+		EXPECT_EQ(physics->_runtimeModules[0], String("Physics2dComponents"));
 
 		if (ownsFileSystem)
 		{
