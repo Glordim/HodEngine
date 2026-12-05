@@ -3,6 +3,8 @@
 
 #include "HodEngine/Game/Component.hpp"
 #include "HodEngine/Game/RequiredComponent.hpp"
+#include "HodEngine/PhysicsComponents/Components/CollisionEvent.hpp"
+#include "HodEngine/Core/Event.hpp"
 #include "HodEngine/Math/Vector2.hpp"
 
 #include "HodEngine/Core/Vector.hpp"
@@ -11,6 +13,7 @@ namespace hod::inline physics
 {
 	class Body;
 	class Collider;
+	struct Collision;
 }
 
 namespace hod::inline game
@@ -85,9 +88,12 @@ namespace hod::inline physics
 	};
 
 	/// @brief The base of the colliders: its shapes are its data (its properties), put on the body of the closest Rigidbody2d (its entity's,
-	/// otherwise above) by the PhysicsWorldSystem, in the editor as in play, from its world's log: while it is in effect, built again when a
-	/// property changes (its setters, RecordPropertiesChange) or when its node moves in its body's space (an offset, a scale, another
-	/// parent: not when its body moves with it). Never built by itself
+	/// otherwise above), without one on a static body of its entity's (implicit, made by the PhysicsWorldSystem, shared by the entity's
+	/// colliders without a Rigidbody2d, following its node), by the PhysicsWorldSystem, in the editor as in play, from its world's log:
+	/// while it is in effect, built again when a property changes (its setters, RecordPropertiesChange) or when its node moves in its
+	/// body's space (an offset, a scale, another parent: not when its body moves with it). Never built by itself. A Rigidbody2d added
+	/// above it later takes it, removed it gives it back to the next one above or to its entity's static body
+	/// Its collisions and triggers are its events, with or without a Rigidbody2d (also emitted by its Rigidbody2d for all its colliders)
 	class HOD_PHYSICS_COMPONENTS_API Collider2dComponent : public Component
 	{
 		REFLECTED_CLASS(Collider2dComponent, Component)
@@ -115,14 +121,22 @@ namespace hod::inline physics
 		void			SetDensity(float density);
 		float			GetDensity() const;
 
-		/// @return The one its shapes are on, nullptr if they are on none (not in effect, no Rigidbody2d)
+		/// @return The one its shapes are on, nullptr if they are on none (not in effect) or on its entity's static body (no Rigidbody2d)
 		Rigidbody2dComponent*		GetRigidbody() const;
+		/// @return Its shapes are on its entity's static body: no Rigidbody2d on it or above
+		bool						IsOnImplicitBody() const;
 		/// @return Its shapes in its body, empty if they are on none
 		const Vector<Collider*>&	GetInternalShapes() const;
 
 		/// @brief Its shapes from its properties, through transform: what its body gets (its node's space to its body's, see
 		/// SynchronizeShapes), what its gizmo draws (to the world), the same
 		virtual void				GetGeometry(const ShapeTransform& transform, ColliderGeometry& geometry) const;
+
+		Event<const CollisionEvent&>&	GetOnCollisionEnterEvent();
+		Event<const CollisionEvent&>&	GetOnCollisionExitEvent();
+
+		Event<const TriggerEvent&>&		GetOnTriggerEnterEvent();
+		Event<const TriggerEvent&>&		GetOnTriggerExitEvent();
 
 	protected:
 
@@ -149,6 +163,12 @@ namespace hod::inline physics
 		/// @brief Its body deleted with its shapes (its Rigidbody2d destructed): on none now, put on another one at the next synchronization
 		void			ForgetShapes();
 
+		/// @brief A contact of a body (a Rigidbody2d's, an implicit one), its event emitted by its collider there then by bodyEvent (its
+		/// Rigidbody2d's, nullptr for an implicit body)
+		static void		EmitCollision(const Body& body, const Collision& collision, bool enter, Event<const CollisionEvent&>* bodyEvent);
+		/// @param collider On the body the event is for
+		static void		EmitTrigger(const Collider& collider, const Collider& other, bool enter, Event<const TriggerEvent&>* bodyEvent);
+
 	protected:
 
 		bool			_isTrigger = false;
@@ -164,6 +184,12 @@ namespace hod::inline physics
 		ShapeTransform					_toBody;
 		bool							_shapesDirty = true;
 		bool							_shapesPending = false; // In the PhysicsWorldSystem's list for its synchronization
-		bool							_missingRigidbodyReported = false;
+		bool							_onImplicitBody = false;
+
+		Event<const CollisionEvent&>	_onCollisionEnterEvent;
+		Event<const CollisionEvent&>	_onCollisionExitEvent;
+
+		Event<const TriggerEvent&>		_onTriggerEnterEvent;
+		Event<const TriggerEvent&>		_onTriggerExitEvent;
 	};
 }

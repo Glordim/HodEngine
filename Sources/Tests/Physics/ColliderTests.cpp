@@ -1,5 +1,6 @@
 #include "PhysicsWorldTest.hpp"
 
+#include <HodEngine/Physics/Collider.hpp>
 #include <HodEngine/Physics/DebugDrawer.hpp>
 #include <HodEngine/Physics/World.hpp>
 #include <HodEngine/PhysicsComponents/Components/CapsuleCollider2dComponent.hpp>
@@ -290,16 +291,161 @@ namespace hod
 		EXPECT_EQ(Draw()._polygons.size(), 1u);
 	}
 
-	// Without a Rigidbody2d: nothing, no error but the first one
+	// Without a Rigidbody2d: on its entity's static body, following its node (its scale in its shapes)
 	TEST_F(PhysicsColliderTest, WithoutRigidbody)
 	{
-		Entity* entity = _scene->CreateEntity("Alone");
+		Entity*                 entity = _scene->CreateEntity("Alone");
 		BoxCollider2dComponent* collider = entity->AddComponent<BoxCollider2dComponent>();
 		_world->Update();
-		GetNode(collider)->SetPosition(Vector2(1.0f, 0.0f));
-		_world->Update();
 		EXPECT_EQ(collider->GetRigidbody(), nullptr);
+		EXPECT_TRUE(collider->IsOnImplicitBody());
+		ASSERT_EQ(Draw()._polygons.size(), 1u);
+		ExpectBounds(Draw()._polygons[0], -0.5f, -0.5f, 0.5f, 0.5f);
+
+		GetNode(collider)->SetPosition(Vector2(3.0f, 0.0f));
+		_world->Update();
+		ExpectBounds(Draw()._polygons[0], 2.5f, -0.5f, 3.5f, 0.5f);
+
+		GetNode(collider)->SetScale(Vector2(2.0f, 1.0f));
+		_world->Update();
+		ExpectBounds(Draw()._polygons[0], 2.0f, -0.5f, 4.0f, 0.5f);
+
+		// In play too
+		_world->SetEditorPlaying(true);
+		GetNode(collider)->SetPosition(Vector2(0.0f, 0.0f));
+		Step();
+		ExpectBounds(Draw()._polygons[0], -1.0f, -0.5f, 1.0f, 0.5f);
+	}
+
+	// The colliders of an entity without a Rigidbody2d share its static body, deleted with the last one
+	TEST_F(PhysicsColliderTest, ImplicitBodyShared)
+	{
+		Entity*                    entity = _scene->CreateEntity("Alone");
+		BoxCollider2dComponent*    box = entity->AddComponent<BoxCollider2dComponent>();
+		CircleCollider2dComponent* circle = entity->AddComponent<CircleCollider2dComponent>();
+		_world->Update();
+		ASSERT_EQ(box->GetInternalShapes().Size(), 1u);
+		ASSERT_EQ(circle->GetInternalShapes().Size(), 1u);
+		EXPECT_EQ(box->GetInternalShapes()[0]->GetBody(), circle->GetInternalShapes()[0]->GetBody());
+
+		ASSERT_TRUE(entity->RemoveComponent(box));
+		_world->Update();
+		EXPECT_EQ(Draw()._circles.size(), 1u);
 		EXPECT_TRUE(Draw()._polygons.empty());
+
+		circle->SetEnabled(false);
+		_world->Update();
+		EXPECT_FALSE(circle->IsOnImplicitBody());
+		EXPECT_TRUE(Draw()._circles.empty());
+
+		circle->SetEnabled(true);
+		_world->Update();
+		EXPECT_TRUE(circle->IsOnImplicitBody());
+		EXPECT_EQ(Draw()._circles.size(), 1u);
+	}
+
+	// A Rigidbody2d added on a parent later takes it from its entity's static body; removed, it goes back there
+	TEST_F(PhysicsColliderTest, RigidbodyAddedOnAParent)
+	{
+		Entity* parent = _scene->CreateEntity("Parent");
+		parent->AddComponent<Node2dComponent>()->SetPosition(Vector2(1.0f, 0.0f));
+		Entity*                 child = NewChild(parent, Vector2(0.0f, 3.0f));
+		BoxCollider2dComponent* collider = child->AddComponent<BoxCollider2dComponent>();
+		_world->Update();
+		EXPECT_TRUE(collider->IsOnImplicitBody());
+
+		Rigidbody2dComponent* rigidbody = parent->AddComponent<Rigidbody2dComponent>();
+		_world->Update();
+		EXPECT_FALSE(collider->IsOnImplicitBody());
+		EXPECT_EQ(collider->GetRigidbody(), rigidbody);
+		ASSERT_EQ(Draw()._polygons.size(), 1u);
+		ExpectBounds(Draw()._polygons[0], 0.5f, 2.5f, 1.5f, 3.5f);
+
+		ASSERT_TRUE(parent->RemoveComponent(rigidbody));
+		_world->Update();
+		EXPECT_TRUE(collider->IsOnImplicitBody());
+		ASSERT_EQ(Draw()._polygons.size(), 1u);
+		ExpectBounds(Draw()._polygons[0], 0.5f, 2.5f, 1.5f, 3.5f);
+	}
+
+	// Its static body follows its node moved by a parent
+	TEST_F(PhysicsColliderTest, ImplicitBodyMovedByAParent)
+	{
+		Entity* parent = _scene->CreateEntity("Parent");
+		parent->AddComponent<Node2dComponent>();
+		Entity* child = NewChild(parent, Vector2(0.0f, 3.0f));
+		child->AddComponent<BoxCollider2dComponent>();
+		_world->Update();
+
+		parent->GetComponent<Node2dComponent>()->SetPosition(Vector2(2.0f, 0.0f));
+		_world->Update();
+		ASSERT_EQ(Draw()._polygons.size(), 1u);
+		ExpectBounds(Draw()._polygons[0], 1.5f, 2.5f, 2.5f, 3.5f);
+	}
+
+	// A static collider without a Rigidbody2d gets its collisions; each side sees the other, its normal towards it
+	TEST_F(PhysicsColliderTest, CollisionEventsWithoutRigidbody)
+	{
+		_world->SetEditorPlaying(true);
+		Entity*                 wallEntity = _scene->CreateEntity("Wall");
+		BoxCollider2dComponent* wall = wallEntity->AddComponent<BoxCollider2dComponent>();
+		GetNode(wall)->SetPosition(Vector2(1.1f, 0.0f));
+		Rigidbody2dComponent* rigidbody = NewBody();
+
+		std::vector<CollisionEvent> wallEvents;
+		std::vector<CollisionEvent> colliderEvents;
+		std::vector<CollisionEvent> rigidbodyEvents;
+		auto wallSlot = wall->GetOnCollisionEnterEvent().Connect([&](const CollisionEvent& event) { wallEvents.push_back(event); });
+		auto colliderSlot = GetBox(rigidbody)->GetOnCollisionEnterEvent().Connect([&](const CollisionEvent& event) { colliderEvents.push_back(event); });
+		auto rigidbodySlot = rigidbody->GetOnCollisionEnterEvent().Connect([&](const CollisionEvent& event) { rigidbodyEvents.push_back(event); });
+		rigidbody->SetVelocity(Vector2(6.0f, 0.0f));
+		for (int step = 0; step < 20 && wallEvents.empty(); ++step)
+		{
+			Step();
+		}
+
+		ASSERT_EQ(wallEvents.size(), 1u);
+		EXPECT_EQ(wallEvents[0]._collider, wall);
+		EXPECT_EQ(wallEvents[0]._other, GetBox(rigidbody));
+		EXPECT_NEAR(wallEvents[0]._normal.GetX(), -1.0f, 0.001f);
+		EXPECT_EQ(wallEvents[0]._other->GetRigidbody(), rigidbody);
+
+		ASSERT_EQ(colliderEvents.size(), 1u);
+		EXPECT_EQ(colliderEvents[0]._collider, GetBox(rigidbody));
+		EXPECT_EQ(colliderEvents[0]._other, wall);
+		EXPECT_NEAR(colliderEvents[0]._normal.GetX(), 1.0f, 0.001f);
+		EXPECT_EQ(colliderEvents[0]._other->GetRigidbody(), nullptr);
+
+		ASSERT_EQ(rigidbodyEvents.size(), 1u);
+		EXPECT_EQ(rigidbodyEvents[0]._collider, GetBox(rigidbody));
+	}
+
+	// A static trigger zone needs no Rigidbody2d: its events on itself
+	TEST_F(PhysicsColliderTest, TriggerWithoutRigidbody)
+	{
+		_world->SetEditorPlaying(true);
+		Entity*                 zoneEntity = _scene->CreateEntity("Zone");
+		BoxCollider2dComponent* zone = zoneEntity->AddComponent<BoxCollider2dComponent>();
+		zone->SetTrigger(true);
+		GetNode(zone)->SetPosition(Vector2(2.0f, 0.0f));
+		Rigidbody2dComponent* rigidbody = NewBody();
+
+		std::vector<TriggerEvent> zoneEvents;
+		std::vector<TriggerEvent> rigidbodyEvents;
+		auto zoneSlot = zone->GetOnTriggerEnterEvent().Connect([&](const TriggerEvent& event) { zoneEvents.push_back(event); });
+		auto rigidbodySlot = rigidbody->GetOnTriggerEnterEvent().Connect([&](const TriggerEvent& event) { rigidbodyEvents.push_back(event); });
+		rigidbody->SetVelocity(Vector2(6.0f, 0.0f));
+		for (int step = 0; step < 30 && zoneEvents.empty(); ++step)
+		{
+			Step();
+		}
+
+		ASSERT_EQ(zoneEvents.size(), 1u);
+		EXPECT_EQ(zoneEvents[0]._collider, zone);
+		EXPECT_EQ(zoneEvents[0]._other, GetBox(rigidbody));
+		ASSERT_EQ(rigidbodyEvents.size(), 1u);
+		EXPECT_EQ(rigidbodyEvents[0]._collider, GetBox(rigidbody));
+		EXPECT_EQ(rigidbodyEvents[0]._other, zone);
 	}
 
 	// Its shapes given by code, before or after its construction

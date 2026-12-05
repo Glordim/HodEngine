@@ -6,6 +6,7 @@
 #include "HodEngine/Math/Vector2.hpp"
 #include "HodEngine/Game/Component.hpp"
 #include "HodEngine/Game/RequiredComponent.hpp"
+#include "HodEngine/PhysicsComponents/Components/CollisionEvent.hpp"
 
 #include "HodEngine/Core/Vector.hpp"
 
@@ -24,19 +25,6 @@ namespace hod::inline game
 namespace hod::inline physics
 {
 	class Collider2dComponent;
-
-	struct CollisionEvent
-	{
-		Collider2dComponent* _collider;
-		Collider2dComponent* _other;
-		Vector2              _normal;
-	};
-
-	struct TriggerEvent
-	{
-		Collider2dComponent* _collider;
-		Collider2dComponent* _other;
-	};
 
 	/// @brief
 	class HOD_PHYSICS_COMPONENTS_API Rigidbody2dComponent : public Component
@@ -110,6 +98,7 @@ namespace hod::inline physics
 		void AddForce(const Vector2& force);
 		void AddImpulse(const Vector2& impulse);
 
+		// Those of all its colliders (each emits its own too, Collider2dComponent): one place for a group's events
 		Event<const CollisionEvent&>& GetOnCollisionEnterEvent();
 		Event<const CollisionEvent&>& GetOnCollisionExitEvent();
 

@@ -90,15 +90,26 @@ Display name, description, category and icon only serve the editor, but stay dec
 
 # Physics: colliders without a Rigidbody2d (Unity's way)
 
-For now a collider without a Rigidbody2d on its entity or its parents logs an error and creates no shape
-- Lookup unchanged: GetComponentInParent<Rigidbody2dComponent> first (a child's collider stays a fixture of its parent's body, Collider2dComponent::SynchronizeShapes)
-- Only when none is found: an implicit static body, one per entity holding such colliders (not a single global body: it can follow its node with SetTransform)
-	- Follows its node only when the node changes, not every step
-- Rigidbody2d added / removed: its colliders (and its children's) move between it and the implicit body (between rigidbodies: done, PhysicsWorldSystem)
-- Collision / trigger events on the collider (its entity), not only on the Rigidbody2d: a static trigger zone (checkpoint, death zone) then needs no rigidbody
-	- In the callbacks, the other side is the rigidbody or, without one, the collider
-- Then a static Rigidbody2d only serves to group colliders (one body for a whole level's tiles, one place for the group's events)
-	- Its other options (GravityScale, FixedRotation, ContinuousCollision, FreezePosition) do nothing in Static: hide them in the inspector in that mode?
+Done: without a Rigidbody2d on its entity or above, a collider is on its entity's static body (implicit, PhysicsWorldSystem, shared by
+the entity's colliders, teleported when its node changes); a Rigidbody2d added or removed moves them; the collisions and triggers are
+the collider's events too (its Rigidbody2d's for all its colliders), the other side's Rigidbody2d through GetRigidbody (nullptr without)
+Left
+- An end event for a shape destroyed (a collider rebuilt, removed, a body deleted: Box2D sends it) reads its user data: its Collider
+  maybe deleted already (Box2dWorld::Update, b2Shape_IsValid?)
+- Circle's Bonus reads triggerEvent._other->GetRigidbody()->GetOwner(): null for a static collider (use _other->GetOwner())
+
+---------
+
+# Reflection: a set method for the array properties (decided, to do)
+
+A Vector<T> property takes no set method (AddPropertyT: ReflectionPropertyArray has no _setMethod): the inspector edits its elements in
+place, its owner never knows. Needed by MultiShapeCollider2dComponent (_circles, _boxes: its shapes built again at its next rebuild only)
+and Circle's Pattern (_controlPoints: its mesh and collider generated again)
+- HOD_PROPERTY(_circles, &MultiShapeCollider2dComponent::SetCircleShapes) accepted on a Vector (const Vector<T>&)
+- The array drawer (ReflectionDrawer) edits a copy (an element, inserted, removed, cleared) then calls the set method with it, as
+  PropertyValues::Set does for a variable; each instance edited together on its own
+- The prefab overrides and the undo go through the same path (an element's override applied, reverted)
+- Then: the setters of MultiShape (SetShapesDirty) and Pattern (moved to OnConstruct, generated again by its setter)
 
 ---------
 
@@ -122,7 +133,7 @@ and the services synchronize it (WorldSystem::OnSynchronize), going through what
 Physics and Audio do for the activation, Physics for the transform (see Rigidbody2dComponent) and the colliders' shapes (built by the
 PhysicsWorldSystem, in the editor too, see Collider2dComponent). Left: interpolation of the poses between two steps (the bodies drawn at
 the last step's); MultiShapeCollider2dComponent's shapes edited in the inspector (_circles, _boxes: no set method, so no
-RecordPropertiesChange) are seen at its next rebuild only; a box turned in a node with a non-uniform scale is a parallelogram, approximated
+RecordPropertiesChange, see "Reflection: a set method for the array properties") are seen at its next rebuild only; a box turned in a node with a non-uniform scale is a parallelogram, approximated
 by a box (ShapeTransform::ApplyToBox: AddConvexShape isn't implemented)
 
 Target, once Renderer/Physics/Audio hold scenes of their own (a render scene graph...)

@@ -2,9 +2,11 @@
 #include "HodEngine/PhysicsComponents/Components/Collider2dComponent.hpp"
 #include "HodEngine/PhysicsComponents/Components/Rigidbody2dComponent.hpp"
 #include "HodEngine/PhysicsComponents/PhysicsWorldSystem.hpp"
+#include "HodEngine/Physics/Body.hpp"
 #include "HodEngine/Physics/Physics.hpp"
 #include "HodEngine/Physics/World.hpp"
 
+#include <HodEngine/Game/Components/NodeComponent.hpp>
 #include <HodEngine/Game/Entity.hpp>
 #include <HodEngine/Game/World.hpp>
 
@@ -23,6 +25,7 @@ namespace hod::inline physics
 	/// @brief
 	PhysicsWorldSystem::~PhysicsWorldSystem()
 	{
+		// Its implicit bodies with it
 		DefaultAllocator::GetInstance().Delete(_physicsWorld);
 	}
 
@@ -109,7 +112,7 @@ namespace hod::inline physics
 		Vector<WeakPtr<Rigidbody2dComponent>> moving;
 		Vector<WeakPtr<Collider2dComponent>>  colliders;
 		ForEachChange(
-			[tick, simulating, timeStep, &moving, &colliders](Component& component, ChangeKind kind)
+			[this, tick, simulating, timeStep, &moving, &colliders](Component& component, ChangeKind kind)
 			{
 				const ReflectionDescriptor& descriptor = component.GetReflectionDescriptorV();
 				if (kind == ChangeKind::Activation)
@@ -134,6 +137,16 @@ namespace hod::inline physics
 					{
 						rigidbody->_movedThisStep = true;
 						moving.PushBack(WeakPtr<Rigidbody2dComponent>(rigidbody));
+					}
+
+					// The node of an implicit body: teleported, static
+					if (_implicitBodies.empty() == false)
+					{
+						auto it = _implicitBodies.find(component.GetOwner());
+						if (it != _implicitBodies.end())
+						{
+							PlaceImplicitBody(*it->second._body, static_cast<NodeComponent&>(component));
+						}
 					}
 
 					// The node of colliders: their shapes built again if it moved in their body's space only
@@ -181,5 +194,53 @@ namespace hod::inline physics
 			movingNow.Get()->_movedThisStep = false;
 		}
 		_movingKinematics = std::move(moving);
+	}
+
+	Body& PhysicsWorldSystem::AcquireImplicitBody(const Entity& entity, NodeComponent& node)
+	{
+		ImplicitBody& implicitBody = _implicitBodies[&entity];
+		if (implicitBody._body == nullptr)
+		{
+			Body* body = _physicsWorld->CreateBody(Body::Type::Static, Vector2::Zero, 0.0f);
+			body->SetMoveEventCallback([](const Vector2&, float) {}); // Static
+			body->SetCollisionEnterCallback([body](const Collision& collision) { Collider2dComponent::EmitCollision(*body, collision, true, nullptr); });
+			body->SetCollisionExitCallback([body](const Collision& collision) { Collider2dComponent::EmitCollision(*body, collision, false, nullptr); });
+			body->SetTriggerEnterCallback([](const Collider& collider, const Collider& other) { Collider2dComponent::EmitTrigger(collider, other, true, nullptr); });
+			body->SetTriggerExitCallback([](const Collider& collider, const Collider& other) { Collider2dComponent::EmitTrigger(collider, other, false, nullptr); });
+			PlaceImplicitBody(*body, node);
+			body->SetEnabled(true);
+			implicitBody._body = body;
+		}
+		++implicitBody._colliderCount;
+		return *implicitBody._body;
+	}
+
+	Body* PhysicsWorldSystem::FindImplicitBody(const Entity& entity) const
+	{
+		auto it = _implicitBodies.find(&entity);
+		return it != _implicitBodies.end() ? it->second._body : nullptr;
+	}
+
+	void PhysicsWorldSystem::ReleaseImplicitBody(const Entity& entity)
+	{
+		auto it = _implicitBodies.find(&entity);
+		if (it != _implicitBodies.end() && --it->second._colliderCount == 0)
+		{
+			_physicsWorld->DeleteBody(it->second._body);
+			_implicitBodies.erase(it);
+		}
+	}
+
+	Matrix4 PhysicsWorldSystem::GetImplicitBodyMatrix(NodeComponent& node)
+	{
+		Matrix4 matrix = node.GetWorldMatrix();
+		matrix.RemoveScale();
+		return matrix;
+	}
+
+	void PhysicsWorldSystem::PlaceImplicitBody(Body& body, NodeComponent& node)
+	{
+		ShapeTransform transform = ShapeTransform::FromMatrix(GetImplicitBodyMatrix(node));
+		body.SetTransform(transform._position, transform._rotation, Vector2::One);
 	}
 }

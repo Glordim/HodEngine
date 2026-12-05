@@ -88,40 +88,22 @@ namespace hod::inline physics
 		_body->SetCollisionEnterCallback(
 			[this](const Collision& collision)
 			{
-				CollisionEvent collisionEvent;
-				collisionEvent._collider = static_cast<Collider2dComponent*>(collision._colliderA.GetUserData());
-				collisionEvent._other = static_cast<Collider2dComponent*>(collision._colliderB.GetUserData());
-				collisionEvent._normal = collision._normal;
-
-				_onCollisionEnterEvent.Emit(collisionEvent);
+				Collider2dComponent::EmitCollision(*_body, collision, true, &_onCollisionEnterEvent);
 			});
 		_body->SetCollisionExitCallback(
 			[this](const Collision& collision)
 			{
-				CollisionEvent collisionEvent;
-				collisionEvent._collider = static_cast<Collider2dComponent*>(collision._colliderA.GetUserData());
-				collisionEvent._other = static_cast<Collider2dComponent*>(collision._colliderB.GetUserData());
-				collisionEvent._normal = collision._normal;
-
-				_onCollisionExitEvent.Emit(collisionEvent);
+				Collider2dComponent::EmitCollision(*_body, collision, false, &_onCollisionExitEvent);
 			});
 		_body->SetTriggerEnterCallback(
-			[this](const Collider& trigger, const Collider& visitor)
+			[this](const Collider& collider, const Collider& other)
 			{
-				TriggerEvent triggerEvent;
-				triggerEvent._collider = static_cast<Collider2dComponent*>(trigger.GetUserData());
-				triggerEvent._other = static_cast<Collider2dComponent*>(visitor.GetUserData());
-
-				_onTriggerEnterEvent.Emit(triggerEvent);
+				Collider2dComponent::EmitTrigger(collider, other, true, &_onTriggerEnterEvent);
 			});
 		_body->SetTriggerExitCallback(
-			[this](const Collider& trigger, const Collider& visitor)
+			[this](const Collider& collider, const Collider& other)
 			{
-				TriggerEvent triggerEvent;
-				triggerEvent._collider = static_cast<Collider2dComponent*>(trigger.GetUserData());
-				triggerEvent._other = static_cast<Collider2dComponent*>(visitor.GetUserData());
-
-				_onTriggerExitEvent.Emit(triggerEvent);
+				Collider2dComponent::EmitTrigger(collider, other, false, &_onTriggerExitEvent);
 			});
 
 		SetMode(GetMode());
