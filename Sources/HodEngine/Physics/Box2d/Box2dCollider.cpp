@@ -1,6 +1,7 @@
 #include "HodEngine/Physics/Pch.hpp"
 #include "HodEngine/Physics/Box2d/Box2dBody.hpp"
 #include "HodEngine/Physics/Box2d/Box2dCollider.hpp"
+#include "HodEngine/Physics/Box2d/Box2dWorld.hpp"
 
 #include <HodEngine/Core/Math.hpp>
 #include <HodEngine/Math/Math.hpp>
@@ -41,8 +42,17 @@ namespace hod::inline physics
 	/// @brief
 	Box2dCollider::~Box2dCollider()
 	{
-		b2BodyId body = b2Shape_GetBody(_shape);
-		if (b2Body_IsValid(body))
+		if (b2Shape_IsValid(_shape) == false)
+		{
+			return; // Its body destroyed with it
+		}
+
+		// The exits of what it touches, sent while both sides are there
+		if (Box2dWorld* world = static_cast<Box2dWorld*>(b2World_GetUserData(b2Shape_GetWorld(_shape))))
+		{
+			world->EndTouchesOf(_shape);
+		}
+		if (b2Shape_IsValid(_shape))
 		{
 			b2DestroyShape(_shape, true);
 		}

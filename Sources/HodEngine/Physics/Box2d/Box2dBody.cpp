@@ -78,11 +78,13 @@ namespace hod::inline physics
 	/// @brief
 	void Box2dBody::ClearAllShapes()
 	{
-		for (Collider* collider : _colliders)
+		// Taken out first: their exit events (Box2dWorld::EndTouchesOf) may come back to it
+		Vector<Collider*> colliders = std::move(_colliders);
+		_colliders.Clear();
+		for (Collider* collider : colliders)
 		{
 			DefaultAllocator::GetInstance().Delete(collider);
 		}
-		_colliders.Clear();
 	}
 
 	/// @brief

@@ -448,6 +448,151 @@ namespace hod
 		EXPECT_EQ(rigidbodyEvents[0]._other, zone);
 	}
 
+	/// @brief A dynamic body against a static wall without a Rigidbody2d, touching it (its enter sent)
+	class PhysicsContactTest : public PhysicsColliderTest
+	{
+	protected:
+		void SetUp() override
+		{
+			PhysicsColliderTest::SetUp();
+			_world->SetEditorPlaying(true);
+			_wall = _scene->CreateEntity("Wall")->AddComponent<BoxCollider2dComponent>();
+			GetNode(_wall)->SetPosition(Vector2(1.1f, 0.0f));
+			_rigidbody = NewBody();
+			_box = GetBox(_rigidbody);
+			_wallSlots.push_back(_wall->GetOnCollisionEnterEvent().Connect([this](const CollisionEvent& event) { _wallEvents.push_back({true, event._other}); }));
+			_wallSlots.push_back(_wall->GetOnCollisionExitEvent().Connect([this](const CollisionEvent& event) { _wallEvents.push_back({false, event._other}); }));
+			_boxSlots.push_back(_box->GetOnCollisionEnterEvent().Connect([this](const CollisionEvent& event) { _boxEvents.push_back({true, event._other}); }));
+			_boxSlots.push_back(_box->GetOnCollisionExitEvent().Connect([this](const CollisionEvent& event) { _boxEvents.push_back({false, event._other}); }));
+			_rigidbody->SetVelocity(Vector2(6.0f, 0.0f));
+			for (int step = 0; step < 20 && _wallEvents.empty(); ++step)
+			{
+				Step();
+			}
+			ASSERT_EQ(_wallEvents.size(), 1u);
+			ASSERT_EQ(_boxEvents.size(), 1u);
+			_wallEvents.clear();
+			_boxEvents.clear();
+		}
+
+		void TearDown() override
+		{
+			_wallSlots.clear();
+			_boxSlots.clear();
+			PhysicsColliderTest::TearDown();
+		}
+
+		struct Received
+		{
+			bool                 _enter = false;
+			Collider2dComponent* _other = nullptr;
+		};
+
+		BoxCollider2dComponent* _wall = nullptr;
+		Rigidbody2dComponent*   _rigidbody = nullptr;
+		BoxCollider2dComponent* _box = nullptr;
+		std::vector<Received>   _wallEvents;
+		std::vector<Received>   _boxEvents;
+		std::vector<EventConnection> _wallSlots;
+		std::vector<EventConnection> _boxSlots;
+	};
+
+	// The wall removed: the box's exit sent at once, the other collider still there; nothing more after the next steps (Box2D's own
+	// end event, its shape gone, not read)
+	TEST_F(PhysicsContactTest, ExitWhenTheOtherIsRemoved)
+	{
+		Entity* wallEntity = _wall->GetOwner();
+		ASSERT_TRUE(wallEntity->RemoveComponent(_wall));
+		ASSERT_EQ(_boxEvents.size(), 1u);
+		EXPECT_FALSE(_boxEvents[0]._enter);
+		EXPECT_EQ(_boxEvents[0]._other, _wall);
+		ASSERT_EQ(_wallEvents.size(), 1u); // Its own side too
+		EXPECT_FALSE(_wallEvents[0]._enter);
+
+		_wallSlots.clear();
+		_wall = nullptr;
+		Step();
+		Step();
+		EXPECT_EQ(_boxEvents.size(), 1u);
+	}
+
+	// Its body deleted (the rigidbody's entity destroyed): the wall's exit
+	TEST_F(PhysicsContactTest, ExitWhenItsBodyIsDeleted)
+	{
+		_boxSlots.clear();
+		_scene->DestroyEntity(_rigidbody->GetOwner());
+		ASSERT_EQ(_wallEvents.size(), 1u);
+		EXPECT_FALSE(_wallEvents[0]._enter);
+		Step();
+		Step();
+		EXPECT_EQ(_wallEvents.size(), 1u);
+	}
+
+	// Its shapes built again (a property changed) while touching: an exit, then an enter with the new ones
+	TEST_F(PhysicsContactTest, ExitThenEnterWhenRebuilt)
+	{
+		_wall->SetSize(Vector2(1.0f, 2.0f));
+		_world->Update(); // Its synchronization at the end of the frame
+		ASSERT_GE(_boxEvents.size(), 1u);
+		EXPECT_FALSE(_boxEvents[0]._enter);
+
+		_rigidbody->SetVelocity(Vector2(6.0f, 0.0f));
+		for (int step = 0; step < 10 && _boxEvents.size() < 2; ++step)
+		{
+			Step();
+		}
+		ASSERT_EQ(_boxEvents.size(), 2u);
+		EXPECT_TRUE(_boxEvents[1]._enter);
+		EXPECT_EQ(_boxEvents[1]._other, _wall);
+	}
+
+	// A callback destroying the other side while the events are gone through: the events left for it skipped, no crash
+	TEST_F(PhysicsColliderTest, OtherDestroyedByACallback)
+	{
+		_world->SetEditorPlaying(true);
+		BoxCollider2dComponent* wall = _scene->CreateEntity("Wall")->AddComponent<BoxCollider2dComponent>();
+		GetNode(wall)->SetPosition(Vector2(1.1f, 0.0f));
+		Rigidbody2dComponent* rigidbody = NewBody();
+		Entity*               bodyEntity = rigidbody->GetOwner();
+		int                   wallEnters = 0;
+		auto slot = wall->GetOnCollisionEnterEvent().Connect(
+		    [&](const CollisionEvent&)
+		    {
+			    ++wallEnters;
+			    _scene->DestroyEntity(bodyEntity);
+		    });
+		rigidbody->SetVelocity(Vector2(6.0f, 0.0f));
+		for (int step = 0; step < 20 && wallEnters == 0; ++step)
+		{
+			Step();
+		}
+		EXPECT_EQ(wallEnters, 1);
+		Step();
+		Step();
+	}
+
+	// A trigger zone left by a body destroyed in it: its exit
+	TEST_F(PhysicsColliderTest, TriggerExitWhenTheVisitorIsDestroyed)
+	{
+		_world->SetEditorPlaying(true);
+		BoxCollider2dComponent* zone = _scene->CreateEntity("Zone")->AddComponent<BoxCollider2dComponent>();
+		zone->SetTrigger(true);
+		Rigidbody2dComponent* rigidbody = NewBody();
+		int                   enters = 0;
+		int                   exits = 0;
+		auto enterSlot = zone->GetOnTriggerEnterEvent().Connect([&](const TriggerEvent&) { ++enters; });
+		auto exitSlot = zone->GetOnTriggerExitEvent().Connect([&](const TriggerEvent&) { ++exits; });
+		Step();
+		Step();
+		ASSERT_EQ(enters, 1);
+
+		_scene->DestroyEntity(rigidbody->GetOwner());
+		EXPECT_EQ(exits, 1);
+		Step();
+		Step();
+		EXPECT_EQ(exits, 1);
+	}
+
 	// Its shapes given by code, before or after its construction
 	TEST_F(PhysicsColliderTest, MultiShape)
 	{

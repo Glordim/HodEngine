@@ -93,10 +93,11 @@ Display name, description, category and icon only serve the editor, but stay dec
 Done: without a Rigidbody2d on its entity or above, a collider is on its entity's static body (implicit, PhysicsWorldSystem, shared by
 the entity's colliders, teleported when its node changes); a Rigidbody2d added or removed moves them; the collisions and triggers are
 the collider's events too (its Rigidbody2d's for all its colliders), the other side's Rigidbody2d through GetRigidbody (nullptr without)
+A shape destroyed (a collider rebuilt, removed, its body deleted) sends the exits of what it touches at once, both sides there
+(Box2dWorld::EndTouchesOf); the events of a step skip the shapes destroyed meanwhile (by a callback before)
 Left
-- An end event for a shape destroyed (a collider rebuilt, removed, a body deleted: Box2D sends it) reads its user data: its Collider
-  maybe deleted already (Box2dWorld::Update, b2Shape_IsValid?)
-- Circle's Bonus reads triggerEvent._other->GetRigidbody()->GetOwner(): null for a static collider (use _other->GetOwner())
+- A callback destroying a shape whose enter is still to come in the same step: its exit sent, then its enter skipped (an exit without
+  an enter for the other side)
 
 ---------
 

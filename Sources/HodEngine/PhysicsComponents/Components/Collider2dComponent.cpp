@@ -281,36 +281,42 @@ namespace hod::inline physics
 	/// @brief
 	void Collider2dComponent::RemoveShapes()
 	{
+		// Its state cleared first: the exit events of its shapes (sent as they are deleted) may come back to it
+		Vector<Collider*>     shapes = std::move(_shapes);
 		Rigidbody2dComponent* rigidbody = _rigidbody.Get();
+		bool                  onImplicitBody = _onImplicitBody;
+		_shapes.Clear();
+		_rigidbody = nullptr;
+		_onImplicitBody = false;
+
 		if (rigidbody != nullptr)
 		{
-			Body* body = rigidbody->GetInternalBody();
-			for (Collider* shape : _shapes)
-			{
-				body->RemoveShape(shape); // Its body there: deleted, it would have told it (ForgetShapes)
-			}
-
 			Vector<WeakPtr<Collider2dComponent>>& colliders = rigidbody->_colliders;
 			auto it = std::find_if(colliders.Begin(), colliders.End(), [this](const WeakPtr<Collider2dComponent>& collider) { return collider.Get() == this; });
 			if (it != colliders.End())
 			{
 				colliders.Erase(it);
 			}
+
+			Body* body = rigidbody->GetInternalBody();
+			for (Collider* shape : shapes)
+			{
+				body->RemoveShape(shape); // Its body there: deleted, it would have told it (ForgetShapes)
+			}
 		}
-		else if (_onImplicitBody)
+		else if (onImplicitBody)
 		{
 			// Its world there: its shapes are removed when it goes (OnDestruct)
 			PhysicsWorldSystem* system = PhysicsWorldSystem::Get(*GetWorld());
-			Body*               body = system->FindImplicitBody(*GetOwner());
-			for (Collider* shape : _shapes)
+			if (Body* body = system->FindImplicitBody(*GetOwner()))
 			{
-				body->RemoveShape(shape);
+				for (Collider* shape : shapes)
+				{
+					body->RemoveShape(shape);
+				}
 			}
 			system->ReleaseImplicitBody(*GetOwner());
 		}
-		_shapes.Clear();
-		_rigidbody = nullptr;
-		_onImplicitBody = false;
 	}
 
 	/// @brief
