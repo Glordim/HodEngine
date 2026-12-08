@@ -46,6 +46,7 @@
 
 #include <HodEngine/Renderer/PickingManager.hpp>
 #include "HodEngine/GameEditor/EntityBasedTabEditor/ViewportGamePointer.hpp"
+#include "HodEngine/GameEditor/EntityBasedTabEditor/ViewportPlayDrag.hpp"
 #include <HodEngine/Core/StaticArray.hpp>
 
 #include <algorithm>
@@ -72,6 +73,7 @@ namespace hod::inline editor
 	ViewportWindow::~ViewportWindow()
 	{
 		ViewportDebugViewRegistry::SetEnabled(this, nullptr);
+		ViewportPlayDragRegistry::End(this);
 		DefaultAllocator::GetInstance().Delete(_renderTarget);
 		DefaultAllocator::GetInstance().Delete(_pickingRenderTarget);
 	}
@@ -281,6 +283,13 @@ namespace hod::inline editor
 
 		bool editing = IsGameView() == false;
 
+		// A drag while playing (see ViewportPlayDrag) only in the edit view of a running world: not in the game's view, nor paused
+		bool running = GetOwner<EntityEditorTab>()->IsPlaying() && GetOwner<EntityEditorTab>()->IsPaused() == false;
+		if (editing == false || running == false)
+		{
+			ViewportPlayDragRegistry::End(this);
+		}
+
 		// The camera's pan and zoom (see ViewportNavigation), before the mouse is used by the picking and the gizmos below: not in the
 		// game's view, the mouse is the game's then. A drag started goes on until released.
 		_navigation.Update(editing && ImGui::IsWindowHovered() && _mouseOverToolbar == false);
@@ -482,6 +491,20 @@ namespace hod::inline editor
 				}
 
 				DrawWorld(*renderView);
+
+				// The drag going on (see ViewportPlayDrag), following the mouse: ended once released or by Escape
+				if (ViewportPlayDrag* playDrag = ViewportPlayDragRegistry::Get(this))
+				{
+					if (ImGui::IsMouseDown(ImGuiMouseButton_Left) == false || ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+					{
+						ViewportPlayDragRegistry::End(this);
+					}
+					else
+					{
+						playDrag->Update(ScreenToWorld(ImGui::GetIO().MousePos, ImGui::GetCursorScreenPos(), ImVec2((float)resolutionWidth, (float)resolutionHeight)));
+						playDrag->Draw(*renderView, GizmoViewport::OverlayOrder - 1);
+					}
+				}
 
 				// The gizmos: their handles for the active entity only (a gizmo has one set of handles). Its move moves the other selected
 				// entities along (see MoveSelectionAlong).
@@ -719,6 +742,13 @@ namespace hod::inline editor
 			{
 				return;
 			}
+			// Playing, what is under the press may be dragged instead (see ViewportPlayDrag): a body pulled by the mouse...
+			if (tab->IsPlaying() && tab->IsPaused() == false && ViewportPlayDragRegistry::Begin(this, *tab->GetWorld(), _marqueeStart))
+			{
+				_marqueeState = MarqueeState::None;
+				_marqueeSelectionBefore.Clear();
+				return;
+			}
 			_marqueeState = MarqueeState::Active;
 		}
 
@@ -906,7 +936,7 @@ namespace hod::inline editor
 	/// @return
 	bool ViewportWindow::IsMouseCaptured() const
 	{
-		return _mouseOverToolbar || _navigation.IsDragging();
+		return _mouseOverToolbar || _navigation.IsDragging() || ViewportPlayDragRegistry::Get(this) != nullptr;
 	}
 
 	bool ViewportWindow::IsGameView() const

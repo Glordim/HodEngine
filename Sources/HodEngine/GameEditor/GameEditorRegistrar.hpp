@@ -14,9 +14,10 @@
 namespace hod::inline editor
 {
 	struct ViewportDebugViewType;
+	struct ViewportPlayDragType;
 
 	/// @brief The registrar of GameEditor (see ModuleRegistration): what the modules add to the entity based tabs (component gizmos and
-	/// inspectors; to the viewports: debug views, the game pointer when playing, the world's render), unregistered with the rest of what the module registered. In an editor
+	/// inspectors; to the viewports: debug views, the game pointer when playing, the drags in the edit view while playing, the world's render), unregistered with the rest of what the module registered. In an editor
 	/// module's startup (see HOD_STARTUP_MODULE)
 	class HOD_GAME_EDITOR_API GameEditorRegistrar
 	{
@@ -45,6 +46,10 @@ namespace hod::inline editor
 		/// @brief See ViewportGamePointer
 		/// @return false (with an error) if registered already
 		bool RegisterViewportGamePointer(ViewportGamePointer::Listener listener);
+
+		/// @brief See ViewportPlayDrag
+		/// @return false (with an error) if registered already
+		bool RegisterViewportPlayDrag(const ViewportPlayDragType& type);
 
 		/// @brief See ViewportWorldRenderer, one module only (the one rendering the worlds)
 		/// @param setupPlayCamera nullptr: none, the viewports keep their default camera when playing

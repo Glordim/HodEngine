@@ -5,6 +5,7 @@
 
 #include <HodEngine/Editor/EditorRegistrar.hpp>
 #include <HodEngine/GameEditor/EntityBasedTabEditor/ViewportDebugView.hpp>
+#include <HodEngine/GameEditor/EntityBasedTabEditor/ViewportPlayDrag.hpp>
 #include <HodEngine/GameEditor/GameEditorRegistrar.hpp>
 
 #include <HodEngine/Physics2dComponents/Components/Rigidbody2dComponent.hpp>
@@ -135,6 +136,82 @@ namespace hod::inline physics2d
 			};
 			return type;
 		}
+
+		/// @brief Playing, a dynamic body pulled by the mouse from where it was taken (a MouseJoint), through the simulation: what it meets
+		/// pushes back, let go it keeps its velocity (thrown)
+		class Physics2dPlayDrag : public ViewportPlayDrag
+		{
+		public:
+			explicit Physics2dPlayDrag(MouseJoint joint)
+			: _joint(joint)
+			{
+			}
+
+			~Physics2dPlayDrag() override
+			{
+				_joint.Destroy();
+			}
+
+			void Update(const Vector2& position) override
+			{
+				_joint.SetTarget(position);
+			}
+
+			void Draw(renderer::RenderView& renderView, uint32_t sortingOrder) override
+			{
+				if (_joint.IsValid() == false) // Its body destroyed meanwhile
+				{
+					return;
+				}
+
+				static const Color color(1.0f, 0.8f, 0.2f, 1.0f);
+				Vector2            anchor = _joint.GetAnchor();
+				_shapes.Clear();
+				_shapes.Line(anchor, _joint.GetTarget(), color);
+				_shapes.Point(anchor, 8.0f, color);
+				renderer::ShapeDrawer::Draw(renderView, _shapes, sortingOrder);
+			}
+
+		private:
+			MouseJoint          _joint;
+			renderer::ShapeList _shapes;
+		};
+
+		/// @brief The dynamic body under position (not a trigger's), held there
+		ViewportPlayDrag* BeginPhysics2dPlayDrag(game::World& world, const Vector2& position)
+		{
+			physics2d::World* physicsWorld = Physics2dWorldSystem::GetPhysicsWorld(world);
+			if (physicsWorld == nullptr)
+			{
+				return nullptr;
+			}
+
+			Vector<Shape> shapes;
+			physicsWorld->QueryPoint(position, shapes);
+			for (Shape shape : shapes)
+			{
+				Body body = shape.GetBody();
+				if (shape.IsTrigger() || body.GetType() != Body::Type::Dynamic)
+				{
+					continue;
+				}
+
+				// Strong enough to lift it quickly, not to go through what holds it
+				constexpr float gravity = 9.8f;
+				MouseJoint      joint = physicsWorld->CreateMouseJoint(body, position, 1000.0f * body.GetMass() * gravity);
+				if (joint.IsValid())
+				{
+					return DefaultAllocator::GetInstance().New<Physics2dPlayDrag>(joint);
+				}
+			}
+			return nullptr;
+		}
+
+		const ViewportPlayDragType& GetPhysics2dPlayDragType()
+		{
+			static const ViewportPlayDragType type {"Physics 2D", &BeginPhysics2dPlayDrag};
+			return type;
+		}
 	}
 
 	HOD_STARTUP_MODULE(Physics2dEditor, registration)
@@ -142,6 +219,7 @@ namespace hod::inline physics2d
 		GameEditorRegistrar gameEditorRegistrar(registration);
 		gameEditorRegistrar.RegisterComponentGizmo<Collider2dGizmo>(); // Every collider type
 		gameEditorRegistrar.RegisterViewportDebugView(GetPhysics2dViewportDebugViewType());
+		gameEditorRegistrar.RegisterViewportPlayDrag(GetPhysics2dPlayDragType());
 		return true;
 	}
 }

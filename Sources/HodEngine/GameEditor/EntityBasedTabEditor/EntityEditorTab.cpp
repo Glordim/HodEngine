@@ -4,6 +4,7 @@
 #include "HodEngine/Editor/SharedWindows/AssetBrowserWindow.hpp"
 #include "HodEngine/GameEditor/EntityBasedTabEditor/HierachyWindow.hpp"
 #include "HodEngine/GameEditor/EntityBasedTabEditor/InspectorWindow.hpp"
+#include "HodEngine/GameEditor/EntityBasedTabEditor/ViewportPlayDrag.hpp"
 #include "HodEngine/GameEditor/EntityBasedTabEditor/ViewportWindow.hpp"
 #include "HodEngine/Editor/Asset.hpp"
 
@@ -49,6 +50,8 @@ namespace hod::inline editor
 	/// @brief 
 	EntityEditorTab::~EntityEditorTab()
 	{
+		Stop(); // Closed while playing: its playing world deleted too
+
 		_editingWorld->RemoveScene(_scene);
 
 		DefaultAllocator::GetInstance().Delete(_scene);
@@ -157,6 +160,7 @@ namespace hod::inline editor
 		_paused = false;
 
 		_world = _editingWorld;
+		ViewportPlayDragRegistry::EndDragsOf(*_playingWorld); // What they hold is its
 		DefaultAllocator::GetInstance().Delete(_playingWorld);
 		_playingWorld = nullptr;
 

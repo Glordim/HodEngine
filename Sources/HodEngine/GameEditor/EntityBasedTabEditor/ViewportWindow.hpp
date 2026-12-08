@@ -54,8 +54,8 @@ namespace hod::inline editor
 
 		const Vector2& GetPlayRatio() const override;
 
-		/// @brief true while the mouse is used by the toolbar floating over the viewport or by the camera's navigation, the
-		/// viewport and its gizmos must then ignore it
+		/// @brief true while the mouse is used by the toolbar floating over the viewport, by the camera's navigation or by a drag
+		/// while playing (see ViewportPlayDrag), the viewport and its gizmos must then ignore it
 		bool IsMouseCaptured() const override;
 
 		/// @brief Playing, not paused, and not switched to the edit view (see _editViewWhilePlaying): the game's camera at the play

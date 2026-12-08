@@ -3,6 +3,7 @@
 #include "HodEngine/GameEditor/ComponentGizmo/ComponentGizmoRegistry.hpp"
 #include "HodEngine/GameEditor/ComponentInspector/ComponentInspectorRegistry.hpp"
 #include "HodEngine/GameEditor/EntityBasedTabEditor/ViewportDebugView.hpp"
+#include "HodEngine/GameEditor/EntityBasedTabEditor/ViewportPlayDrag.hpp"
 
 namespace hod::inline editor
 {
@@ -64,6 +65,19 @@ namespace hod::inline editor
 			return false;
 		}
 		_registration.AddUnregister([listener]() { ViewportGamePointer::Unregister(listener); });
+		return true;
+	}
+
+	/// @brief
+	/// @param type
+	/// @return
+	bool GameEditorRegistrar::RegisterViewportPlayDrag(const ViewportPlayDragType& type)
+	{
+		if (ViewportPlayDragRegistry::Register(type) == false)
+		{
+			return false;
+		}
+		_registration.AddUnregister([&type]() { ViewportPlayDragRegistry::Unregister(type); });
 		return true;
 	}
 
