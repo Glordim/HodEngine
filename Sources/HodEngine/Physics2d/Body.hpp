@@ -65,6 +65,9 @@ namespace hod::inline physics2d
 		void AddForce(const Vector2& force);
 		void AddImpulse(const Vector2& impulse);
 
+		/// @brief From its shapes' areas and densities (0 for a static or kinematic body)
+		float GetMass() const;
+
 		Type GetType() const;
 		void SetType(Type type);
 
@@ -86,6 +89,7 @@ namespace hod::inline physics2d
 	private:
 		friend class World;
 		friend class Shape;
+		friend class MouseJoint;
 
 		explicit Body(uint64_t id);
 

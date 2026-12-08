@@ -402,6 +402,13 @@ namespace hod::inline physics2d
 
 	/// @brief
 	/// @return
+	float Body::GetMass() const
+	{
+		return IsValid() ? b2Body_GetMass(ToB2Body(_id)) : 0.0f;
+	}
+
+	/// @brief
+	/// @return
 	Body::Type Body::GetType() const
 	{
 		if (IsValid() == false)

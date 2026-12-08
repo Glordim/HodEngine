@@ -64,6 +64,67 @@ namespace hod::inline physics2d
 	}
 
 	/// @brief
+	/// @param body
+	/// @param anchor
+	/// @param maxForce
+	/// @return
+	MouseJoint World::CreateMouseJoint(Body body, const Vector2& anchor, float maxForce)
+	{
+		b2BodyId bodyId = ToB2Body(body._id);
+		if (b2Body_IsValid(bodyId) == false)
+		{
+			return MouseJoint();
+		}
+
+		b2WorldId worldId = ToB2World(_id);
+		b2BodyId  groundId = ToB2Body(_mouseJointsGround);
+		if (b2Body_IsValid(groundId) == false)
+		{
+			b2BodyDef groundDef = b2DefaultBodyDef();
+			groundDef.type = b2_staticBody;
+			groundId = b2CreateBody(worldId, &groundDef);
+			_mouseJointsGround = FromB2(groundId);
+		}
+
+		b2MouseJointDef jointDef = b2DefaultMouseJointDef();
+		jointDef.bodyIdA = groundId;
+		jointDef.bodyIdB = bodyId;
+		jointDef.target = {anchor.GetX(), anchor.GetY()}; // Its point on the body: where the target is at first
+		jointDef.hertz = 5.0f;
+		jointDef.dampingRatio = 0.7f;
+		jointDef.maxForce = maxForce;
+		b2JointId jointId = b2CreateMouseJoint(worldId, &jointDef);
+		b2Body_SetAwake(bodyId, true);
+		return MouseJoint(FromB2(jointId));
+	}
+
+	/// @brief
+	/// @param point
+	/// @param shapes
+	void World::QueryPoint(const Vector2& point, Vector<Shape>& shapes) const
+	{
+		shapes.Clear();
+
+		struct Query
+		{
+			b2Vec2         _point;
+			Vector<Shape>* _shapes;
+		};
+		Query query {{point.GetX(), point.GetY()}, &shapes};
+
+		auto collect = [](b2ShapeId shapeId, void* context)
+		{
+			Query* query = static_cast<Query*>(context);
+			if (b2Shape_TestPoint(shapeId, query->_point)) // Exactly in it, not only near
+			{
+				query->_shapes->PushBack(Shape(FromB2(shapeId)));
+			}
+			return true; // All of them
+		};
+		b2World_OverlapPoint(ToB2World(_id), query._point, b2Transform_identity, b2DefaultQueryFilter(), collect, &query);
+	}
+
+	/// @brief
 	/// @param timeStep
 	void World::Step(float timeStep)
 	{
