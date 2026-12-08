@@ -46,10 +46,13 @@ namespace hod::inline ui
 		void	OnAwake() override;
 		void	OnDestruct() override;
 
-		// A Screen canvas is only drawn in game (playing, not paused), on the UI queue, laid out and scaled for the screen: not in
-		// the editor's scene view, where it would hide the level and say nothing of where it will be (the UI prefab editor shows
-		// it). A World canvas is drawn in the world in both cases.
+		// A World canvas is drawn in the world, in the game's view as in the editor's
 		void	PushRenderCommand(RenderView& renderView) override;
+
+		// A Screen canvas is drawn over the player's screen only (the game's view), on the UI queue, laid out and scaled for the
+		// screen: not in the editor's view, playing or not, where it would hide the level and say nothing of where it will be (the
+		// UI prefab editor shows it)
+		void	PushScreenRenderCommand(RenderView& renderView) override;
 		Rect	GetBoundingBox() const override;
 
 		// The prefab displayed: the canvas is built again from it (what the game changed in it is lost). Not from one of its
@@ -112,6 +115,7 @@ namespace hod::inline ui
 
 		bool	IsPlaying() const;
 		Matrix4	ComputeWorldCanvasMatrix() const;
+		uint32_t	GetPickingId() const;
 		bool	MapPointer(const Vector2& viewPosition, const Vector2& viewSize, Vector2& outCanvasPosition) const;
 
 	private:

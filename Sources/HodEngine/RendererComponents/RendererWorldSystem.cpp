@@ -80,7 +80,9 @@ namespace hod::inline renderer
 		RenderView* renderView = Renderer::GetInstance()->GetCurrentFrameResources().CreateRenderView();
 		renderView->Init();
 		renderView->Prepare(DisplayManager::GetInstance()->GetMainWindow());
+		SetupPlayCamera(*renderView);
 		Draw(*renderView);
+		DrawScreen(*renderView);
 	}
 
 	/// @brief
@@ -95,10 +97,6 @@ namespace hod::inline renderer
 	void RendererWorldSystem::Draw(RenderView& renderView)
 	{
 		game::World& world = GetWorld();
-		if (world.GetEditorPlaying() == true && world.GetEditorPaused() == false)
-		{
-			SetupPlayCamera(renderView);
-		}
 		if (world.GetEditorPlaying() == true)
 		{
 			renderView.SetTime(static_cast<float>(world.GetTime().GetElapsed())); // Its effects follow its time scale, stop with its pause
@@ -106,17 +104,30 @@ namespace hod::inline renderer
 
 		for (game::Scene* scene : world.GetScenes())
 		{
-			DrawScene(*scene, renderView);
+			DrawScene(*scene, renderView, false);
 		}
-		DrawScene(*world.GetPersistentScene(), renderView);
+		DrawScene(*world.GetPersistentScene(), renderView, false);
 
 		DrawDebugShapes(renderView);
 	}
 
 	/// @brief
+	/// @param renderView
+	void RendererWorldSystem::DrawScreen(RenderView& renderView)
+	{
+		game::World& world = GetWorld();
+		for (game::Scene* scene : world.GetScenes())
+		{
+			DrawScene(*scene, renderView, true);
+		}
+		DrawScene(*world.GetPersistentScene(), renderView, true);
+	}
+
+	/// @brief
 	/// @param scene
 	/// @param renderView
-	void RendererWorldSystem::DrawScene(game::Scene& scene, RenderView& renderView)
+	/// @param screen What is drawn over the player's screen (see DrawScreen), what is in the world otherwise
+	void RendererWorldSystem::DrawScene(game::Scene& scene, RenderView& renderView, bool screen)
 	{
 		for (const auto& pair : scene.GetEntities())
 		{
@@ -126,7 +137,14 @@ namespace hod::inline renderer
 				RendererComponent* rendererComponent = entity->GetComponent<RendererComponent>();
 				if (rendererComponent != nullptr && rendererComponent->IsEnabledInHierarchy())
 				{
-					rendererComponent->PushRenderCommand(renderView);
+					if (screen)
+					{
+						rendererComponent->PushScreenRenderCommand(renderView);
+					}
+					else
+					{
+						rendererComponent->PushRenderCommand(renderView);
+					}
 				}
 			}
 		}

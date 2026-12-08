@@ -233,34 +233,41 @@ namespace hod::inline ui
 		return true;
 	}
 
+	/// @brief The editor's picking selects the entity from its canvas
+	/// @return
+	uint32_t UIComponent::GetPickingId() const
+	{
+		return (GetOwner() != nullptr) ? (uint32_t)GetOwner()->GetInstanceId() : 0;
+	}
+
 	void UIComponent::PushRenderCommand(RenderView& renderView)
 	{
-		if (_canvas == nullptr)
+		if (_canvas == nullptr || _renderMode != RenderMode::World)
 		{
 			return;
 		}
 
-		// The editor's picking selects the entity from its canvas
-		uint32_t pickingId = (GetOwner() != nullptr) ? (uint32_t)GetOwner()->GetInstanceId() : 0;
+		uint32_t order = _node2d->GetZOrder().GetValue();
 
-		if (_renderMode == RenderMode::World)
-		{
-			uint32_t order = _node2d->GetZOrder().GetValue();
+		_canvas->SetTargetResolution(Vector2::Zero);
+		_canvas->UpdateLayout();
+		// Sorted as one item at its entity's z-order, its own commands in their order (see ui::DrawContext)
+		_canvas->PushRenderCommand(renderView, RenderView::RenderQueueType::World, ComputeWorldCanvasMatrix(), order, 0, GetPickingId());
+	}
 
-			_canvas->SetTargetResolution(Vector2::Zero);
-			_canvas->UpdateLayout();
-			// Sorted as one item at its entity's z-order, its own commands in their order (see ui::DrawContext)
-			_canvas->PushRenderCommand(renderView, RenderView::RenderQueueType::World, ComputeWorldCanvasMatrix(), order, 0, pickingId);
-		}
-		else if (IsPlaying())
+	void UIComponent::PushScreenRenderCommand(RenderView& renderView)
+	{
+		if (_canvas == nullptr || _renderMode != RenderMode::Screen)
 		{
-			// The root rect follows the render resolution's ratio (see CanvasScaler): laid out again right
-			// away so a resize never shows one frame of the previous layout.
-			_canvas->SetTargetResolution(renderView.GetRenderResolution());
-			_canvas->UpdateLayout();
-			uint32_t order = (uint32_t)((int64_t)_sortingOrder - INT32_MIN);
-			_canvas->PushRenderCommand(renderView, RenderView::RenderQueueType::UI, _canvas->ComputeScaleMatrix(), order, 0, pickingId);
+			return;
 		}
+
+		// The root rect follows the render resolution's ratio (see CanvasScaler): laid out again right away so a resize never shows one
+		// frame of the previous layout.
+		_canvas->SetTargetResolution(renderView.GetRenderResolution());
+		_canvas->UpdateLayout();
+		uint32_t order = (uint32_t)((int64_t)_sortingOrder - INT32_MIN);
+		_canvas->PushRenderCommand(renderView, RenderView::RenderQueueType::UI, _canvas->ComputeScaleMatrix(), order, 0, GetPickingId());
 	}
 
 	/// @brief A World canvas' rect in the world. Empty for a Screen canvas, not in the world.

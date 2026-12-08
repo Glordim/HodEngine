@@ -58,6 +58,11 @@ namespace hod::inline editor
 		/// viewport and its gizmos must then ignore it
 		bool IsMouseCaptured() const override;
 
+		/// @brief Playing, not paused, and not switched to the edit view (see _editViewWhilePlaying): the game's camera at the play
+		/// resolution, the mouse is the game's (see ViewportGamePointer). Otherwise the edit view: the editor's camera, its navigation,
+		/// the selection and the gizmos
+		bool IsGameView() const;
+
 	private:
 		void DrawToolbar();
 		void DrawViewport();
@@ -116,6 +121,12 @@ namespace hod::inline editor
 		bool                    _marqueeAdditive = false;
 		Vector<WeakPtr<Entity>> _marqueeSelectionBefore; // at the press: given back by Escape, kept by an additive rectangle
 		ImVec4                  _marqueeLastRect;        // in image pixels, the one the selection was last computed for
-		bool _gamePointerDown = false; // Playing: a press started over the image, the game keeps the mouse until released
+		// Playing: the edit view instead of the game's (toolbar toggle, Tab). Kept from one play to the next, as the viewport's other
+		// settings. Paused, the view is the edit one anyway
+		bool _editViewWhilePlaying = false;
+
+		bool    _gamePointerDown = false; // Playing: a press started over the image, the game keeps the mouse until released
+		Vector2 _gamePointerPosition = Vector2::Zero;   // The last one dispatched, for the release sent when the game view goes
+		Vector2 _gamePointerResolution = Vector2::Zero; // with the button held (paused, switched to the edit view)
 	};
 }

@@ -21,11 +21,12 @@ namespace hod::inline editor
 	/// @brief
 	/// @param renderView
 	/// @param world
-	void ViewportWorldRenderer::Draw(RenderView& renderView, game::World& world)
+	/// @param gameView
+	void ViewportWorldRenderer::Draw(RenderView& renderView, game::World& world, bool gameView)
 	{
 		if (g_drawFunction != nullptr)
 		{
-			g_drawFunction(renderView, world);
+			g_drawFunction(renderView, world, gameView);
 		}
 	}
 

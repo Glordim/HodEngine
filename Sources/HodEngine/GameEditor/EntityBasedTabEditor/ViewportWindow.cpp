@@ -142,6 +142,40 @@ namespace hod::inline editor
 		// and off the hidden tab bar triangle.
 		ImGui::SetCursorPos(ImGui::GetCursorPos() + ImGui::GetStyle().WindowPadding + ImVec2(DrawHelper::GetHiddenTabBarButtonWidth(), 0.0f));
 
+		// Playing: the game's view or the edit view (Tab, the viewport focused). Paused, the edit view anyway
+		EntityEditorTab* tab = GetOwner<EntityEditorTab>();
+		if (tab->IsPlaying())
+		{
+			if (tab->IsPaused() == false && ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) && ImGui::GetIO().WantTextInput == false &&
+			    ImGui::IsKeyChordPressed(ImGuiKey_Tab))
+			{
+				_editViewWhilePlaying = !_editViewWhilePlaying;
+			}
+
+			ImGui::BeginDisabled(tab->IsPaused());
+			if (FramedButton(ICON_MDI_PENCIL_RULER " Edit view", _editViewWhilePlaying || tab->IsPaused()))
+			{
+				_editViewWhilePlaying = !_editViewWhilePlaying;
+			}
+			ImGui::EndDisabled();
+			if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_AllowWhenDisabled))
+			{
+				if (tab->IsPaused())
+				{
+					ImGui::SetTooltip("Paused: the edit view");
+				}
+				else if (_editViewWhilePlaying)
+				{
+					ImGui::SetTooltip("Back to the game's view (Tab)");
+				}
+				else
+				{
+					ImGui::SetTooltip("Edit while playing: the editor's camera, the selection and the gizmos, the game not getting the mouse (Tab)");
+				}
+			}
+			ImGui::SameLine();
+		}
+
 		DrawHelper::DrawToggle(ICON_MDI_EYEDROPPER " Picker", "picking buffer", _debugPicker);
 		ImGui::SameLine();
 
@@ -245,10 +279,10 @@ namespace hod::inline editor
 		// origin at zoom 1. Consumed even while playing: a request made then isn't for later.
 		bool frameSelection = GetOwner<EntityEditorTab>()->ConsumeFrameSelectionRequest();
 
-		bool editing = GetOwner<EntityEditorTab>()->IsPlaying() == false || GetOwner<EntityEditorTab>()->IsPaused() == true;
+		bool editing = IsGameView() == false;
 
-		// The camera's pan and zoom (see ViewportNavigation), before the mouse is used by the picking and the gizmos below: not while
-		// playing, the mouse is the game's then. A drag started goes on until released.
+		// The camera's pan and zoom (see ViewportNavigation), before the mouse is used by the picking and the gizmos below: not in the
+		// game's view, the mouse is the game's then. A drag started goes on until released.
 		_navigation.Update(editing && ImGui::IsWindowHovered() && _mouseOverToolbar == false);
 		if (editing)
 		{
@@ -380,7 +414,7 @@ namespace hod::inline editor
 		resolutionWidth = std::clamp(resolutionWidth, 2u, 16u * 1024u);
 		resolutionHeight = std::clamp(resolutionHeight, 2u, 16u * 1024u);
 
-		if (GetOwner<EntityEditorTab>()->IsPlaying() && GetOwner<EntityEditorTab>()->IsPaused() == false)
+		if (IsGameView())
 		{
 			const float aspectRatio = _playRatio.GetX() / _playRatio.GetY();
 			const float currentRatio = resolutionWidth / static_cast<float>(resolutionHeight);
@@ -411,7 +445,7 @@ namespace hod::inline editor
 			renderView->Prepare(_renderTarget, _pickingRenderTarget->GetRenderTarget());
 			_renderView = renderView;
 
-			if (GetOwner<EntityEditorTab>()->IsPlaying() == false || GetOwner<EntityEditorTab>()->IsPaused() == true)
+			if (editing)
 			{
 				Rect viewport;
 				viewport._position.SetX(0);
@@ -513,10 +547,10 @@ namespace hod::inline editor
 				ImGui::Image(_renderTarget->GetColorTexture(), ImVec2((float)resolutionWidth, (float)resolutionHeight));
 			}
 
-			// The selection rectangle, over the image. Not while playing: the mouse is the game's
+			// The selection rectangle, over the image. Not in the game's view: the mouse is the game's
 			if (_marqueeState != MarqueeState::None)
 			{
-				if (GetOwner<EntityEditorTab>()->IsPlaying() && GetOwner<EntityEditorTab>()->IsPaused() == false)
+				if (editing == false)
 				{
 					_marqueeState = MarqueeState::None;
 					_marqueeSelectionBefore.Clear();
@@ -528,8 +562,8 @@ namespace hod::inline editor
 				}
 			}
 
-			// Playing, the game gets the mouse over the image (see ViewportGamePointer), as the game window's
-			if (GetOwner<EntityEditorTab>()->IsPlaying() && GetOwner<EntityEditorTab>()->IsPaused() == false)
+			// In the game's view, the game gets the mouse over the image (see ViewportGamePointer), as the game window's
+			if (editing == false)
 			{
 				ImVec2 mouseImagePos = ImGui::GetIO().MousePos - ImGui::GetItemRectMin();
 				bool   mouseOverImage = ImGui::IsItemHovered() && _mouseOverToolbar == false && mouseImagePos.x >= 0.0f && mouseImagePos.y >= 0.0f &&
@@ -547,13 +581,16 @@ namespace hod::inline editor
 				{
 					// The wheel over the image only (ImGui's horizontal one is > 0 towards the left)
 					Vector2 scroll = mouseOverImage ? Vector2(-ImGui::GetIO().MouseWheelH, ImGui::GetIO().MouseWheel) : Vector2::Zero;
-					ViewportGamePointer::Dispatch(Vector2(mouseImagePos.x, mouseImagePos.y), Vector2((float)resolutionWidth, (float)resolutionHeight), _gamePointerDown,
-					                              scroll);
+					_gamePointerPosition = Vector2(mouseImagePos.x, mouseImagePos.y);
+					_gamePointerResolution = Vector2((float)resolutionWidth, (float)resolutionHeight);
+					ViewportGamePointer::Dispatch(_gamePointerPosition, _gamePointerResolution, _gamePointerDown, scroll);
 				}
 			}
-			else
+			else if (_gamePointerDown)
 			{
+				// The game's view gone with the button held (paused, the edit view): the game sees it released where it was last
 				_gamePointerDown = false;
+				ViewportGamePointer::Dispatch(_gamePointerPosition, _gamePointerResolution, false, Vector2::Zero);
 			}
 			// ImGui::GetWindowDrawList()->AddImage(_renderTarget->GetColorTexture(), origin + ImVec2(0.0f, (float)menuBarHeight), origin + ImVec2((float)windowWidth,
 			// (float)(windowHeight + menuBarHeight)));
@@ -824,11 +861,11 @@ namespace hod::inline editor
 		ViewportDebugView* debugView = ViewportDebugViewRegistry::GetEnabled(this);
 		if (debugView == nullptr)
 		{
-			ViewportWorldRenderer::Draw(renderView, *world);
+			ViewportWorldRenderer::Draw(renderView, *world, IsGameView());
 		}
 		else if (_debugViewMode == ViewportDebugViewMode::Overlay)
 		{
-			ViewportWorldRenderer::Draw(renderView, *world);
+			ViewportWorldRenderer::Draw(renderView, *world, IsGameView());
 			debugView->Draw(renderView, *world, GizmoViewport::OverlayOrder - 1); // under the gizmos' outlines and handles
 		}
 		else
@@ -870,6 +907,12 @@ namespace hod::inline editor
 	bool ViewportWindow::IsMouseCaptured() const
 	{
 		return _mouseOverToolbar || _navigation.IsDragging();
+	}
+
+	bool ViewportWindow::IsGameView() const
+	{
+		const EntityEditorTab* tab = const_cast<ViewportWindow*>(this)->GetOwner<EntityEditorTab>();
+		return tab->IsPlaying() && tab->IsPaused() == false && _editViewWhilePlaying == false;
 	}
 
 	float ViewportWindow::GetCameraSize() const

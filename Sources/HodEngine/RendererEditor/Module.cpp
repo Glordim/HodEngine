@@ -30,11 +30,15 @@ namespace hod::inline renderer
 	namespace
 	{
 		/// @brief The render of the worlds in the viewports (see ViewportWorldRenderer)
-		void DrawWorldInViewport(RenderView& renderView, game::World& world)
+		void DrawWorldInViewport(RenderView& renderView, game::World& world, bool gameView)
 		{
 			if (RendererWorldSystem* rendererWorldSystem = RendererWorldSystem::Get(world))
 			{
 				rendererWorldSystem->Draw(renderView);
+				if (gameView)
+				{
+					rendererWorldSystem->DrawScreen(renderView);
+				}
 			}
 		}
 

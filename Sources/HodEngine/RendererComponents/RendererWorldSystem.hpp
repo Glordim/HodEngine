@@ -36,11 +36,16 @@ namespace hod::inline renderer
 		static DebugShapes* GetDebugShapes(const game::World& world);
 		DebugShapes&        GetDebugShapes();
 
-		/// @brief Its renderers, then its debug shapes over them. Through its main camera when the world is playing (not paused), through the camera
-		/// already set up in renderView otherwise (the editor's). At the world's time when it is playing (RenderView::SetTime: the shaders' global.time)
+		/// @brief Its renderers, then its debug shapes over them, through the camera already set up in renderView: the game's (SetupPlayCamera,
+		/// the main window, a viewport's game view) or the editor's (its edit view, playing or not). At the world's time when it is playing
+		/// (RenderView::SetTime: the shaders' global.time)
 		void Draw(RenderView& renderView);
 
-		/// @brief Sets up renderView with its main camera (a builtin one without), as Draw does when playing
+		/// @brief What its renderers draw over the player's screen (RendererComponent::PushScreenRenderCommand: the Screen canvases), after
+		/// Draw: only in the game's view (the main window, a viewport's game view), never in the editor's
+		void DrawScreen(RenderView& renderView);
+
+		/// @brief Sets up renderView with its main camera (a builtin one without): the game's view
 		void SetupPlayCamera(RenderView& renderView);
 
 	protected:
@@ -49,7 +54,7 @@ namespace hod::inline renderer
 
 	private:
 		void DrawOnMainWindow();
-		void DrawScene(game::Scene& scene, RenderView& renderView);
+		void DrawScene(game::Scene& scene, RenderView& renderView, bool screen);
 		void DrawDebugShapes(RenderView& renderView);
 
 	private:

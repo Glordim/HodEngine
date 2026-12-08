@@ -42,7 +42,12 @@ namespace hod::inline renderer
 
 	public:
 
+		/// @brief What it draws in the world, seen through the camera of renderView (the game's or the editor's)
 		virtual void	PushRenderCommand(RenderView& renderView) = 0;
+
+		/// @brief What it draws over the player's screen (a Screen canvas): only in the game's view (see RendererWorldSystem::DrawScreen),
+		/// never in the editor's. Nothing by default
+		virtual void	PushScreenRenderCommand(RenderView& renderView);
 		virtual Rect	GetBoundingBox() const = 0;
 
 	protected:

@@ -9,4 +9,8 @@ namespace hod::inline renderer
 	{
 		HOD_REQUIRED_COMPONENT(_node2d);
 	}
+
+	/// @brief
+	/// @param renderView
+	void RendererComponent::PushScreenRenderCommand([[maybe_unused]] RenderView& renderView) {}
 }
