@@ -2,6 +2,7 @@
 
 #include <HodEngine/Game/Component.hpp>
 #include <HodEngine/Game/Entity.hpp>
+#include <HodEngine/Game/WeakComponent.hpp>
 
 #include <HodEngine/Core/Memory/DefaultAllocator.hpp>
 
@@ -79,6 +80,30 @@ namespace hod
 
 		DefaultAllocator::GetInstance().Delete(other);
 		EXPECT_EQ(TrackedComponent::_destroyedCount, 1);
+	}
+
+	// Its component reached through ->, null (false) once destroyed
+	TEST_F(EntityTest, WeakComponentGivesItsComponentUntilDestroyed)
+	{
+		WeakComponent<TrackedComponent> reference;
+		EXPECT_FALSE(reference);
+		EXPECT_EQ(reference.Get(), nullptr);
+
+		TrackedComponent* component = _entity->AddComponent<TrackedComponent>();
+		reference = component;
+		EXPECT_TRUE(reference);
+		EXPECT_EQ(reference.Get(), component);
+		EXPECT_EQ(reference->GetOwner(), _entity);
+
+		WeakComponent<TrackedComponent> copy = reference;
+		EXPECT_EQ(copy->GetOwner(), _entity);
+
+		reference = nullptr;
+		EXPECT_FALSE(reference);
+
+		_entity->RemoveComponent(component);
+		EXPECT_FALSE(copy);
+		EXPECT_EQ(copy.Get(), nullptr);
 	}
 
 	// A component reaches its entity's components without going through GetOwner()

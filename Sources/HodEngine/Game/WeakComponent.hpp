@@ -3,6 +3,7 @@
 #include <memory>
 #include <unordered_map>
 
+#include <HodEngine/Core/Assert.hpp>
 #include <HodEngine/Core/UID.hpp>
 #include <HodEngine/Core/Reflection/ReflectionMacros.hpp>
 
@@ -45,8 +46,10 @@ namespace hod::inline game
         mutable WeakPtr<Component>      _pointer;
     };
 
-    /// @brief 
-    /// @tparam _Component_ 
+    /// @brief A reference to a component of another entity, set in the editor (a property) or by the game. Weak: it keeps nothing alive, null
+    /// once the component is destroyed. Expected to be there: _circle->Jump() (asserted). Optional, or destroyed meanwhile: if (_circle),
+    /// or Get(). A component of its own entity is a RequiredComponent
+    /// @tparam _Component_
     template<typename _Component_>
     class WeakComponent : public WeakComponentBase
     {
@@ -76,9 +79,18 @@ namespace hod::inline game
             return static_cast<_Component_*>(WeakComponentBase::Get());
         }
 
-        void operator = (std::shared_ptr<_Component_> pointer)
+        /// @brief Its component, that must be there (asserted)
+        _Component_* operator->() const
         {
-            SetPointer(pointer);
+            _Component_* component = Get();
+            Assert(component != nullptr && "WeakComponent null: not set, or its component destroyed");
+            return component;
+        }
+
+        /// @return false when not set, or once its component is destroyed
+        explicit operator bool() const
+        {
+            return WeakComponentBase::Get() != nullptr;
         }
     };
 }
