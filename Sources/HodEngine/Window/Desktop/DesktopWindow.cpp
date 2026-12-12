@@ -61,20 +61,14 @@ namespace hod::inline window
 	/// @return
 	bool DesktopWindow::IsInTitleBarDragArea(const Vector2& clientPosition) const
 	{
-		auto contains = [&clientPosition](const Rect& rect)
-		{
-			return clientPosition.GetX() >= rect._position.GetX() && clientPosition.GetX() < rect._position.GetX() + rect._size.GetX() &&
-			       clientPosition.GetY() >= rect._position.GetY() && clientPosition.GetY() < rect._position.GetY() + rect._size.GetY();
-		};
-
 		std::lock_guard<std::mutex> lock(_titleBarMutex);
-		if (contains(_titleBarDragArea) == false)
+		if (_titleBarDragArea.Contains(clientPosition) == false)
 		{
 			return false;
 		}
 		for (const Rect& interactiveArea : _titleBarInteractiveAreas)
 		{
-			if (contains(interactiveArea))
+			if (interactiveArea.Contains(clientPosition))
 			{
 				return false;
 			}

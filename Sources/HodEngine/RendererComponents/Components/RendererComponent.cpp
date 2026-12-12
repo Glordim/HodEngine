@@ -13,4 +13,11 @@ namespace hod::inline renderer
 	/// @brief
 	/// @param renderView
 	void RendererComponent::PushScreenRenderCommand([[maybe_unused]] RenderView& renderView) {}
+
+	/// @brief
+	/// @return
+	Rect RendererComponent::GetWorldBoundingBox() const
+	{
+		return GetBoundingBox().Transform(_node2d->GetWorldMatrix());
+	}
 }

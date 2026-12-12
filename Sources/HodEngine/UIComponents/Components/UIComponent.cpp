@@ -288,16 +288,15 @@ namespace hod::inline ui
 		_canvas->PushRenderCommand(renderView, RenderView::RenderQueueType::UI, _canvas->ComputeScaleMatrix(), order, 0, GetPickingId());
 	}
 
-	/// @brief A World canvas' rect in the world. Empty for a Screen canvas, not in the world.
+	/// @brief A World canvas' rect, centered on its node. Empty for a Screen canvas, not in the world.
 	Rect UIComponent::GetBoundingBox() const
 	{
-		Rect boundingBox;
 		if (_canvas != nullptr && _renderMode == RenderMode::World)
 		{
 			float scale = (_pixelsPerUnit > 0.0f) ? 1.0f / _pixelsPerUnit : 1.0f;
-			boundingBox._size = _canvas->GetLayoutSize() * scale;
+			return Rect::FromCenter(Vector2::Zero, _canvas->GetLayoutSize() * scale);
 		}
-		return boundingBox;
+		return Rect();
 	}
 
 	const ResourceRef<UIPrefabResource>& UIComponent::GetPrefab() const

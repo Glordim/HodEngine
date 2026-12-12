@@ -48,7 +48,11 @@ namespace hod::inline renderer
 		/// @brief What it draws over the player's screen (a Screen canvas): only in the game's view (see RendererWorldSystem::DrawScreen),
 		/// never in the editor's. Nothing by default
 		virtual void	PushScreenRenderCommand(RenderView& renderView);
+
+		/// @return What it draws fits in it, in its node's space: without its node's position, rotation and scale
 		virtual Rect	GetBoundingBox() const = 0;
+		/// @return The one in the world, around its bounding box placed by its node (turned: around its corners)
+		Rect			GetWorldBoundingBox() const;
 
 	protected:
 

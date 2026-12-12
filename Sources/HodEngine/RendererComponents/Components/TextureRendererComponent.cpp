@@ -185,10 +185,7 @@ namespace hod::inline renderer
 			height = (float)textureResourceLock->GetTexture()->GetHeight();
 		}
 
-		Rect bb;
-		bb._position = Vector2::Zero;
-		bb._size = Vector2(width, height) / _pixelPerUnit;
-		return bb;
+		return Rect::FromCenter(Vector2::Zero, Vector2(width, height) / _pixelPerUnit);
 	}
 
 	/// @brief
