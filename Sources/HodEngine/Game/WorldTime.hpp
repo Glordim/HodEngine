@@ -33,13 +33,16 @@ namespace hod::inline game
 		void		SetTimeScale(float timeScale);
 		float		GetTimeScale() const;
 
-		/// @brief A frame's real delta capped to it (0.1s by default): after a hitch or a breakpoint, the world doesn't jump nor run a burst of
+		/// @brief A frame's real delta capped to it (0.1s by default, a world takes its project's, TimeSettings): after a hitch or a breakpoint, the world doesn't jump nor run a burst of
 		/// fixed steps to catch up
 		void		SetMaxDeltaTime(float maxDeltaTime);
 		float		GetMaxDeltaTime() const;
 
 		/// @return The duration of a fixed step in seconds, scaled time (OnFixedUpdate's)
 		float		GetFixedTimestep() const;
+		/// @brief 1/120s by default; a world takes its project's (TimeSettings) when it is initialized. What is not run yet is kept: run in
+		/// steps of the new duration. Not positive: refused (an error)
+		void		SetFixedTimestep(float fixedTimestep);
 
 	private:
 		float		_deltaTime = 0.0f;

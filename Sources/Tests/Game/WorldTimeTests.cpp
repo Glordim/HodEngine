@@ -3,10 +3,13 @@
 #include <HodEngine/Game/Component.hpp>
 #include <HodEngine/Game/Entity.hpp>
 #include <HodEngine/Game/Scene.hpp>
+#include <HodEngine/Game/TimeSettings.hpp>
 #include <HodEngine/Game/World.hpp>
 #include <HodEngine/Game/WorldTime.hpp>
 
 #include <HodEngine/Core/Memory/DefaultAllocator.hpp>
+#include <HodEngine/GameSystems/Frame/FrameSequencer.hpp>
+#include <HodEngine/GameSystems/ProjectSettings/ProjectSettingsManager.hpp>
 
 namespace hod::world_time_tests
 {
@@ -113,6 +116,55 @@ namespace hod::world_time_tests
 		time.SetTimeScale(0.5f);
 		time.Advance(step * 2.6f); // 1.3 + the 0.2 left
 		EXPECT_EQ(CountFixedSteps(time), 1u);
+	}
+
+	// Another duration: what is left run in steps of it; not positive: refused
+	TEST(WorldTime, FixedTimestepSet)
+	{
+		WorldTime time;
+		EXPECT_FLOAT_EQ(time.GetFixedTimestep(), 1.0f / 120.0f);
+
+		time.SetFixedTimestep(0.02f);
+		time.Advance(0.05f);
+		EXPECT_EQ(CountFixedSteps(time), 2u);
+		time.Advance(0.015f); // With the 0.01 left: one more
+		EXPECT_EQ(CountFixedSteps(time), 1u);
+
+		time.SetFixedTimestep(0.0f);
+		time.SetFixedTimestep(-1.0f);
+		EXPECT_FLOAT_EQ(time.GetFixedTimestep(), 0.02f);
+	}
+
+	// A world takes its project's time settings (TimeSettings) when it is initialized; without them, the defaults
+	TEST(WorldTime, WorldTakesTheProjectsSettings)
+	{
+		FrameSequencer::CreateInstance(); // For World::Init
+		{
+			World world;
+			world.Init();
+			EXPECT_FLOAT_EQ(world.GetTime().GetFixedTimestep(), 1.0f / 120.0f); // No settings
+			EXPECT_FLOAT_EQ(world.GetTime().GetMaxDeltaTime(), 0.1f);
+		}
+
+		ProjectSettingsManager::CreateInstance();
+		TimeSettings* settings = ProjectSettingsManager::GetInstance()->Register<TimeSettings>();
+		settings->_fixedStepsPerSecond = 50;
+		settings->_maxDeltaTime = 0.25f;
+		{
+			World world;
+			world.Init();
+			EXPECT_FLOAT_EQ(world.GetTime().GetFixedTimestep(), 0.02f);
+			EXPECT_FLOAT_EQ(world.GetTime().GetMaxDeltaTime(), 0.25f);
+		}
+
+		settings->_fixedStepsPerSecond = 0; // At least 1
+		EXPECT_FLOAT_EQ(settings->GetFixedTimestep(), 1.0f);
+		settings->_maxDeltaTime = 0.0f; // Not frozen
+		EXPECT_FLOAT_EQ(settings->GetMaxDeltaTime(), 0.01f);
+
+		ProjectSettingsManager::GetInstance()->Unregister<TimeSettings>();
+		ProjectSettingsManager::DestroyInstance();
+		FrameSequencer::DestroyInstance();
 	}
 
 	/// @brief Counts its updates

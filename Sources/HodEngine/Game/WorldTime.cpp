@@ -2,6 +2,7 @@
 #include "HodEngine/Game/WorldTime.hpp"
 
 #include "HodEngine/Core/Math.hpp"
+#include "HodEngine/Core/Output/OutputService.hpp"
 
 namespace hod::inline game
 {
@@ -99,5 +100,15 @@ namespace hod::inline game
 	float WorldTime::GetFixedTimestep() const
 	{
 		return _fixedTimestep;
+	}
+
+	void WorldTime::SetFixedTimestep(float fixedTimestep)
+	{
+		if (fixedTimestep <= 0.0f)
+		{
+			OUTPUT_ERROR("WorldTime: a fixed timestep of {}s refused, it must be positive", fixedTimestep);
+			return;
+		}
+		_fixedTimestep = fixedTimestep;
 	}
 }
