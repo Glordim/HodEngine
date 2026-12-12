@@ -5,6 +5,7 @@
 #include "HodEngine/Core/Reflection/Properties/ReflectionPropertyVariable.hpp"
 #include "HodEngine/Core/Reflection/ReflectionDescriptor.hpp"
 #include "HodEngine/Core/Reflection/ReflectionProperty.hpp"
+#include "HodEngine/Core/Reflection/Traits/ReflectionTraitDescription.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitEnabledIf.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitHide.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitVisibleIf.hpp"
@@ -70,6 +71,20 @@ namespace hod::inline editor
 			const ImGuiContext& context = *ImGui::GetCurrentContext();
 			hover._stationary |= context.MouseStationaryTimer >= context.Style.HoverStationaryDelay;
 			return hover._stationary && ImGui::GetTime() - hover._start >= context.Style.HoverDelayShort;
+		}
+
+		/// @brief What the property is for (ReflectionTraitDescription), once its label, the last item, is hovered as long as a tooltip. Disabled
+		/// with a reason, its row's tooltip takes its place (ShowDisabledReason)
+		void DrawDescriptionTooltip(const ReflectionProperty& property)
+		{
+			const ReflectionTraitDescription* description = property.FindTrait<ReflectionTraitDescription>();
+			if (description != nullptr && ImGui::BeginItemTooltip())
+			{
+				ImGui::PushTextWrapPos(ImGui::GetFontSize() * 30.0f);
+				ImGui::TextUnformatted(description->GetValue().CStr());
+				ImGui::PopTextWrapPos();
+				ImGui::EndTooltip();
+			}
 		}
 
 		/// @return The editor's highlighted properties, up to date with the ImGui frame
@@ -650,6 +665,7 @@ namespace hod::inline editor
 		else
 		{
 			bool opened = ImGui::CollapsingHeader(property->GetDisplayName().CStr());
+			DrawDescriptionTooltip(*property);
 			if (onlyValue == false)
 			{
 				changed |= DrawContextMenu(reflectedProperty);
@@ -705,6 +721,7 @@ namespace hod::inline editor
 
 		ImGui::AlignTextToFramePadding();
 		ImGui::TextUnformatted(editorReflectedProperty.GetReflectionProperty()->GetDisplayName().CStr());
+		DrawDescriptionTooltip(*editorReflectedProperty.GetReflectionProperty());
 		changed |= DrawContextMenu(editorReflectedProperty);
 
 		return changed;
