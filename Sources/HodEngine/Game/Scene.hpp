@@ -3,6 +3,8 @@
 
 #include <HodEngine/Core/Document/Document.hpp>
 #include <HodEngine/Core/Reflection/ReflectionMacros.hpp>
+#include <HodEngine/GameSystems/Resource/ResourceRef.hpp>
+#include <HodEngine/Math/Vector2.hpp>
 
 #include "HodEngine/Game/Entity.hpp"
 
@@ -52,8 +54,16 @@ namespace hod::inline game
 		/// @brief A copy of the prefab's entities (an entity and its children) added to the scene and activated
 		/// @param parent Its parent from the start, before it is activated: its components see it in their OnAwake, an inactive parent leaves
 		/// it inactive. nullptr: a root of the scene
+		/// @return nullptr (with an error) without a prefab: a reference not set, its asset not found
+		Entity* Instantiate(const ResourceRef<PrefabResource>& prefab, Entity* parent = nullptr);
 		Entity* Instantiate(std::shared_ptr<PrefabResource> prefabResource, Entity* parent = nullptr);
 		Entity* Instantiate(Entity* entity, Entity* parent = nullptr);
+		/// @brief The same, placed before it is activated: its components see its position in their OnAwake and OnEnable
+		/// @param position Of its Node2dComponent, in its parent's space (as Node2dComponent::SetPosition), instead of the prefab's. An error
+		/// without a Node2dComponent, instantiated anyway
+		Entity* Instantiate(const ResourceRef<PrefabResource>& prefab, const Vector2& position, Entity* parent = nullptr);
+		Entity* Instantiate(std::shared_ptr<PrefabResource> prefabResource, const Vector2& position, Entity* parent = nullptr);
+		Entity* Instantiate(Entity* entity, const Vector2& position, Entity* parent = nullptr);
 		/// @brief The entities of a document written by SceneSerializer::SerializeEntity (its children), added to the scene and activated.
 		/// Their local ids are the document's: cleared by the caller if they may already exist in the scene
 		/// @return the roots among them (without parent), in the document's order
@@ -100,6 +110,14 @@ namespace hod::inline game
 		void DestructEntities();
 		/// @brief Its entities, destructed, back to not constructed (see Component::ResetLifecycle)
 		void ResetEntitiesLifecycle();
+
+		/// @brief What every Instantiate does
+		/// @param position nullptr: the prefab's
+		Entity* InstantiatePrefab(const std::shared_ptr<PrefabResource>& prefabResource, const Vector2* position, Entity* parent);
+		/// @brief A copy of entity and its descendants, added to the scene: to set up, then to activate (Entity::ProcessActivation)
+		Entity* CopyEntity(Entity* entity);
+		/// @brief Its parent and its position set, then activated
+		void    PlaceAndActivate(Entity* entity, const Vector2* position, Entity* parent);
 
 		void     AddRoot(Entity* entity);
 		void     RemoveRoot(Entity* entity);

@@ -9,6 +9,7 @@
 
 #include "HodEngine/Game/Component.hpp"
 #include "HodEngine/Game/ComponentFactory.hpp"
+#include "HodEngine/Game/Components/Node2dComponent.hpp"
 #include "HodEngine/Game/Components/NodeComponent.hpp"
 #include "HodEngine/Game/WeakComponent.hpp"
 
@@ -464,13 +465,20 @@ namespace hod::inline game
 
 	/// @brief
 	/// @param prefab
+	/// @param parent
+	/// @return
+	Entity* Scene::Instantiate(const ResourceRef<PrefabResource>& prefab, Entity* parent)
+	{
+		return InstantiatePrefab(prefab.GetResource(), nullptr, parent);
+	}
+
+	/// @brief
+	/// @param prefabResource
+	/// @param parent
 	/// @return
 	Entity* Scene::Instantiate(std::shared_ptr<PrefabResource> prefabResource, Entity* parent)
 	{
-		Entity* entity = Instantiate(prefabResource->GetPrefab().GetRootEntity(), parent);
-		entity->SetPrefabResource(prefabResource);
-		entity->SetLocalId(0);
-		return entity;
+		return InstantiatePrefab(prefabResource, nullptr, parent);
 	}
 
 	/// @brief
@@ -478,6 +486,77 @@ namespace hod::inline game
 	/// @param parent
 	/// @return
 	Entity* Scene::Instantiate(Entity* entity, Entity* parent)
+	{
+		Entity* instance = CopyEntity(entity);
+		if (instance != nullptr)
+		{
+			PlaceAndActivate(instance, nullptr, parent);
+		}
+		return instance;
+	}
+
+	/// @brief
+	/// @param prefab
+	/// @param position
+	/// @param parent
+	/// @return
+	Entity* Scene::Instantiate(const ResourceRef<PrefabResource>& prefab, const Vector2& position, Entity* parent)
+	{
+		return InstantiatePrefab(prefab.GetResource(), &position, parent);
+	}
+
+	/// @brief
+	/// @param prefabResource
+	/// @param position
+	/// @param parent
+	/// @return
+	Entity* Scene::Instantiate(std::shared_ptr<PrefabResource> prefabResource, const Vector2& position, Entity* parent)
+	{
+		return InstantiatePrefab(prefabResource, &position, parent);
+	}
+
+	/// @brief
+	/// @param entity
+	/// @param position
+	/// @param parent
+	/// @return
+	Entity* Scene::Instantiate(Entity* entity, const Vector2& position, Entity* parent)
+	{
+		Entity* instance = CopyEntity(entity);
+		if (instance != nullptr)
+		{
+			PlaceAndActivate(instance, &position, parent);
+		}
+		return instance;
+	}
+
+	/// @brief
+	/// @param prefabResource
+	/// @param position
+	/// @param parent
+	/// @return
+	Entity* Scene::InstantiatePrefab(const std::shared_ptr<PrefabResource>& prefabResource, const Vector2* position, Entity* parent)
+	{
+		if (prefabResource == nullptr)
+		{
+			OUTPUT_ERROR("Scene '{}': no prefab to instantiate (a reference not set, or its asset not found)", _name);
+			return nullptr;
+		}
+
+		Entity* instance = CopyEntity(prefabResource->GetPrefab().GetRootEntity());
+		if (instance != nullptr)
+		{
+			instance->SetPrefabResource(prefabResource);
+			instance->SetLocalId(0);
+			PlaceAndActivate(instance, position, parent);
+		}
+		return instance;
+	}
+
+	/// @brief
+	/// @param entity
+	/// @return
+	Entity* Scene::CopyEntity(Entity* entity)
 	{
 		if (entity == nullptr)
 		{
@@ -490,27 +569,48 @@ namespace hod::inline game
 
 		sceneSerializer.Deserialize(document.GetRootNode());
 
-		Entity* clonedEntity = nullptr;
+		Entity* copy = nullptr;
 
-		for (Entity* entity : sceneSerializer.GetEntities())
+		for (Entity* copiedEntity : sceneSerializer.GetEntities())
 		{
-			_entities.emplace(entity->GetInstanceId(), entity);
-			entity->SetScene(this);
+			_entities.emplace(copiedEntity->GetInstanceId(), copiedEntity);
+			copiedEntity->SetScene(this);
 
-			if (clonedEntity == nullptr && entity->GetParent() == nullptr)
+			if (copy == nullptr && copiedEntity->GetParent() == nullptr)
 			{
-				clonedEntity = entity;
+				copy = copiedEntity;
 			}
 		}
 
-		clonedEntity->SetPrefabResource(entity->GetPrefabResource());
+		if (copy != nullptr)
+		{
+			copy->SetPrefabResource(entity->GetPrefabResource());
+		}
+		return copy;
+	}
+
+	/// @brief
+	/// @param entity
+	/// @param position
+	/// @param parent
+	void Scene::PlaceAndActivate(Entity* entity, const Vector2* position, Entity* parent)
+	{
 		if (parent != nullptr)
 		{
-			clonedEntity->SetParent(parent); // Before its activation
+			entity->SetParent(parent);
 		}
-		clonedEntity->ProcessActivation();
-
-		return clonedEntity;
+		if (position != nullptr)
+		{
+			if (Node2dComponent* node2d = entity->GetComponent<Node2dComponent>())
+			{
+				node2d->SetPosition(*position);
+			}
+			else
+			{
+				OUTPUT_ERROR("Scene '{}': '{}' instantiated at a position without a Node2dComponent, not placed", _name, entity->GetName());
+			}
+		}
+		entity->ProcessActivation();
 	}
 
 	/// @brief
