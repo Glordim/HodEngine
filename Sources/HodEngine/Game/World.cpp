@@ -5,6 +5,7 @@
 
 #include "HodEngine/Game/Component.hpp"
 #include "HodEngine/Game/ComponentFactory.hpp"
+#include "HodEngine/Game/TimeSettings.hpp"
 #include "HodEngine/Game/WeakComponent.hpp"
 
 #include "HodEngine/Core/Math.hpp"
@@ -135,6 +136,13 @@ namespace hod::inline game
 		}
 
 		_lastUpdateTimestamp = SystemTime::Now();
+
+		// The project's time settings (none registered: the defaults)
+		if (const TimeSettings* timeSettings = TimeSettings::Get())
+		{
+			_time.SetFixedTimestep(timeSettings->GetFixedTimestep());
+			_time.SetMaxDeltaTime(timeSettings->GetMaxDeltaTime());
+		}
 
 		FrameSequencer::GetInstance()->InsertJob(&_updateJob, FrameSequencer::Step::Logic);
 		_jobInserted = true;
@@ -381,7 +389,7 @@ namespace hod::inline game
 			{
 				if (IsUpdated(scene))
 				{
-					scene->FixedUpdate();
+					scene->FixedUpdate(_time.GetFixedTimestep());
 				}
 			}
 			for (const SystemInstance& systemInstance : _systems)

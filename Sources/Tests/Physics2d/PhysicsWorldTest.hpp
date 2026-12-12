@@ -50,7 +50,7 @@ namespace hod
 		/// @brief As World::UpdatePlaying does for a fixed step
 		void Step()
 		{
-			_scene->FixedUpdate();
+			_scene->FixedUpdate(1.0f / 60.0f);
 			Physics2dWorldSystem::Get(*_world)->OnFixedUpdate(1.0f / 60.0f);
 		}
 

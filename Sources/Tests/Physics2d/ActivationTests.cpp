@@ -161,7 +161,7 @@ namespace hod
 		other->Init();
 		other->SetEditorPlaying(true);
 		ASSERT_TRUE(other->AddScene(_scene)); // Deletes it
-		_scene->FixedUpdate();
+		_scene->FixedUpdate(1.0f / 60.0f);
 		Physics2dWorldSystem::Get(*other)->OnFixedUpdate(1.0f / 60.0f);
 		EXPECT_TRUE(IsBodyEnabled(rigidbody));
 		DefaultAllocator::GetInstance().Delete(other);

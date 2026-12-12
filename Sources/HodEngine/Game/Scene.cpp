@@ -434,7 +434,8 @@ namespace hod::inline game
 	}
 
 	/// @brief
-	void Scene::FixedUpdate()
+	/// @param fixedDeltaTime
+	void Scene::FixedUpdate(float fixedDeltaTime)
 	{
 		for (auto entityPair : _entities)
 		{
@@ -442,7 +443,7 @@ namespace hod::inline game
 			{
 				if (component->IsEnabledInHierarchy())
 				{
-					component->OnFixedUpdate();
+					component->OnFixedUpdate(fixedDeltaTime);
 				}
 			}
 		}

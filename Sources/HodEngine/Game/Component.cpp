@@ -313,9 +313,8 @@ namespace hod::inline game
 	}
 
 	/// @brief 
-	void Component::OnFixedUpdate()
+	void Component::OnFixedUpdate(float /*fixedDeltaTime*/)
 	{
-
 	}
 
 	/// @brief 

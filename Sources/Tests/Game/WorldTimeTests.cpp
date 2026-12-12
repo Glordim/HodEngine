@@ -127,13 +127,16 @@ namespace hod::world_time_tests
 			++_updates;
 		}
 
-		void OnFixedUpdate() override
+		void OnFixedUpdate(float fixedDeltaTime) override
 		{
+			_fixedDeltaTime = fixedDeltaTime;
 			++_fixedUpdates;
 		}
 
 		int _updates = 0;
 		int _fixedUpdates = 0;
+
+		float _fixedDeltaTime = 0.0f; // Of the last one
 	};
 
 	DESCRIBE_REFLECTED_CLASS(CountingComponent) {}
@@ -149,13 +152,14 @@ namespace hod::world_time_tests
 		CountingComponent* component = entity->AddComponent<CountingComponent>();
 
 		scene->Update(0.01f);
-		scene->FixedUpdate();
+		scene->FixedUpdate(0.02f);
 		EXPECT_EQ(component->_updates, 1);
 		EXPECT_EQ(component->_fixedUpdates, 1);
+		EXPECT_EQ(component->_fixedDeltaTime, 0.02f);
 
 		component->SetEnabled(false);
 		scene->Update(0.01f);
-		scene->FixedUpdate();
+		scene->FixedUpdate(0.02f);
 		EXPECT_EQ(component->_updates, 1);
 		EXPECT_EQ(component->_fixedUpdates, 1);
 	}

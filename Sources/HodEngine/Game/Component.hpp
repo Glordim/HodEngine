@@ -77,8 +77,9 @@ namespace hod::inline game
 		virtual void			OnStart();
 		/// @brief Play only, each frame while in effect, deltaTime scaled (0 while the time scale is: see World::GetTime)
 		virtual void			OnUpdate(float deltaTime);
-		/// @brief Play only, each fixed step while in effect (WorldTime::GetFixedTimestep), none while the time scale is 0
-		virtual void			OnFixedUpdate();
+		/// @brief Play only, each fixed step while in effect, none while the time scale is 0. fixedDeltaTime: the step's duration
+		/// (WorldTime::GetFixedTimestep), a setting of the project (TimeSettings): what is done by step is to scale by it
+		virtual void			OnFixedUpdate(float fixedDeltaTime);
 		/// @brief Play only, when it stops being in effect (its OnEnable called), still in effect
 		virtual void			OnDisable();
 		/// @brief Once, last, in the editor and in play: after OnDisable, not in effect anymore. Releases its own resources, leaving it as

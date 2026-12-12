@@ -65,7 +65,7 @@ namespace hod::inline game
 		Vector<Entity*> GetRootEntities() const;
 
 		void Update(float deltaTime);
-		void FixedUpdate();
+		void FixedUpdate(float fixedDeltaTime);
 
 		void SetNextLocalId(uint64_t nextLocalId)
 		{
