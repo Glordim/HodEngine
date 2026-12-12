@@ -30,6 +30,14 @@ namespace hod::inline ui
 		};
 		REFLECTED_ENUM(HOD_UI_COMPONENTS_API, RenderMode);
 
+		/// @brief The time its canvas advances by (transitions, animations, scrolling), its world's (see World::GetTime, UIWorldSystem)
+		enum class TimeMode : uint8_t
+		{
+			Unscaled, // The real one: goes on while the game is slowed down or paused by its time scale (a pause menu)
+			Scaled,   // The gameplay's: follows the time scale (a life bar in the world)
+		};
+		REFLECTED_ENUM(HOD_UI_COMPONENTS_API, TimeMode);
+
 		using ActionEvent = Canvas::ActionEvent;
 
 	public:
@@ -82,6 +90,9 @@ namespace hod::inline ui
 		bool						GetOverrideScaler() const;
 		void						SetOverrideScaler(bool overrideScaler);
 
+		TimeMode		GetTimeMode() const;
+		void			SetTimeMode(TimeMode timeMode);
+
 		// Null before OnConstruct and after OnDestruct. Built again with the prefab (SetPrefab, or the prefab saved in the editor).
 		Canvas*	GetCanvas() const;
 		// The prefab's root node, null when there is no prefab
@@ -126,6 +137,7 @@ namespace hod::inline ui
 		float							_pixelsPerUnit = 100.0f;
 		bool							_overrideScaler = false;
 		CanvasScaler				_scaler;
+		TimeMode						_timeMode = TimeMode::Unscaled;
 
 		Canvas*					_canvas = nullptr;
 		bool							_prefabOverrideScaler = false; // The prefab's, put back when not overriding them

@@ -3,6 +3,7 @@
 #include <HodEngine/Core/Reflection/Traits/ReflectionTraitEnabledIf.hpp>
 #include <HodEngine/Core/Reflection/Traits/ReflectionTraitVisibleIf.hpp>
 #include "HodEngine/UIComponents/Components/UIComponent.hpp"
+#include "HodEngine/UIComponents/UIWorldSystem.hpp"
 #include "HodEngine/RendererComponents/Components/CameraComponent.hpp"
 #include "HodEngine/Game/Components/Node2dComponent.hpp"
 #include "HodEngine/Game/Entity.hpp"
@@ -28,6 +29,12 @@ namespace hod::inline ui
 		HOD_ENUM_VALUE(World);
 	}
 
+	DESCRIBE_REFLECTED_ENUM(UIComponent::TimeMode)
+	{
+		HOD_ENUM_VALUE(Unscaled);
+		HOD_ENUM_VALUE(Scaled);
+	}
+
 	DESCRIBE_REFLECTED_CLASS(UIComponent)
 	{
 		HOD_TRAIT(ReflectionTraitIcon, ICON_MDI_VIEW_DASHBOARD);
@@ -43,6 +50,9 @@ namespace hod::inline ui
 		ReflectionProperty* scalerProperty = HOD_PROPERTY(_scaler, &UIComponent::SetScaler);
 		scalerProperty->AddTrait<ReflectionTraitVisibleIf>(&UIComponent::IsScreenSpace);
 		scalerProperty->AddTrait<ReflectionTraitEnabledIf>(&UIComponent::GetOverrideScaler, "Off: the canvas follows the project's UI settings (Edit > Project Settings)", "_overrideScaler");
+		HOD_PROPERTY(_timeMode)
+			->AddTrait<ReflectionTraitDescription>("The time its transitions and animations follow. Unscaled: the real time, they go on while the game is slowed down or paused by its time "
+		                                           "scale (a pause menu). Scaled: the gameplay's, they slow down and stop with it (a life bar in the world)");
 	}
 
 	namespace
@@ -72,6 +82,10 @@ namespace hod::inline ui
 				}
 			});
 		BuildCanvas();
+		if (UIWorldSystem* uiWorldSystem = UIWorldSystem::Get(*GetWorld()))
+		{
+			uiWorldSystem->AddComponent(*this);
+		}
 	}
 
 	void UIComponent::OnAwake()
@@ -84,6 +98,10 @@ namespace hod::inline ui
 		_constructed = false;
 		_bindViews = false;
 		_onPrefabSourceChanged.Disconnect();
+		if (UIWorldSystem* uiWorldSystem = UIWorldSystem::Get(*GetWorld()))
+		{
+			uiWorldSystem->RemoveComponent(*this);
+		}
 		DestroyCanvas();
 	}
 
@@ -349,6 +367,16 @@ namespace hod::inline ui
 	{
 		_overrideScaler = overrideScaler;
 		ApplyScaler();
+	}
+
+	UIComponent::TimeMode UIComponent::GetTimeMode() const
+	{
+		return _timeMode;
+	}
+
+	void UIComponent::SetTimeMode(TimeMode timeMode)
+	{
+		_timeMode = timeMode;
 	}
 
 	Canvas* UIComponent::GetCanvas() const

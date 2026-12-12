@@ -2,7 +2,6 @@
 #include "HodEngine/UI/Export.hpp"
 
 #include <HodEngine/Core/Singleton.hpp>
-#include <HodEngine/Core/Time/SystemTime.hpp>
 #include <HodEngine/Core/Vector.hpp>
 #include <HodEngine/Math/Vector2.hpp>
 
@@ -56,8 +55,8 @@ namespace hod::inline ui
 		// the UI's, the game shouldn't act on what is under it.
 		bool	IsPointerOverUI() const;
 
-		// Advances (see Canvas::Update) then lays out every canvas, once per frame, then gives them the pointer (read from the
-		// window with the Window source).
+		// Lays out every canvas, once per frame, then gives them the pointer (read from the window with the Window source). It
+		// doesn't advance them: their owner does, by its own time (see Canvas::Update; a UIComponent's, its world's).
 		void	Update();
 
 	private:
@@ -86,8 +85,5 @@ namespace hod::inline ui
 		Vector2			_pointerScroll;
 		bool			_previousPointerPressed = false;
 		bool			_pointerOverUI = false;
-
-		SystemTime::TimeStamp _lastUpdateTimestamp = SystemTime::INVALID_TIMESTAMP;
-		bool                  _updatedOnce = false; // TimeStamp has no comparison on every platform
 	};
 }

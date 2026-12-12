@@ -18,7 +18,7 @@ assign_source_group(${Srcs}) # for VS
 add_executable(TestsUI ${Srcs} ${Includes})
 set_property(TARGET TestsUI PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreadedDLL")
 
-add_dependencies(TestsUI UI)
+add_dependencies(TestsUI UI UIComponents)
 
 target_include_directories(TestsUI
 	PRIVATE
@@ -28,6 +28,7 @@ target_include_directories(TestsUI
 target_link_libraries(TestsUI
 	PRIVATE
 		UI
+		UIComponents
 		GTest::gtest
 		GTest::gtest_main
 )

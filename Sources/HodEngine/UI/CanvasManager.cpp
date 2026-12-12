@@ -115,18 +115,8 @@ namespace hod::inline ui
 
 	void CanvasManager::Update()
 	{
-		SystemTime::TimeStamp now = SystemTime::Now();
-		float                 deltaTime = 0.0f;
-		if (_updatedOnce)
-		{
-			deltaTime = (float)SystemTime::ElapsedTimeInSeconds(_lastUpdateTimestamp, now);
-		}
-		_lastUpdateTimestamp = now;
-		_updatedOnce = true;
-
 		for (Entry& entry : _entries)
 		{
-			entry._canvas->Update(deltaTime);
 			entry._canvas->UpdateLayout();
 		}
 
