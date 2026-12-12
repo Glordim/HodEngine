@@ -136,7 +136,16 @@ namespace hod::inline physics2d
 			_body.MoveTo(position, rotation, timeStep);
 			return true;
 		}
-		return false; // Dynamic: moved by the simulation only (its own write back included)
+
+		// Dynamic: not its own write back, what moved its node since
+		Vector2 position;
+		float   rotation = 0.0f;
+		GetNodeTransform(position, rotation);
+		if (position != _syncedPosition || rotation != _syncedRotation)
+		{
+			PlaceOnNode();
+		}
+		return false;
 	}
 
 	void Rigidbody2dComponent::StopKinematic(float timeStep)
@@ -150,12 +159,14 @@ namespace hod::inline physics2d
 		}
 	}
 
-	void Rigidbody2dComponent::WriteBackToNode(const Vector2& position, float rotation)
+	void Rigidbody2dComponent::WriteBackToNode()
 	{
-		if (_mode != Mode::Dynamic)
+		if (_mode != Mode::Dynamic || _body.IsValid() == false || IsEnabledInHierarchy() == false)
 		{
 			return; // A kinematic body follows its node, a static one doesn't move
 		}
+		Vector2 position = _body.GetPosition();
+		float   rotation = _body.GetRotation();
 
 		// The body's transform is in the world, the node's in its parent's space
 		Matrix4 parentWorld = _node2d->GetWorldMatrix() * Matrix4::Inverse(_node2d->GetLocalMatrix());
@@ -163,6 +174,7 @@ namespace hod::inline physics2d
 		float   parentRotation = RadianToDegree(parentWorld.GetRotation().GetAngleZ());
 		_node2d->SetPosition(Vector2(localPosition.GetX(), localPosition.GetY()));
 		_node2d->SetRotation(rotation - parentRotation);
+		GetNodeTransform(_syncedPosition, _syncedRotation); // As it will be read: exactly
 	}
 
 	/// @brief
@@ -188,6 +200,8 @@ namespace hod::inline physics2d
 		{
 			GetNodeTransform(position, rotation);
 			_body.SetTransform(position, rotation);
+			_syncedPosition = position;
+			_syncedRotation = rotation;
 			if (_mode == Mode::Kinematic)
 			{
 				// Its velocity was only to reach its node (see SynchronizeTransform): there already, it stops

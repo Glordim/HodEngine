@@ -69,6 +69,9 @@ namespace hod::inline physics2d
 		static Matrix4 GetImplicitBodyMatrix(NodeComponent& node);
 		static void    PlaceImplicitBody(Body body, NodeComponent& node);
 
+		/// @brief The dynamic bodies under an entity moved by the simulation: their nodes put back where their bodies are, not dragged by it
+		static void WriteBackBelow(Entity& entity);
+
 		// physics2d::WorldListener
 		void OnBodyMoved(Body body, const Vector2& position, float rotation) override;
 		void OnContactBegin(const Contact& contact) override;

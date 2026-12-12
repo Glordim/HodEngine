@@ -56,10 +56,12 @@ namespace hod::inline physics2d
 		// - the simulation not running (the editor, a pause): every body is teleported to its node changed;
 		// - in play, a static body is teleported to its node changed, a kinematic one goes there over the step through its velocity (what
 		//   it meets is pushed, not crossed, see Body::MoveTo) and stops at the next synchronization if its node didn't move again, a dynamic one is
-		//   moved by the simulation only: its node follows it (in its parent's space), a change of its node is ignored (TeleportToNode).
+		//   moved by the simulation, its node following it (in its parent's space), and teleported to its node changed by anything else
+		//   (itself, an ancestor), its velocity kept: not to do each frame, it goes through what is on the way (SetVelocity, AddForce to
+		//   move it). An ancestor moved by the simulation doesn't move it: it has its own.
 
-		/// @brief Teleports its body where its node is, at once: in play, to put a dynamic body elsewhere (its velocity kept), or a
-		/// kinematic one without pushing what is on the way (a respawn, a portal)
+		/// @brief Teleports its body where its node is, at once (not at the next synchronization), its velocity kept for a dynamic one: in
+		/// play, to put a kinematic one without pushing what is on the way (a respawn, a portal)
 		void TeleportToNode();
 
 		/// @return Its body, invalid while it isn't constructed
@@ -122,8 +124,9 @@ namespace hod::inline physics2d
 		bool SynchronizeTransform(bool simulating, float timeStep);
 		/// @brief A kinematic body moved by the previous step and not since: there already, its velocity back to 0
 		void StopKinematic(float timeStep);
-		/// @brief Its node, in its node's parent's space, where the simulation moved its dynamic body
-		void WriteBackToNode(const Vector2& position, float rotation);
+		/// @brief Its node, in its node's parent's space, where its dynamic body is: moved by the simulation, or its node by an ancestor's
+		/// written back. Nothing for the other modes
+		void WriteBackToNode();
 
 		/// @brief One of its colliders' events (after the collider's own). Called by the Physics2dWorldSystem
 		void EmitCollision(const CollisionEvent& event, bool enter);
@@ -133,6 +136,9 @@ namespace hod::inline physics2d
 		Body     _body;
 		/// @brief Its own last synchronization (World::AdvanceChangeTick): an order synchronizes its body alone
 		uint64_t _activationSyncTick = 0;
+		/// @brief Its node's transform its body was last put on, or written back: a dynamic body is teleported to another one only
+		Vector2  _syncedPosition = Vector2::Zero;
+		float    _syncedRotation = 0.0f;
 		bool     _movedThisStep = false;    // A kinematic body moving over the step to come
 		/// @brief Those whose shapes are on its body (Collider2dComponent::SynchronizeShapes): told when it is deleted
 		Vector<WeakPtr<Collider2dComponent>> _colliders;

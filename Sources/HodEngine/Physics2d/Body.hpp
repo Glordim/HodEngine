@@ -62,6 +62,10 @@ namespace hod::inline physics2d
 		void    SetVelocity(const Vector2& velocity);
 		Vector2 GetVelocity() const;
 
+		/// @param angularVelocity In degrees per second, counterclockwise
+		void  SetAngularVelocity(float angularVelocity);
+		float GetAngularVelocity() const;
+
 		void AddForce(const Vector2& force);
 		void AddImpulse(const Vector2& impulse);
 

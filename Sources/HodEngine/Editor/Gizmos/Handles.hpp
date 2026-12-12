@@ -89,6 +89,10 @@ namespace hod::inline editor
 		static HandleResult Drag(GizmoViewport& viewport, const HandleId& id, const Matrix4& drawMatrix, const Vector2* vertices, uint32_t vertexCount, const HandleStyle& style,
 		                         const Vector2& worldAxis = Vector2::Zero);
 
+		/// @return true while a handle of owner (HandleId::_owner) is pressed in viewport, from its press to its release or Escape: asked once
+		/// they are drawn this frame
+		static bool		IsDragging(const GizmoViewport& viewport, const void* owner);
+
 		/// @return A world size giving size * 100 pixels at the viewport's zoom: a handle of a constant size on screen
 		static float	GetHandleSize(float size, GizmoViewport& viewport);
 		/// @return color halfway to white, its alpha kept: a hovered handle's

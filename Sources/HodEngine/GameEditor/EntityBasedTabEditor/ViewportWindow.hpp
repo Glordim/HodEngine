@@ -27,6 +27,7 @@ namespace hod::inline renderer
 
 namespace hod::inline game
 {
+	class Component;
 	class Entity;
 }
 
@@ -70,7 +71,15 @@ namespace hod::inline editor
 		/// @brief The world's render, or the enabled debug view's (see ViewportDebugView)
 		void DrawWorld(RenderView& renderView);
 
-		void MoveSelectionAlong(Entity* activeEntity, const Vector2& worldMove);
+		/// @brief The active entity held by the handles of its node: the other selected entities moved along, and, the world running, what
+		/// they and their descendants have told once (ComponentGizmo::OnHeld). After the gizmos, each frame
+		/// @param activeMoved By its gizmo, this frame
+		void UpdateHeldEntities(Entity* activeEntity, bool activeMoved);
+		void HoldEntities(Entity* activeEntity);
+		/// @brief None held anymore, their components told (ComponentGizmo::OnReleased): the drag ended, or the edit view isn't drawn
+		void ReleaseHeldEntities();
+		/// @brief Where the held entities are from the active one's, in the world
+		void MoveHeldEntities(const Vector2& activePosition);
 
 		Vector2 ScreenToWorld(const ImVec2& screenPosition, const ImVec2& imagePosition, const ImVec2& imageSize) const;
 		ImVec2  WorldToScreen(const Vector2& worldPosition, const ImVec2& imagePosition, const ImVec2& imageSize) const;
@@ -115,6 +124,18 @@ namespace hod::inline editor
 		float _gridCellSize = 1.0f; // world units, at the default camera size (see ViewportGrid)
 
 		bool _mouseOverToolbar = false;
+
+		// While the handles of the active entity's node are dragged: the other selected entities, each kept at its place from it when pressed
+		struct HeldEntity
+		{
+			WeakPtr<Entity> _entity;
+			Vector2         _offset; // From the active entity, in the world
+		};
+
+		WeakPtr<Entity>    _heldActiveEntity; // Null: none held
+		Vector<HeldEntity> _heldEntities;
+		/// @brief Those told (ComponentGizmo::OnHeld), the world running: told when released
+		Vector<WeakPtr<Component>> _heldComponents;
 
 		MarqueeState            _marqueeState = MarqueeState::None;
 		Vector2                 _marqueeStart = Vector2::Zero; // world space

@@ -236,11 +236,29 @@ namespace hod::inline physics2d
 		body.SetTransform(transform._position, transform._rotation);
 	}
 
-	void Physics2dWorldSystem::OnBodyMoved(Body body, const Vector2& position, float rotation)
+	void Physics2dWorldSystem::OnBodyMoved(Body body, const Vector2& /*position*/, float /*rotation*/)
 	{
-		if (Rigidbody2dComponent* rigidbody = static_cast<Rigidbody2dComponent*>(body.GetUserData()))
+		Rigidbody2dComponent* rigidbody = static_cast<Rigidbody2dComponent*>(body.GetUserData());
+		if (rigidbody != nullptr && rigidbody->GetMode() == Rigidbody2dComponent::Mode::Dynamic)
 		{
-			rigidbody->WriteBackToNode(position, rotation);
+			rigidbody->WriteBackToNode();
+			WriteBackBelow(*rigidbody->GetOwner()); // Right whatever the order of the moves: done again if an ancestor's comes after
+		}
+	}
+
+	void Physics2dWorldSystem::WriteBackBelow(Entity& entity)
+	{
+		for (Entity* child : entity.GetChildren())
+		{
+			if (child == nullptr)
+			{
+				continue; // Destroyed
+			}
+			if (Rigidbody2dComponent* rigidbody = child->GetComponent<Rigidbody2dComponent>())
+			{
+				rigidbody->WriteBackToNode();
+			}
+			WriteBackBelow(*child);
 		}
 	}
 

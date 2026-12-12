@@ -28,6 +28,10 @@ namespace hod::inline editor
 		/// @return true if the component changed (a step of the tab's undo history)
 		virtual bool Draw(Component& component, GizmoViewport& viewport, bool active) = 0;
 
+		/// @brief component: as Draw's. See ComponentGizmo<T>::OnHeld, OnReleased
+		virtual void Hold(Component& component) = 0;
+		virtual void Release(Component& component) = 0;
+
 	private:
 		template<typename _Component_>
 		friend class ComponentGizmo;
@@ -53,8 +57,16 @@ namespace hod::inline editor
 		/// @return true if the component changed (a step of the tab's undo history)
 		virtual bool OnDraw(_Component_& component, GizmoViewport& viewport, bool active) = 0;
 
+		/// @brief The world running, its entity is held by the mouse from now on: moved by the handles of a node, its own, an ancestor's or
+		/// the active one's of its selection. What would go on by itself meanwhile is stopped there (a body's simulation), until
+		/// OnReleased: always called after it, unless the component is destroyed first. Nothing by default
+		virtual void OnHeld(_Component_& component);
+		virtual void OnReleased(_Component_& component);
+
 	private:
 		bool Draw(Component& component, GizmoViewport& viewport, bool active) final;
+		void Hold(Component& component) final;
+		void Release(Component& component) final;
 	};
 
 	/// @brief
@@ -67,5 +79,39 @@ namespace hod::inline editor
 	bool ComponentGizmo<_Component_>::Draw(Component& component, GizmoViewport& viewport, bool active)
 	{
 		return OnDraw(static_cast<_Component_&>(component), viewport, active);
+	}
+
+	/// @brief
+	/// @tparam _Component_
+	/// @param component
+	template<typename _Component_>
+	void ComponentGizmo<_Component_>::OnHeld(_Component_& /*component*/)
+	{
+	}
+
+	/// @brief
+	/// @tparam _Component_
+	/// @param component
+	template<typename _Component_>
+	void ComponentGizmo<_Component_>::Hold(Component& component)
+	{
+		OnHeld(static_cast<_Component_&>(component));
+	}
+
+	/// @brief
+	/// @tparam _Component_
+	/// @param component
+	template<typename _Component_>
+	void ComponentGizmo<_Component_>::OnReleased(_Component_& /*component*/)
+	{
+	}
+
+	/// @brief
+	/// @tparam _Component_
+	/// @param component
+	template<typename _Component_>
+	void ComponentGizmo<_Component_>::Release(Component& component)
+	{
+		OnReleased(static_cast<_Component_&>(component));
 	}
 }

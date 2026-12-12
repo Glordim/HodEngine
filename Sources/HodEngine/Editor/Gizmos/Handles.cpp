@@ -293,6 +293,25 @@ namespace hod::inline editor
 	}
 
 	/// @brief
+	/// @param viewport
+	/// @param owner
+	/// @return
+	bool Handles::IsDragging(const GizmoViewport& viewport, const void* owner)
+	{
+		for (const std::pair<const StateKey, State*>& statePair : gStates)
+		{
+			const StateKey& key = statePair.first;
+			const State&    state = *statePair.second;
+			// Drawn this frame: one not shown anymore is kept a while (Interact)
+			if (key._viewport == &viewport && key._owner == owner && state._pressed && state._lastFrame == ImGui::GetFrameCount())
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/// @brief
 	/// @param size
 	/// @param viewport
 	/// @return

@@ -3,6 +3,7 @@
 #include "HodEngine/Editor/Asset.hpp"
 #include "HodEngine/Editor/DrawHelper.hpp"
 #include "HodEngine/Editor/Editor.hpp"
+#include "HodEngine/Editor/Gizmos/Handles.hpp"
 #include "HodEngine/Editor/Gizmos/ViewportGrid.hpp"
 #include <HodEngine/Core/Output/OutputService.hpp>
 #include <HodEngine/Core/Math.hpp>
@@ -58,6 +59,30 @@ namespace hod::inline editor
 {
 	DESCRIBE_REFLECTED_CLASS(ViewportWindow) {}
 
+	namespace
+	{
+		/// @brief The components in effect of entity and of its descendants told (ComponentGizmo::OnHeld), added to held
+		void HoldComponents(Entity& entity, Vector<WeakPtr<Component>>& held)
+		{
+			for (Component* component : entity.GetComponents())
+			{
+				ComponentGizmoBase* gizmo = component->IsEnabledInHierarchy() ? ComponentGizmoRegistry::Find(component->GetReflectionDescriptorV()) : nullptr;
+				if (gizmo != nullptr)
+				{
+					gizmo->Hold(*component);
+					held.PushBack(WeakPtr<Component>(component));
+				}
+			}
+			for (Entity* child : entity.GetChildren())
+			{
+				if (child != nullptr)
+				{
+					HoldComponents(*child, held);
+				}
+			}
+		}
+	}
+
 	/// @brief
 	ViewportWindow::ViewportWindow(EditorTab* editorTab)
 	: EditorTabWindow(editorTab)
@@ -74,6 +99,7 @@ namespace hod::inline editor
 	{
 		ViewportDebugViewRegistry::SetEnabled(this, nullptr);
 		ViewportPlayDragRegistry::End(this);
+		ReleaseHeldEntities();
 		DefaultAllocator::GetInstance().Delete(_renderTarget);
 		DefaultAllocator::GetInstance().Delete(_pickingRenderTarget);
 	}
@@ -95,6 +121,10 @@ namespace hod::inline editor
 			ExtendClipRectToWindowLeftEdge();
 			DrawContent();
 			DrawHelper::DrawHiddenTabBarButton();
+		}
+		else
+		{
+			ReleaseHeldEntities();
 		}
 		if (open == false)
 		{
@@ -507,9 +537,9 @@ namespace hod::inline editor
 				}
 
 				// The gizmos: their handles for the active entity only (a gizmo has one set of handles). Its move moves the other selected
-				// entities along (see MoveSelectionAlong).
+				// entities along (see UpdateHeldEntities).
 				Entity* activeEntity = GetOwner<EntityEditorTab>()->GetEntitySelection();
-				Vector2 activeMove = Vector2::Zero;
+				bool    activeMoved = false;
 				for (Scene* scene : world->GetScenes())
 				{
 					for (const auto& entityPair : scene->GetEntities())
@@ -535,17 +565,16 @@ namespace hod::inline editor
 
 						if (activeNode2d != nullptr)
 						{
-							activeMove = activeNode2d->GetWorldMatrix().GetTranslation() - activePosition;
+							activeMoved = activeNode2d->GetWorldMatrix().GetTranslation() != activePosition;
 						}
 					}
 				}
-				if (activeMove != Vector2::Zero)
-				{
-					MoveSelectionAlong(activeEntity, activeMove);
-				}
+				UpdateHeldEntities(activeEntity, activeMoved);
 			}
 			else
 			{
+				ReleaseHeldEntities(); // Switched to it while dragging
+
 				// The game's camera, whatever draws the world (a debug view replacing its render too). A default one first: the whole target, for
 				// a world without the renderer's
 				Rect viewport;
@@ -845,11 +874,73 @@ namespace hod::inline editor
 		return entities;
 	}
 
-	/// @brief The active entity was moved by its gizmo: the other selected entities follow, by the same move in world space. Not those
-	/// inside it or holding it (they move with it already, or move it), nor those without a Node2dComponent.
+	/// @brief
 	/// @param activeEntity
-	/// @param worldMove
-	void ViewportWindow::MoveSelectionAlong(Entity* activeEntity, const Vector2& worldMove)
+	/// @param activeMoved
+	void ViewportWindow::UpdateHeldEntities(Entity* activeEntity, bool activeMoved)
+	{
+		Node2dComponent* activeNode2d = activeEntity != nullptr ? activeEntity->GetComponent<Node2dComponent>() : nullptr;
+		if (activeNode2d == nullptr || _heldActiveEntity.Get() != activeEntity)
+		{
+			ReleaseHeldEntities();
+			if (activeNode2d == nullptr)
+			{
+				return;
+			}
+		}
+
+		bool dragging = Handles::IsDragging(*this, activeNode2d);
+		if (dragging && _heldActiveEntity.Get() == nullptr)
+		{
+			HoldEntities(activeEntity);
+		}
+
+		// The world running, what it moved meanwhile (a fall) is undone each frame, the mouse moving or not
+		const game::World* world = GetOwner<EntityEditorTab>()->GetWorld();
+		bool               running = world->IsPlaying() && world->IsPaused() == false;
+		if (activeMoved || (dragging && running))
+		{
+			MoveHeldEntities(activeNode2d->GetWorldMatrix().GetTranslation());
+		}
+		if (dragging && running && _heldComponents.Empty()) // Once (or resumed while dragging)
+		{
+			HoldComponents(*activeEntity, _heldComponents);
+			for (const HeldEntity& held : _heldEntities)
+			{
+				if (held._entity.Get() != nullptr)
+				{
+					HoldComponents(*held._entity.Get(), _heldComponents);
+				}
+			}
+		}
+
+		if (dragging == false)
+		{
+			ReleaseHeldEntities();
+		}
+	}
+
+	/// @brief
+	void ViewportWindow::ReleaseHeldEntities()
+	{
+		for (const WeakPtr<Component>& held : _heldComponents)
+		{
+			Component*          component = held.Get();
+			ComponentGizmoBase* gizmo = component != nullptr ? ComponentGizmoRegistry::Find(component->GetReflectionDescriptorV()) : nullptr;
+			if (gizmo != nullptr)
+			{
+				gizmo->Release(*component);
+			}
+		}
+		_heldComponents.Clear();
+		_heldActiveEntity = WeakPtr<Entity>();
+		_heldEntities.Clear();
+	}
+
+	/// @brief The other selected entities, not those inside the active one or holding it (they move with it already, or move it), nor those
+	/// without a Node2dComponent
+	/// @param activeEntity
+	void ViewportWindow::HoldEntities(Entity* activeEntity)
 	{
 		auto isInside = [](const Entity* entity, const Entity* ancestor)
 		{
@@ -863,13 +954,27 @@ namespace hod::inline editor
 			return false;
 		};
 
+		_heldActiveEntity = WeakPtr<Entity>(activeEntity);
+		_heldEntities.Clear();
+		Vector2 activePosition = activeEntity->GetComponent<Node2dComponent>()->GetWorldMatrix().GetTranslation();
 		for (Entity* entity : GetOwner<EntityEditorTab>()->GetSelectedSubtrees())
 		{
-			if (isInside(entity, activeEntity) || isInside(activeEntity, entity))
-			{
-				continue;
-			}
 			Node2dComponent* node2d = entity->GetComponent<Node2dComponent>();
+			if (node2d != nullptr && isInside(entity, activeEntity) == false && isInside(activeEntity, entity) == false)
+			{
+				_heldEntities.PushBack({WeakPtr<Entity>(entity), node2d->GetWorldMatrix().GetTranslation() - activePosition});
+			}
+		}
+	}
+
+	/// @brief
+	/// @param activePosition
+	void ViewportWindow::MoveHeldEntities(const Vector2& activePosition)
+	{
+		for (const HeldEntity& held : _heldEntities)
+		{
+			Entity*          entity = held._entity.Get();
+			Node2dComponent* node2d = entity != nullptr ? entity->GetComponent<Node2dComponent>() : nullptr;
 			if (node2d == nullptr)
 			{
 				continue;
@@ -877,7 +982,7 @@ namespace hod::inline editor
 
 			// Its local position giving its new world one, through its parent's matrix (its world one without its own local one)
 			Matrix4 parentMatrix = node2d->GetWorldMatrix() * Matrix4::Inverse(node2d->GetLocalMatrix());
-			Vector2 worldPosition = node2d->GetWorldMatrix().GetTranslation() + worldMove;
+			Vector2 worldPosition = activePosition + held._offset;
 			Vector4 localPosition = Matrix4::Inverse(parentMatrix) * Vector4(worldPosition.GetX(), worldPosition.GetY(), 0.0f, 1.0f);
 			node2d->SetPosition(Vector2(localPosition.GetX(), localPosition.GetY()));
 		}

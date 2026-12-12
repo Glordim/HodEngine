@@ -381,6 +381,23 @@ namespace hod::inline physics2d
 	}
 
 	/// @brief
+	/// @param angularVelocity
+	void Body::SetAngularVelocity(float angularVelocity)
+	{
+		if (IsValid())
+		{
+			b2Body_SetAngularVelocity(ToB2Body(_id), DegreeToRadian(angularVelocity));
+		}
+	}
+
+	/// @brief
+	/// @return
+	float Body::GetAngularVelocity() const
+	{
+		return IsValid() ? RadianToDegree(b2Body_GetAngularVelocity(ToB2Body(_id))) : 0.0f;
+	}
+
+	/// @brief
 	/// @param force
 	void Body::AddForce(const Vector2& force)
 	{

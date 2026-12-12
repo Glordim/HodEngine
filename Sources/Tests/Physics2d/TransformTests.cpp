@@ -66,22 +66,97 @@ namespace hod
 		EXPECT_NEAR(GetBodyPosition(rigidbody).GetX(), 1.0f, 0.001f);
 	}
 
-	// In play, moved by the simulation only: a change of its node is ignored, its node follows its body
-	TEST_F(PhysicsTransformTest, DynamicNotPushedByItsNode)
+	// In play, its node changed by the game: teleported there, its velocity kept
+	TEST_F(PhysicsTransformTest, DynamicTeleportedToItsNodeChanged)
 	{
 		_world->Play();
 		Rigidbody2dComponent* rigidbody = NewBody();
 		Step();
 		rigidbody->SetVelocity(Vector2(6.0f, 0.0f));
 		GetNode(rigidbody)->SetPosition(Vector2(5.0f, 0.0f));
+		GetNode(rigidbody)->SetRotation(90.0f);
 		Step();
-		EXPECT_NEAR(GetBodyPosition(rigidbody).GetX(), 0.1f, 0.001f);
-		EXPECT_NEAR(GetX(rigidbody), 0.1f, 0.001f); // Written back
+		EXPECT_NEAR(GetBodyPosition(rigidbody).GetX(), 5.1f, 0.001f);
+		EXPECT_NEAR(rigidbody->GetInternalBody().GetRotation(), 90.0f, 0.05f);
+		EXPECT_NEAR(GetX(rigidbody), 5.1f, 0.001f); // Written back
 		EXPECT_NEAR(rigidbody->GetVelocity().GetX(), 6.0f, 0.001f);
 	}
 
-	// Put elsewhere by an order, its velocity kept
-	TEST_F(PhysicsTransformTest, DynamicTeleported)
+	// Asleep, no move written back: its body follows too
+	TEST_F(PhysicsTransformTest, DynamicAsleepTeleported)
+	{
+		_world->Play();
+		Rigidbody2dComponent* rigidbody = NewBody();
+		for (int step = 0; step < 120; ++step)
+		{
+			Step();
+		}
+		GetNode(rigidbody)->SetPosition(Vector2(5.0f, 0.0f));
+		EndOfFrame(); // At the end of the frame already, without a step
+		EXPECT_NEAR(GetBodyPosition(rigidbody).GetX(), 5.0f, 0.001f);
+		Step();
+		EXPECT_NEAR(GetX(rigidbody), 5.0f, 0.001f);
+	}
+
+	// Its own write back, far from the origin under a turned and scaled parent (its rounding), isn't a change of its node: it doesn't
+	// disturb the simulation, the same as without a parent
+	TEST_F(PhysicsTransformTest, DynamicNotTeleportedByItsWriteBack)
+	{
+		_world->Play();
+		Entity*          parent = _scene->CreateEntity("Parent");
+		Node2dComponent* parentNode = parent->AddComponent<Node2dComponent>();
+		parentNode->SetPosition(Vector2(3000.0f, -2000.0f));
+		parentNode->SetRotation(33.0f);
+		parentNode->SetScale(Vector2(3.0f, 3.0f));
+		Rigidbody2dComponent* rigidbody = NewBody();
+		rigidbody->GetOwner()->SetParent(parent);
+		Step();
+		rigidbody->SetVelocity(Vector2(1.0f, 0.5f));
+		for (int step = 0; step < 60; ++step)
+		{
+			Step();
+			Vector2 position = GetBodyPosition(rigidbody);
+			float   rotation = rigidbody->GetInternalBody().GetRotation();
+			EndOfFrame();
+			ASSERT_EQ(GetBodyPosition(rigidbody).GetX(), position.GetX());
+			ASSERT_EQ(GetBodyPosition(rigidbody).GetY(), position.GetY());
+			ASSERT_EQ(rigidbody->GetInternalBody().GetRotation(), rotation);
+		}
+	}
+
+	// A dynamic body under another one: not dragged by the simulation of its parent (its node stays with its body, awake or asleep), taken
+	// along by the game moving its parent
+	TEST_F(PhysicsTransformTest, DynamicChildOfADynamicBody)
+	{
+		_world->Play();
+		Rigidbody2dComponent* parent = NewBody();
+		Entity*               between = _scene->CreateEntity("Between"); // Without a Rigidbody2d
+		between->AddComponent<Node2dComponent>();
+		between->SetParent(parent->GetOwner());
+		Rigidbody2dComponent* child = NewBody();
+		child->GetOwner()->SetParent(between);
+		GetNode(child)->SetPosition(Vector2(0.0f, 5.0f));
+		for (int step = 0; step < 120; ++step) // Long enough for the child to fall asleep
+		{
+			parent->SetVelocity(Vector2(6.0f, 0.0f));
+			Step();
+			EndOfFrame();
+		}
+		EXPECT_NEAR(GetBodyPosition(parent).GetX(), 12.0f, 0.01f);
+		EXPECT_NEAR(GetBodyPosition(child).GetX(), 0.0f, 0.001f);
+		EXPECT_NEAR(GetNode(child)->GetWorldMatrix().GetTranslation().GetX(), 0.0f, 0.001f);
+		EXPECT_NEAR(GetNode(child)->GetWorldMatrix().GetTranslation().GetY(), 5.0f, 0.001f);
+
+		parent->SetVelocity(Vector2::Zero);
+		GetNode(parent)->SetPosition(GetNode(parent)->GetPosition() + Vector2(0.0f, 3.0f));
+		Step();
+		EXPECT_NEAR(GetBodyPosition(parent).GetY(), 3.0f, 0.001f);
+		EXPECT_NEAR(GetBodyPosition(child).GetX(), 0.0f, 0.001f);
+		EXPECT_NEAR(GetBodyPosition(child).GetY(), 8.0f, 0.001f);
+	}
+
+	// At once, its velocity kept
+	TEST_F(PhysicsTransformTest, DynamicTeleportedAtOnce)
 	{
 		_world->Play();
 		Rigidbody2dComponent* rigidbody = NewBody();
@@ -89,6 +164,7 @@ namespace hod
 		rigidbody->SetVelocity(Vector2(6.0f, 0.0f));
 		GetNode(rigidbody)->SetPosition(Vector2(5.0f, 0.0f));
 		rigidbody->TeleportToNode();
+		EXPECT_NEAR(GetBodyPosition(rigidbody).GetX(), 5.0f, 0.001f);
 		Step();
 		EXPECT_NEAR(GetBodyPosition(rigidbody).GetX(), 5.1f, 0.001f);
 		EXPECT_NEAR(GetX(rigidbody), 5.1f, 0.001f);

@@ -183,6 +183,56 @@ namespace hod
 		EXPECT_FALSE(world.CreateMouseJoint(box, Vector2::Zero, 1.0f).IsValid());
 	}
 
+	TEST(World, AngularVelocity)
+	{
+		physics2d::World world;
+		Body             box = NewDynamicBox(world, Vector2::Zero);
+		box.SetAngularVelocity(90.0f);
+		EXPECT_NEAR(box.GetAngularVelocity(), 90.0f, 0.01f);
+		world.Step(1.0f / 60.0f);
+		EXPECT_NEAR(box.GetRotation(), 1.5f, 0.05f); // In degrees
+
+		box.Destroy();
+		box.SetAngularVelocity(1.0f); // Nothing: invalid
+		EXPECT_EQ(box.GetAngularVelocity(), 0.0f);
+	}
+
+	// As a gizmo holds it (Rigidbody2dGizmo): neither the gravity nor what hits it off its center moves or turns it, teleported included;
+	// free again, it falls
+	TEST(World, LockedBodyHeld)
+	{
+		physics2d::World world;
+		Body             box = NewDynamicBox(world, Vector2::Zero);
+		Body             hitting = NewDynamicBox(world, Vector2(0.6f, 3.0f));
+		box.SetFreezePosition(true, true);
+		box.SetFixedRotation(true);
+		hitting.SetVelocity(Vector2(0.0f, -20.0f));
+		for (int step = 0; step < 60; ++step)
+		{
+			world.Step(1.0f / 60.0f);
+		}
+		EXPECT_LT(hitting.GetPosition().GetY(), 2.0f); // It came
+		EXPECT_NEAR(box.GetPosition().GetX(), 0.0f, 0.02f);
+		EXPECT_NEAR(box.GetPosition().GetY(), 0.0f, 0.02f);
+		EXPECT_NEAR(box.GetRotation(), 0.0f, 0.01f);
+
+		box.SetTransform(Vector2(10.0f, 0.0f), 0.0f);
+		for (int step = 0; step < 30; ++step)
+		{
+			world.Step(1.0f / 60.0f);
+		}
+		EXPECT_NEAR(box.GetPosition().GetX(), 10.0f, 0.02f);
+		EXPECT_NEAR(box.GetPosition().GetY(), 0.0f, 0.02f);
+
+		box.SetFreezePosition(false, false);
+		box.SetFixedRotation(false);
+		for (int step = 0; step < 30; ++step)
+		{
+			world.Step(1.0f / 60.0f);
+		}
+		EXPECT_LT(box.GetPosition().GetY(), -0.5f);
+	}
+
 	// The shapes under a point: exactly, of the enabled bodies, the triggers too
 	TEST(World, QueryPoint)
 	{

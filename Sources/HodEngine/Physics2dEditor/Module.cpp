@@ -2,6 +2,7 @@
 #include <HodEngine/Core/Module.hpp>
 
 #include "HodEngine/Physics2dEditor/ComponentGizmo/Collider2dGizmo.hpp"
+#include "HodEngine/Physics2dEditor/ComponentGizmo/Rigidbody2dGizmo.hpp"
 
 #include <HodEngine/Editor/EditorRegistrar.hpp>
 #include <HodEngine/GameEditor/EntityBasedTabEditor/ViewportDebugView.hpp>
@@ -218,6 +219,7 @@ namespace hod::inline physics2d
 	{
 		GameEditorRegistrar gameEditorRegistrar(registration);
 		gameEditorRegistrar.RegisterComponentGizmo<Collider2dGizmo>(); // Every collider type
+		gameEditorRegistrar.RegisterComponentGizmo<Rigidbody2dGizmo>();
 		gameEditorRegistrar.RegisterViewportDebugView(GetPhysics2dViewportDebugViewType());
 		gameEditorRegistrar.RegisterViewportPlayDrag(GetPhysics2dPlayDragType());
 		return true;
