@@ -34,21 +34,17 @@ namespace hod::inline game
 		return _drawnOnMainWindow;
 	}
 
-	void World::SetEditorPlaying(bool editorPlaying)
+	/// @brief
+	void World::Play()
 	{
-		if (_editorPlaying == editorPlaying)
+		if (_playing)
 		{
 			return;
 		}
-		if (editorPlaying == false)
-		{
-			OUTPUT_ERROR("World: going back from play to edit isn't supported (the editor plays a copy of its world)");
-			return;
-		}
-		_editorPlaying = true;
+		_playing = true;
 		_lastUpdateTimestamp = SystemTime::Now(); // Its play starts now
 
-		// Constructed in edit mode: now awaked, enabled, started, each step for all its scenes before the next
+		// Constructed already: now awaked, enabled, started, each step for all its scenes before the next
 		for (Scene::PlayStep step : {Scene::PlayStep::Awake, Scene::PlayStep::Enable, Scene::PlayStep::Start})
 		{
 			for (Scene* scene : GetUpdatedScenes())
@@ -60,29 +56,34 @@ namespace hod::inline game
 
 	/// @brief
 	/// @return
-	bool World::GetEditorPlaying() const
+	bool World::IsPlaying() const
 	{
-		return _editorPlaying;
+		return _playing;
 	}
 
 	/// @brief
-	/// @param editorPaused
-	void World::SetEditorPaused(bool editorPaused)
+	void World::Pause()
 	{
-		_editorPaused = editorPaused;
+		_paused = true;
+	}
+
+	/// @brief
+	void World::Resume()
+	{
+		_paused = false;
 	}
 
 	/// @brief
 	/// @return
-	bool World::GetEditorPaused() const
+	bool World::IsPaused() const
 	{
-		return _editorPaused;
+		return _paused;
 	}
 
 	/// @brief
-	void World::EditorNextFrame()
+	void World::StepFrame()
 	{
-		_editorNextFrame = true;
+		_stepFrame = true;
 	}
 
 	//
@@ -261,7 +262,7 @@ namespace hod::inline game
 	{
 		// todo
 		SystemTime::TimeStamp now = SystemTime::Now();
-		if (_editorPlaying == false || (_editorPaused == true && _editorNextFrame == false))
+		if (_playing == false || (_paused && _stepFrame == false))
 		{
 			_lastUpdateTimestamp = now; // The time spent stopped or paused isn't to catch up when it runs again
 		}
@@ -374,10 +375,10 @@ namespace hod::inline game
 		float                 realDeltaTime = (float)SystemTime::ElapsedTimeInSeconds(_lastUpdateTimestamp, now);
 		_lastUpdateTimestamp = now;
 
-		if (_editorNextFrame == true)
+		if (_stepFrame)
 		{
 			realDeltaTime = Min(realDeltaTime, 1.0f / 60.0f);
-			_editorNextFrame = false;
+			_stepFrame = false;
 		}
 		//
 

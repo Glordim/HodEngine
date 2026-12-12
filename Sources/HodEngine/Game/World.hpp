@@ -50,19 +50,22 @@ namespace hod::inline game
 		void						SetDrawnOnMainWindow(bool drawnOnMainWindow);
 		bool						IsDrawnOnMainWindow() const;
 
-// todo
-		/// @brief Set to true, its entities in effect are awaked, enabled and started, then updated: the editor plays a copy of its
-		/// world (Clone), constructed in edit mode. Back to false isn't supported
-		void						SetEditorPlaying(bool editorPlaying);
-		bool						GetEditorPlaying() const;
+		/// @brief Its entities in effect are awaked, enabled and started, then updated each frame. Until then they are constructed only,
+		/// not updated (a world being edited: a copy of it is played, Clone). There is no way back
+		void						Play();
+		bool						IsPlaying() const;
 
-		void						SetEditorPaused(bool editorPaused);
-		bool						GetEditorPaused() const;
-
-		void						EditorNextFrame();
+		/// @brief Playing, not updated anymore until resumed (its time with it). Not the pause of a game's menu: WorldTime::SetTimeScale.
+		/// Before Play: played paused
+		void						Pause();
+		void						Resume();
+		/// @brief Between Pause and Resume; still playing (IsPlaying)
+		bool						IsPaused() const;
+		/// @brief Paused, its next frame is updated, only this one
+		void						StepFrame();
 //
 
-		/// @brief Its scenes copied (not playing: see SetEditorPlaying)
+		/// @brief Its scenes copied (not playing: see Play)
 		World*						Clone();
 
 		void						Update();
@@ -146,11 +149,10 @@ namespace hod::inline game
 		bool						IsUpdated(const Scene* scene) const;
 
 	private:
-// todo
-		bool						_editorPlaying = false;
-		bool						_editorPaused = false;
-		bool						_editorNextFrame = false;
-///
+		bool						_playing = false;
+		bool						_paused = false;
+		bool						_stepFrame = false;
+
 		MemberFunctionJob<World>	_updateJob;
 		bool						_drawnOnMainWindow = true;
 

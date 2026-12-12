@@ -212,7 +212,7 @@ namespace hod::inline ui
 	bool UIComponent::IsPlaying() const
 	{
 		World* world = GetWorld();
-		return world != nullptr && world->GetEditorPlaying() == true && world->GetEditorPaused() == false;
+		return world != nullptr && world->IsPlaying() == true && world->IsPaused() == false;
 	}
 
 	/// @brief World mode: canvas space to world space
@@ -397,7 +397,7 @@ namespace hod::inline ui
 	{
 		// Asked by another component awakening before this one
 		World* world = GetWorld();
-		if (_bindViews == false && _constructed && world != nullptr && world->GetEditorPlaying())
+		if (_bindViews == false && _constructed && world != nullptr && world->IsPlaying())
 		{
 			BindViews();
 		}

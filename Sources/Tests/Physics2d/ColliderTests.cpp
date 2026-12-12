@@ -181,7 +181,7 @@ namespace hod
 	// Its body moving with it (a dynamic body in play, its children with it): its shapes kept, their contacts too
 	TEST_F(PhysicsColliderTest, NotBuiltAgainWhenItsBodyMoves)
 	{
-		_world->SetEditorPlaying(true);
+		_world->Play();
 		Rigidbody2dComponent* rigidbody = NewBody();
 		Entity*               child = NewChild(rigidbody->GetOwner(), Vector2(0.0f, 3.0f));
 		child->AddComponent<CircleCollider2dComponent>();
@@ -309,7 +309,7 @@ namespace hod
 		ExpectBounds(Draw()._polygons[0], 2.0f, -0.5f, 4.0f, 0.5f);
 
 		// In play too
-		_world->SetEditorPlaying(true);
+		_world->Play();
 		GetNode(collider)->SetPosition(Vector2(0.0f, 0.0f));
 		Step();
 		ExpectBounds(Draw()._polygons[0], -1.0f, -0.5f, 1.0f, 0.5f);
@@ -384,7 +384,7 @@ namespace hod
 	// A static collider without a Rigidbody2d gets its collisions; each side sees the other, its normal towards it
 	TEST_F(PhysicsColliderTest, CollisionEventsWithoutRigidbody)
 	{
-		_world->SetEditorPlaying(true);
+		_world->Play();
 		Entity*                 wallEntity = _scene->CreateEntity("Wall");
 		BoxCollider2dComponent* wall = wallEntity->AddComponent<BoxCollider2dComponent>();
 		GetNode(wall)->SetPosition(Vector2(1.1f, 0.0f));
@@ -421,7 +421,7 @@ namespace hod
 	// A static trigger zone needs no Rigidbody2d: its events on itself
 	TEST_F(PhysicsColliderTest, TriggerWithoutRigidbody)
 	{
-		_world->SetEditorPlaying(true);
+		_world->Play();
 		Entity*                 zoneEntity = _scene->CreateEntity("Zone");
 		BoxCollider2dComponent* zone = zoneEntity->AddComponent<BoxCollider2dComponent>();
 		zone->SetTrigger(true);
@@ -453,7 +453,7 @@ namespace hod
 		void SetUp() override
 		{
 			PhysicsColliderTest::SetUp();
-			_world->SetEditorPlaying(true);
+			_world->Play();
 			_wall = _scene->CreateEntity("Wall")->AddComponent<BoxCollider2dComponent>();
 			GetNode(_wall)->SetPosition(Vector2(1.1f, 0.0f));
 			_rigidbody = NewBody();
@@ -547,7 +547,7 @@ namespace hod
 	// A callback destroying the other side while the events are gone through: the events left for it skipped, no crash
 	TEST_F(PhysicsColliderTest, OtherDestroyedByACallback)
 	{
-		_world->SetEditorPlaying(true);
+		_world->Play();
 		BoxCollider2dComponent* wall = _scene->CreateEntity("Wall")->AddComponent<BoxCollider2dComponent>();
 		GetNode(wall)->SetPosition(Vector2(1.1f, 0.0f));
 		Rigidbody2dComponent* rigidbody = NewBody();
@@ -572,7 +572,7 @@ namespace hod
 	// A trigger zone left by a body destroyed in it: its exit
 	TEST_F(PhysicsColliderTest, TriggerExitWhenTheVisitorIsDestroyed)
 	{
-		_world->SetEditorPlaying(true);
+		_world->Play();
 		BoxCollider2dComponent* zone = _scene->CreateEntity("Zone")->AddComponent<BoxCollider2dComponent>();
 		zone->SetTrigger(true);
 		Rigidbody2dComponent* rigidbody = NewBody();

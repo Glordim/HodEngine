@@ -134,7 +134,7 @@ namespace hod
 
 		// Not initialized: no frame job nor systems needed to activate entities; playing: activated up to Start
 		World* world = DefaultAllocator::GetInstance().New<World>();
-		world->SetEditorPlaying(true);
+		world->Play();
 		Scene* scene = DefaultAllocator::GetInstance().New<Scene>();
 		world->AddScene(scene);
 

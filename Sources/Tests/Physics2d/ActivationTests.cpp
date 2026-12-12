@@ -28,7 +28,7 @@ namespace hod
 	// Never a step late: synchronized before each one, not only each frame
 	TEST_F(PhysicsActivationTest, ReflectedBeforeEachStep)
 	{
-		_world->SetEditorPlaying(true);
+		_world->Play();
 		Rigidbody2dComponent* rigidbody = NewBody();
 		Step();
 		EXPECT_TRUE(IsBodyEnabled(rigidbody));
@@ -40,7 +40,7 @@ namespace hod
 	// An order right after the activation isn't lost, nor by the synchronization coming after it
 	TEST_F(PhysicsActivationTest, SetVelocityOnceActivated)
 	{
-		_world->SetEditorPlaying(true);
+		_world->Play();
 		Rigidbody2dComponent* rigidbody = NewBody();
 		rigidbody->SetVelocity(Vector2(6.0f, 0.0f));
 		Step();
@@ -49,7 +49,7 @@ namespace hod
 
 	TEST_F(PhysicsActivationTest, AddImpulseOnceActivated)
 	{
-		_world->SetEditorPlaying(true);
+		_world->Play();
 		Rigidbody2dComponent* rigidbody = NewBody();
 		Step();
 		rigidbody->SetEnabled(false);
@@ -62,7 +62,7 @@ namespace hod
 
 	TEST_F(PhysicsActivationTest, AddForceOnceActivated)
 	{
-		_world->SetEditorPlaying(true);
+		_world->Play();
 		Rigidbody2dComponent* rigidbody = NewBody();
 		rigidbody->AddForce(Vector2(1000.0f, 0.0f));
 		Step();
@@ -72,7 +72,7 @@ namespace hod
 	// Its body synchronized by the order, the activation changed again after it: for the next synchronization
 	TEST_F(PhysicsActivationTest, DeactivatedAfterAnOrder)
 	{
-		_world->SetEditorPlaying(true);
+		_world->Play();
 		Rigidbody2dComponent* rigidbody = NewBody();
 		rigidbody->SetVelocity(Vector2(6.0f, 0.0f));
 		rigidbody->SetEnabled(false);
@@ -84,7 +84,7 @@ namespace hod
 	// What is read is up to date
 	TEST_F(PhysicsActivationTest, GetVelocityOnceDeactivated)
 	{
-		_world->SetEditorPlaying(true);
+		_world->Play();
 		Rigidbody2dComponent* rigidbody = NewBody();
 		rigidbody->SetVelocity(Vector2(6.0f, 0.0f));
 		Step();
@@ -96,7 +96,7 @@ namespace hod
 	// A kinematic body follows its node from its first step
 	TEST_F(PhysicsActivationTest, KinematicMovedOnceActivated)
 	{
-		_world->SetEditorPlaying(true);
+		_world->Play();
 		Rigidbody2dComponent* rigidbody = NewBody(Rigidbody2dComponent::Mode::Kinematic);
 		rigidbody->GetComponent<Node2dComponent>()->SetPosition(Vector2(2.0f, 0.0f));
 		Step();
@@ -107,7 +107,7 @@ namespace hod
 	// Pooled: released then taken again in the same frame, it starts over where its node is now
 	TEST_F(PhysicsActivationTest, StoppedThenStartedInBetween)
 	{
-		_world->SetEditorPlaying(true);
+		_world->Play();
 		Rigidbody2dComponent* rigidbody = NewBody();
 		rigidbody->SetVelocity(Vector2(6.0f, 0.0f));
 		Step();
@@ -122,7 +122,7 @@ namespace hod
 	// From a collision's event, while the physics' events are gone through: the body is left alone until the next step
 	TEST_F(PhysicsActivationTest, DeactivatedFromAnEvent)
 	{
-		_world->SetEditorPlaying(true);
+		_world->Play();
 		Rigidbody2dComponent* wall = NewBody(Rigidbody2dComponent::Mode::Static);
 		wall->GetComponent<Node2dComponent>()->SetPosition(Vector2(1.1f, 0.0f));
 		Rigidbody2dComponent* rigidbody = NewBody();
@@ -149,7 +149,7 @@ namespace hod
 	// Its scene removed then added to another world (its ticks elsewhere): its body there in effect
 	TEST_F(PhysicsActivationTest, MovedToAnotherWorld)
 	{
-		_world->SetEditorPlaying(true);
+		_world->Play();
 		Rigidbody2dComponent* rigidbody = NewBody();
 		for (int step = 0; step < 10; ++step)
 		{
@@ -159,7 +159,7 @@ namespace hod
 
 		game::World* other = DefaultAllocator::GetInstance().New<game::World>();
 		other->Init();
-		other->SetEditorPlaying(true);
+		other->Play();
 		ASSERT_TRUE(other->AddScene(_scene)); // Deletes it
 		_scene->FixedUpdate(1.0f / 60.0f);
 		Physics2dWorldSystem::Get(*other)->OnFixedUpdate(1.0f / 60.0f);
@@ -170,7 +170,7 @@ namespace hod
 	// Destroyed, pending or not: forgotten by the system
 	TEST_F(PhysicsActivationTest, Destroyed)
 	{
-		_world->SetEditorPlaying(true);
+		_world->Play();
 		Rigidbody2dComponent* rigidbody = NewBody();
 		rigidbody->SetEnabled(false);
 		_world->DestroyEntity(rigidbody->GetOwner());

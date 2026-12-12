@@ -81,7 +81,7 @@ namespace hod::ui_world_system_tests
 	// Slowed down then paused by the time scale: the scaled canvases only. A freeze: the world's capped delta for both
 	TEST_F(UIWorldSystemTest, TimeModes)
 	{
-		_world->SetEditorPlaying(true);
+		_world->Play();
 		EXPECT_EQ(UIComponent().GetTimeMode(), UIComponent::TimeMode::Unscaled); // By default
 		TimeButton& unscaled = AddButton(*NewUI(UIComponent::TimeMode::Unscaled));
 		TimeButton& scaled = AddButton(*NewUI(UIComponent::TimeMode::Scaled));
@@ -109,13 +109,13 @@ namespace hod::ui_world_system_tests
 		_world->Update();
 		EXPECT_EQ(button._updates, 1);
 
-		_world->SetEditorPlaying(true);
-		_world->SetEditorPaused(true);
+		_world->Play();
+		_world->Pause();
 		_world->Update();
 		EXPECT_EQ(button._updates, 2);
 		EXPECT_EQ(button._elapsed, 0.0f);
 
-		_world->SetEditorPaused(false);
+		_world->Resume();
 		_world->Update(); // Once a frame when running too
 		EXPECT_EQ(button._updates, 3);
 	}
@@ -123,7 +123,7 @@ namespace hod::ui_world_system_tests
 	// One destroyed by the update of another (an animation finished...): skipped. Its scene removed: not updated anymore
 	TEST_F(UIWorldSystemTest, DestroyedMeanwhile)
 	{
-		_world->SetEditorPlaying(true);
+		_world->Play();
 		TimeButton&  first = AddButton(*NewUI(UIComponent::TimeMode::Unscaled));
 		UIComponent* other = NewUI(UIComponent::TimeMode::Unscaled);
 		AddButton(*other);

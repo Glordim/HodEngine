@@ -97,7 +97,7 @@ namespace hod::inline renderer
 	void RendererWorldSystem::Draw(RenderView& renderView)
 	{
 		game::World& world = GetWorld();
-		if (world.GetEditorPlaying() == true)
+		if (world.IsPlaying() == true)
 		{
 			renderView.SetTime(static_cast<float>(world.GetTime().GetElapsed())); // Its effects follow its time scale, stop with its pause
 		}

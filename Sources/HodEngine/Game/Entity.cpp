@@ -365,7 +365,7 @@ namespace hod::inline game
 			if (_activeInHierarchy == true)
 			{
 				component->Activate(); // If enabled
-				if (GetScene()->GetWorld()->GetEditorPlaying())
+				if (GetScene()->GetWorld()->IsPlaying())
 				{
 					component->Awake();
 					component->Enable();
@@ -701,7 +701,7 @@ namespace hod::inline game
 		{
 			Activate();
 
-			if (GetScene()->GetWorld()->GetEditorPlaying())
+			if (GetScene()->GetWorld()->IsPlaying())
 			{
 				Awake();
 				Enable();

@@ -196,7 +196,7 @@ namespace hod::world_time_tests
 	TEST(WorldTime, DisabledComponentNotUpdated)
 	{
 		World world;
-		world.SetEditorPlaying(true);
+		world.Play();
 		Scene* scene = DefaultAllocator::GetInstance().New<Scene>();
 		world.AddScene(scene);
 

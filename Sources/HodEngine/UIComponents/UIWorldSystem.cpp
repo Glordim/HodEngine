@@ -63,7 +63,7 @@ namespace hod::inline ui
 	/// @brief
 	void UIWorldSystem::OnSynchronize()
 	{
-		if (GetWorld().GetEditorPlaying() == false || GetWorld().GetEditorPaused())
+		if (GetWorld().IsPlaying() == false || GetWorld().IsPaused())
 		{
 			Advance(0.0f, 0.0f);
 		}

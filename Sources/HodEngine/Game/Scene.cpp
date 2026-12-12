@@ -350,7 +350,7 @@ namespace hod::inline game
 			}
 		}
 
-		if (GetWorld()->GetEditorPlaying() == false)
+		if (GetWorld()->IsPlaying() == false)
 		{
 			return;
 		}

@@ -29,7 +29,7 @@ namespace hod
 	// In play, a static body is teleported to its node moved
 	TEST_F(PhysicsTransformTest, StaticFollowsItsNode)
 	{
-		_world->SetEditorPlaying(true);
+		_world->Play();
 		Rigidbody2dComponent* rigidbody = NewBody(Rigidbody2dComponent::Mode::Static);
 		Step();
 		GetNode(rigidbody)->SetPosition(Vector2(2.0f, 0.0f));
@@ -40,7 +40,7 @@ namespace hod
 	// Over the step through its velocity (what it meets is pushed), then stopped once its node doesn't move anymore
 	TEST_F(PhysicsTransformTest, KinematicGoesThroughItsVelocityThenStops)
 	{
-		_world->SetEditorPlaying(true);
+		_world->Play();
 		Rigidbody2dComponent* rigidbody = NewBody(Rigidbody2dComponent::Mode::Kinematic);
 		Step();
 		GetNode(rigidbody)->SetPosition(Vector2(1.0f, 0.0f));
@@ -56,7 +56,7 @@ namespace hod
 	// Moved by an update (not a fixed step): its velocity given at the end of the frame, moved by the next step
 	TEST_F(PhysicsTransformTest, KinematicMovedByAnUpdate)
 	{
-		_world->SetEditorPlaying(true);
+		_world->Play();
 		Rigidbody2dComponent* rigidbody = NewBody(Rigidbody2dComponent::Mode::Kinematic);
 		Step();
 		GetNode(rigidbody)->SetPosition(Vector2(1.0f, 0.0f));
@@ -69,7 +69,7 @@ namespace hod
 	// In play, moved by the simulation only: a change of its node is ignored, its node follows its body
 	TEST_F(PhysicsTransformTest, DynamicNotPushedByItsNode)
 	{
-		_world->SetEditorPlaying(true);
+		_world->Play();
 		Rigidbody2dComponent* rigidbody = NewBody();
 		Step();
 		rigidbody->SetVelocity(Vector2(6.0f, 0.0f));
@@ -83,7 +83,7 @@ namespace hod
 	// Put elsewhere by an order, its velocity kept
 	TEST_F(PhysicsTransformTest, DynamicTeleported)
 	{
-		_world->SetEditorPlaying(true);
+		_world->Play();
 		Rigidbody2dComponent* rigidbody = NewBody();
 		Step();
 		rigidbody->SetVelocity(Vector2(6.0f, 0.0f));
@@ -110,10 +110,10 @@ namespace hod
 
 	TEST_F(PhysicsTransformTest, PausedTeleports)
 	{
-		_world->SetEditorPlaying(true);
+		_world->Play();
 		Rigidbody2dComponent* rigidbody = NewBody();
 		Step();
-		_world->SetEditorPaused(true);
+		_world->Pause();
 		GetNode(rigidbody)->SetPosition(Vector2(3.0f, 0.0f));
 		_world->Update();
 		EXPECT_NEAR(GetBodyPosition(rigidbody).GetX(), 3.0f, 0.001f);
@@ -122,7 +122,7 @@ namespace hod
 	// Written back in its parent's space: its node's position is local
 	TEST_F(PhysicsTransformTest, WrittenBackInItsParentsSpace)
 	{
-		_world->SetEditorPlaying(true);
+		_world->Play();
 		Entity* parent = _scene->CreateEntity("Parent");
 		Node2dComponent* parentNode = parent->AddComponent<Node2dComponent>();
 		parentNode->SetPosition(Vector2(10.0f, 0.0f));
@@ -144,7 +144,7 @@ namespace hod
 	// A kinematic body under a dynamic one follows it
 	TEST_F(PhysicsTransformTest, KinematicChildOfADynamicBody)
 	{
-		_world->SetEditorPlaying(true);
+		_world->Play();
 		Rigidbody2dComponent* parent = NewBody();
 		Rigidbody2dComponent* child = NewBody(Rigidbody2dComponent::Mode::Kinematic);
 		child->GetOwner()->SetParent(parent->GetOwner());

@@ -144,8 +144,11 @@ namespace hod::inline editor
 		_playingWorld->SetDrawnOnMainWindow(false); // Drawn by its viewports
 		_world = _playingWorld;
 
-		_playingWorld->SetEditorPaused(_paused);
-		_playingWorld->SetEditorPlaying(_playing); // Its copies awaked, enabled, started
+		if (_paused)
+		{
+			_playingWorld->Pause();
+		}
+		_playingWorld->Play(); // Its copies awaked, enabled, started
 	}
 
 	/// @brief 
@@ -164,8 +167,6 @@ namespace hod::inline editor
 		DefaultAllocator::GetInstance().Delete(_playingWorld);
 		_playingWorld = nullptr;
 
-		//_world->SetEditorPlaying(_playing);
-		//_world->SetEditorPaused(_paused);
 		//_world->Clear();
 		//ReloadScene();
 	}
@@ -180,7 +181,7 @@ namespace hod::inline editor
 
 		_paused = true;
 
-		_world->SetEditorPaused(_paused);
+		_world->Pause();
 	}
 
 	/// @brief 
@@ -193,14 +194,14 @@ namespace hod::inline editor
 
 		_paused = false;
 
-		_world->SetEditorPaused(_paused);
+		_world->Resume();
 	}
 
 	/// @brief 
 	void EntityEditorTab::PlayNextFrame()
 	{
 		Pause();
-		_world->EditorNextFrame();
+		_world->StepFrame();
 	}
 
 	/// @brief 

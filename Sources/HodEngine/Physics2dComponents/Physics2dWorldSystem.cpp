@@ -74,7 +74,7 @@ namespace hod::inline physics2d
 
 	bool Physics2dWorldSystem::IsSimulating() const
 	{
-		return GetWorld().GetEditorPlaying() && GetWorld().GetEditorPaused() == false;
+		return GetWorld().IsPlaying() && GetWorld().IsPaused() == false;
 	}
 
 	void Physics2dWorldSystem::MarkCollider(Collider2dComponent& collider, Vector<WeakPtr<Collider2dComponent>>& colliders)

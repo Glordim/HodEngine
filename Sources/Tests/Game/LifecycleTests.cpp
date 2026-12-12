@@ -182,7 +182,7 @@ namespace hod::lifecycle_tests
 
 	TEST_F(LifecycleTest, PlayGoesThroughEachStepForTheWholeBatch)
 	{
-		_world.SetEditorPlaying(true);
+		_world.Play();
 		RecordingComponent* parent = nullptr;
 		RecordingComponent* child = nullptr;
 		BuildInactiveBatch(parent, child);
@@ -207,7 +207,7 @@ namespace hod::lifecycle_tests
 
 	TEST_F(LifecycleTest, PlaySetEnabledPairsTheHooks)
 	{
-		_world.SetEditorPlaying(true);
+		_world.Play();
 		Entity*             entity = _scene->CreateEntity("Entity");
 		RecordingComponent* component = entity->AddComponent<RecordingComponent>();
 		EXPECT_EQ(events, std::vector<std::string>({"Entity Construct", "Entity Awake", "Entity Enable", "Entity Start"}));
@@ -227,7 +227,7 @@ namespace hod::lifecycle_tests
 
 	TEST_F(LifecycleTest, DisabledWhileAwakedBeforeItsStart)
 	{
-		_world.SetEditorPlaying(true);
+		_world.Play();
 		RecordingComponent* parent = nullptr;
 		RecordingComponent* child = nullptr;
 		BuildInactiveBatch(parent, child);
@@ -347,7 +347,7 @@ namespace hod::lifecycle_tests
 	// Its roots together: every component awaked before any is enabled, every one enabled before any is started
 	TEST_F(SceneLifecycleTest, AddedInPlayEachStepForAll)
 	{
-		_world.SetEditorPlaying(true);
+		_world.Play();
 		Build(*_scene);
 		_world.AddScene(_scene);
 		EXPECT_EQ(Count("Start"), 3u);
@@ -359,7 +359,7 @@ namespace hod::lifecycle_tests
 	// Ended as destroyed, its roots together; kept, back to not constructed, given back
 	TEST_F(SceneLifecycleTest, RemovedEndsTheirLives)
 	{
-		_world.SetEditorPlaying(true);
+		_world.Play();
 		Build(*_scene);
 		_world.AddScene(_scene);
 		events.clear();
@@ -386,14 +386,14 @@ namespace hod::lifecycle_tests
 	// Removed then added again, to another world: they live again from their construction
 	TEST_F(SceneLifecycleTest, AddedAgain)
 	{
-		_world.SetEditorPlaying(true);
+		_world.Play();
 		Build(*_scene);
 		_world.AddScene(_scene);
 		_world.RemoveScene(_scene);
 		events.clear();
 
 		World other;
-		other.SetEditorPlaying(true);
+		other.Play();
 		EXPECT_TRUE(other.AddScene(_scene));
 		EXPECT_EQ(Count("Construct"), 3u);
 		EXPECT_EQ(Count("Awake"), 3u);
@@ -422,7 +422,7 @@ namespace hod::lifecycle_tests
 		persistent->AddComponent<RecordingComponent>();
 		events.clear();
 
-		_world.SetEditorPlaying(true);
+		_world.Play();
 		EXPECT_EQ(Count("Construct"), 0u);
 		EXPECT_EQ(Count("Awake"), 4u);
 		EXPECT_EQ(Count("Start"), 4u);
@@ -511,7 +511,7 @@ namespace hod::lifecycle_tests
 	// From the update of one of its components: ended at once, deleted at the end of the frame; the other scenes updated
 	TEST_F(SceneLifecycleTest, DestroyedFromItsOwnUpdate)
 	{
-		_world.SetEditorPlaying(true);
+		_world.Play();
 		Scene* doomed = _world.CreateScene();
 		Scene* kept = _world.CreateScene();
 		RecordingComponent* destroyer = doomed->CreateEntity("Destroyer")->AddComponent<RecordingComponent>();
@@ -530,7 +530,7 @@ namespace hod::lifecycle_tests
 	// Another one, not updated yet in this frame, removed and deleted there by its owner: not updated anymore
 	TEST_F(SceneLifecycleTest, OtherRemovedFromAnUpdate)
 	{
-		_world.SetEditorPlaying(true);
+		_world.Play();
 		Scene* killer = _world.CreateScene();
 		Scene* doomed = _world.CreateScene(); // After it
 		RecordingComponent* destroyer = killer->CreateEntity("Killer")->AddComponent<RecordingComponent>();
@@ -555,7 +555,7 @@ namespace hod::lifecycle_tests
 	// From an update: constructed and started at once, updated from the next frame
 	TEST_F(SceneLifecycleTest, AddedFromAnUpdate)
 	{
-		_world.SetEditorPlaying(true);
+		_world.Play();
 		RecordingComponent* adder = _world.CreateScene()->CreateEntity("Adder")->AddComponent<RecordingComponent>();
 		_scene->CreateEntity("Added")->AddComponent<RecordingComponent>();
 		adder->_onUpdate = [&]()
@@ -590,7 +590,7 @@ namespace hod::lifecycle_tests
 	// The entities created in the world itself are updated too
 	TEST_F(SceneLifecycleTest, PersistentUpdated)
 	{
-		_world.SetEditorPlaying(true);
+		_world.Play();
 		_world.CreateEntity("Persistent")->AddComponent<RecordingComponent>();
 		events.clear();
 		_world.Update();

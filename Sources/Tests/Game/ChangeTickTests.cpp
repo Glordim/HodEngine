@@ -294,7 +294,7 @@ namespace hod
 		ASSERT_TRUE(WorldSystemRegistry::Register(SyncCountingWorldSystem::GetType()));
 		World* world = DefaultAllocator::GetInstance().New<World>();
 		world->Init();
-		EXPECT_FALSE(world->GetEditorPlaying());
+		EXPECT_FALSE(world->IsPlaying());
 
 		world->Update();
 		world->Update();
