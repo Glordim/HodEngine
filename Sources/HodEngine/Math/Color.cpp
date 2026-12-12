@@ -1,6 +1,8 @@
 #include "HodEngine/Math/Pch.hpp"
 #include "HodEngine/Math/Color.hpp"
 
+#include <cmath>
+
 namespace hod::inline math
 {
 	Color Color::White(1.0f, 1.0f, 1.0f, 1.0f);
@@ -44,6 +46,16 @@ namespace hod::inline math
 	, b(((rgba >> 8) & 0xFF) / 255.0f)
 	, a(((rgba >> 0) & 0xFF) / 255.0f)
 	{
+	}
+
+	/// @brief
+	/// @param a
+	/// @param b
+	/// @param t
+	/// @return
+	Color Color::Lerp(const Color& a, const Color& b, float t)
+	{
+		return Color(std::lerp(a.r, b.r, t), std::lerp(a.g, b.g, t), std::lerp(a.b, b.b, t), std::lerp(a.a, b.a, t));
 	}
 
 	/// @brief

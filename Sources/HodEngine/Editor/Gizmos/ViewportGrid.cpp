@@ -62,8 +62,8 @@ namespace hod::inline editor
 
 		// 0 right after a level switch, ramping up to 1 as the minor grid is about to become the new major one
 		float minorFade = majorLevel - level;
-		Color minorColor(_backgroundColor.r + (_color.r - _backgroundColor.r) * minorFade, _backgroundColor.g + (_color.g - _backgroundColor.g) * minorFade,
-		                 _backgroundColor.b + (_color.b - _backgroundColor.b) * minorFade, 1.0f);
+		Color minorColor = Color::Lerp(_backgroundColor, _color, minorFade);
+		minorColor.a = 1.0f;
 
 		float left = _viewCenter.GetX() - _viewHalfSize.GetX();
 		float right = _viewCenter.GetX() + _viewHalfSize.GetX();

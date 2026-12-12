@@ -325,7 +325,7 @@ namespace hod::inline editor
 	/// @return
 	Color Handles::GetHighlightColor(const Color& color)
 	{
-		return Color(color.r + (1.0f - color.r) * 0.5f, color.g + (1.0f - color.g) * 0.5f, color.b + (1.0f - color.b) * 0.5f, color.a);
+		return Color::Lerp(color, Color(1.0f, 1.0f, 1.0f, color.a), 0.5f);
 	}
 
 	/// @brief

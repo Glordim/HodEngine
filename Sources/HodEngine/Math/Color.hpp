@@ -23,6 +23,9 @@ namespace hod::inline math
 		Color(float r, float g, float b, float a);
 		Color(int32_t rgba);
 
+		/// @return From a (t at 0) to b (t at 1), alpha included. t isn't clamped, as Vector2::Lerp's
+		static Color Lerp(const Color& a, const Color& b, float t);
+
 		bool operator==(const Color& right) const;
 
 		float& operator[](size_t index)
