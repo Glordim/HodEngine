@@ -165,11 +165,14 @@ namespace hod::inline application
 
 		constexpr double targetTimeStep = (1.0 / 60.0) * 1000.0;
 
+		ResourceManager::GetInstance()->StartDeferringDeletions(); // See GraphicApplication::RunGraphicLoop
+
 		SystemTime::TimeStamp last = SystemTime::Now();
 		while (_shouldQuit == false)
 		{
 			JobScheduler::GetInstance()->CleanupCompleted();
 			frameSequencer->EnqueueAndWaitJobs();
+			ResourceManager::GetInstance()->EndFrame();
 
 			SystemTime::TimeStamp now = SystemTime::Now();
 			double                elapsedTime = SystemTime::ElapsedTimeInMilliseconds(last, now);
@@ -181,6 +184,8 @@ namespace hod::inline application
 				ThisThread::Sleep(static_cast<uint32_t>(sleepTime));
 			}
 		}
+
+		ResourceManager::GetInstance()->StopDeferringDeletions();
 
 		return true;
 	}

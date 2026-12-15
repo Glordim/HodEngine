@@ -17,6 +17,7 @@
 
 #include <HodEngine/GameSystems/Frame/FrameSequencer.hpp>
 #include <HodEngine/GameSystems/Job/JobScheduler.hpp>
+#include <HodEngine/GameSystems/Resource/ResourceManager.hpp>
 
 #include "HodEngine/Window/Window.hpp"
 
@@ -127,6 +128,9 @@ namespace hod::inline application
 		FrameSequencer* frameSequencer = FrameSequencer::GetInstance();
 		DisplayManager::GetInstance()->SetThreadId(0);
 
+		// While the frames are made, the resources released wait for the end of theirs: what it recorded points to what they own
+		ResourceManager::GetInstance()->StartDeferringDeletions();
+
 		bool firstFrame = true;
 		while (_shouldQuit == false)
 		{
@@ -145,6 +149,7 @@ namespace hod::inline application
 			frameSequencer->EnqueueAndWaitJobs();
 
 			Renderer::GetInstance()->Render();
+			ResourceManager::GetInstance()->EndFrame(); // Once executed: what the frame recorded points to what the resources own
 
 #if defined(PLATFORM_WINDOWS) || defined(PLATFORM_MACOS) || defined(PLATFORM_LINUX)
 			// The main window is created hidden, show it once it has content (if the app didn't already)
@@ -159,6 +164,9 @@ namespace hod::inline application
 		}
 
 		RhiDevice::GetInstance()->WaitIdle();
+
+		// Shutting down: each step frees at once what it releases, what it needs still there (the renderer, the modules' services)
+		ResourceManager::GetInstance()->StopDeferringDeletions();
 
 		return true;
 	}

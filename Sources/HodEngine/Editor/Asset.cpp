@@ -4,6 +4,7 @@
 
 #include "HodEngine/Editor/AssetContainer.hpp"
 #include "HodEngine/Editor/Thumbnail.hpp"
+#include "HodEngine/GameSystems/Resource/ResourceManager.hpp"
 
 #include "HodEngine/RHI/RhiDevice.hpp"
 #include "HodEngine/RHI/Texture.hpp"
@@ -68,6 +69,8 @@ namespace hod::inline editor
 			return false;
 		}
 
+		const uint64_t previousContentHash = _contentHash;
+
 		_uid = assetContainer.GetUid();
 		_assetType = assetContainer.GetAssetType();
 		_subType = assetContainer.GetSubType();
@@ -75,6 +78,12 @@ namespace hod::inline editor
 		_sources = assetContainer.GetSources();
 
 		ReleaseThumbnail();
+
+		// Saved, imported again, changed by another tool, pulled...: what is loaded of it is outdated
+		if (_contentHash != previousContentHash && ResourceManager::GetInstance() != nullptr)
+		{
+			ResourceManager::GetInstance()->Reload(_uid);
+		}
 
 		return true;
 	}

@@ -10,6 +10,7 @@
 #include "HodEngine/Editor/Project.hpp"
 
 #include "HodEngine/GameSystems/Job/JobScheduler.hpp"
+#include "HodEngine/GameSystems/Resource/ResourceManager.hpp"
 #include "HodEngine/ImGui/DearImGui/imgui.h"
 #include "TaskTracker/TaskTracker.hpp"
 #include <HodEngine/ImGui/DearImGui/imgui_internal.h>
@@ -360,6 +361,7 @@ namespace hod::inline editor
 	/// @brief
 	void Editor::UnloadProjectPlugin()
 	{
+		ResourceManager::GetInstance()->DestroyReleasedResources(); // Their code may be needed to delete them (a data item's struct)
 		_editorModuleHost.StopLast(_projectEditorModuleCount);
 		_projectEditorModuleCount = 0;
 		if (_runtimeModuleHost != nullptr)
@@ -422,6 +424,7 @@ namespace hod::inline editor
 	/// @brief
 	void Editor::UnloadRuntimeModules()
 	{
+		ResourceManager::GetInstance()->DestroyReleasedResources(); // Their code may be needed to delete them
 		DefaultAllocator::GetInstance().Delete(_runtimeModuleHost); // Stops them and unloads them, in the reverse order
 		_runtimeModuleHost = nullptr;
 	}

@@ -8,6 +8,7 @@
 #include "HodEngine/Editor/AssetType.hpp"
 #include "HodEngine/Editor/Editor.hpp"
 #include "HodEngine/Editor/VersionControl/VersionControl.hpp"
+#include "HodEngine/GameSystems/Resource/ResourceManager.hpp"
 
 #include <HodEngine/Core/Document/Document.hpp>
 #include <HodEngine/Core/Document/DocumentReaderJson.hpp>
@@ -51,6 +52,12 @@ namespace hod::inline editor
 		for (EditorTabWindow* window : _windows)
 		{
 			DefaultAllocator::GetInstance().Delete(window);
+		}
+
+		// Closed with changes not saved: what it changed in memory (a texture's settings, live) isn't what the file says
+		if (IsDirty() && _asset != nullptr && ResourceManager::GetInstance() != nullptr)
+		{
+			ResourceManager::GetInstance()->Reload(_asset->GetUid());
 		}
 	}
 
