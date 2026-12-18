@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include "CookedResources.hpp"
+
 #include <HodEngine/Game/DataStruct/DataStruct.hpp>
 #include <HodEngine/Game/DataStruct/DataStructFactory.hpp>
 #include <HodEngine/Game/DataStruct/DataTableResource.hpp>
@@ -125,7 +127,7 @@ namespace hod
 		EXPECT_EQ(table.begin(), table.end());
 	}
 
-	/// @brief Data resources as cooked (tables of DataRefTestRow, items), read without the ResourceManager
+	/// @brief Data resources as cooked (tables of DataRefTestRow, items), loaded by the ResourceManager
 	class DataResourceTest : public ::testing::Test
 	{
 	protected:
@@ -153,7 +155,7 @@ namespace hod
 		}
 
 		/// @brief Cooks these rows, in this order, as DataTableCooker: key hashes sorted (unless sortKeys is false), with their row index
-		std::shared_ptr<DataTableResource> Cook(const Vector<std::pair<const char*, int32_t>>& rows, bool sortKeys = true)
+		ResourceHandle<DataTableResource> Cook(const Vector<std::pair<const char*, int32_t>>& rows, bool sortKeys = true)
 		{
 			RttiType rowType = DataRefTestRow::GetReflectionDescriptor().GetType();
 			uint32_t rowCount = rows.Size();
@@ -192,24 +194,20 @@ namespace hod
 
 			ResourceContainer container;
 			container.SetDataBlock("Settings", _stream, false);
-
-			std::shared_ptr<DataTableResource> resource = std::make_shared<DataTableResource>();
-			return resource->Initialize(container) ? resource : nullptr;
+			return _resources.Load<DataTableResource>(container);
 		}
 
-		/// @brief A DataTableRef resolved to this table, without the ResourceManager
+		/// @brief A DataTableRef to this table
 		template<typename _DataStruct_>
-		static DataTableRef<_DataStruct_> Reference(const std::shared_ptr<DataTableResource>& resource)
+		static DataTableRef<_DataStruct_> Reference(const ResourceHandle<DataTableResource>& resource)
 		{
-			resource->SetUid(UID::GenerateUID());
 			DataTableRef<_DataStruct_> table;
 			table.SetUid(resource->GetUid());
-			static_cast<ResourceRefBase&>(table) = std::weak_ptr<Resource>(resource);
 			return table;
 		}
 
 		/// @brief Cooks this data item as the editor writes it (DataItemCooker copies it): its type and its properties
-		std::shared_ptr<DataItemResource> CookItem(const DataStruct& data)
+		ResourceHandle<DataItemResource> CookItem(const DataStruct& data)
 		{
 			Document document;
 			Serializer::SerializeWithType(data, document.GetRootNode());
@@ -219,24 +217,21 @@ namespace hod
 
 			ResourceContainer container;
 			container.SetDataBlock("Settings", _itemStream, false);
-
-			std::shared_ptr<DataItemResource> resource = std::make_shared<DataItemResource>();
-			return resource->Initialize(container) ? resource : nullptr;
+			return _resources.Load<DataItemResource>(container);
 		}
 
-		/// @brief A DataItemRef resolved to this item, without the ResourceManager
+		/// @brief A DataItemRef to this item
 		template<typename _DataStruct_>
-		static DataItemRef<_DataStruct_> ReferenceItem(const std::shared_ptr<DataItemResource>& resource)
+		static DataItemRef<_DataStruct_> ReferenceItem(const ResourceHandle<DataItemResource>& resource)
 		{
-			resource->SetUid(UID::GenerateUID());
 			DataItemRef<_DataStruct_> item;
 			item.SetUid(resource->GetUid());
-			static_cast<ResourceRefBase&>(item) = std::weak_ptr<Resource>(resource);
 			return item;
 		}
 
 	private:
-		MemoryStream _stream;
+		CookedResources _resources;
+		MemoryStream    _stream;
 		MemoryStream _itemStream;
 		bool         _factoryCreated = false;
 	};
@@ -244,7 +239,7 @@ namespace hod
 	TEST_F(DataResourceTest, RowsKeepTheTableOrder)
 	{
 		// Keys whose hashes aren't in this order
-		std::shared_ptr<DataTableResource> resource = Cook({{"Zeta", 1}, {"Alpha", 2}, {"Mu", 3}, {"Beta", 4}});
+		ResourceHandle<DataTableResource> resource = Cook({{"Zeta", 1}, {"Alpha", 2}, {"Mu", 3}, {"Beta", 4}});
 		ASSERT_NE(resource, nullptr);
 
 		DataTableRef<DataRefTestRow> rows = Reference<DataRefTestRow>(resource);
@@ -266,7 +261,7 @@ namespace hod
 
 	TEST_F(DataResourceTest, FindRowByKey)
 	{
-		std::shared_ptr<DataTableResource> resource = Cook({{"Zeta", 1}, {"Alpha", 2}});
+		ResourceHandle<DataTableResource> resource = Cook({{"Zeta", 1}, {"Alpha", 2}});
 		ASSERT_NE(resource, nullptr);
 
 		DataTableRef<DataRefTestRow> rows = Reference<DataRefTestRow>(resource);
@@ -285,7 +280,7 @@ namespace hod
 		{
 			written.PushBack({keys[index], index});
 		}
-		std::shared_ptr<DataTableResource> resource = Cook(written);
+		ResourceHandle<DataTableResource> resource = Cook(written);
 		ASSERT_NE(resource, nullptr);
 
 		DataTableRef<DataRefTestRow> rows = Reference<DataRefTestRow>(resource);
@@ -312,7 +307,7 @@ namespace hod
 
 	TEST_F(DataResourceTest, EmptyTable)
 	{
-		std::shared_ptr<DataTableResource> resource = Cook({});
+		ResourceHandle<DataTableResource> resource = Cook({});
 		ASSERT_NE(resource, nullptr);
 
 		DataTableRef<DataRefTestRow> rows = Reference<DataRefTestRow>(resource);
@@ -322,7 +317,7 @@ namespace hod
 
 	TEST_F(DataResourceTest, OtherRowsReadAsEmpty)
 	{
-		std::shared_ptr<DataTableResource> resource = Cook({{"Alpha", 1}});
+		ResourceHandle<DataTableResource> resource = Cook({{"Alpha", 1}});
 		ASSERT_NE(resource, nullptr);
 
 		// Its rows are DataRefTestRow: an error, an empty table
@@ -336,7 +331,7 @@ namespace hod
 	{
 		DataRefTestRow written;
 		written._value = 7;
-		std::shared_ptr<DataItemResource> resource = CookItem(written);
+		ResourceHandle<DataItemResource> resource = CookItem(written);
 		ASSERT_NE(resource, nullptr);
 
 		DataItemRef<DataRefTestRow> item = ReferenceItem<DataRefTestRow>(resource);
@@ -351,7 +346,7 @@ namespace hod
 		DataRefTestDerivedRow written;
 		written._value = 3;
 		written._extra = 1.5f;
-		std::shared_ptr<DataItemResource> resource = CookItem(written);
+		ResourceHandle<DataItemResource> resource = CookItem(written);
 		ASSERT_NE(resource, nullptr);
 
 		// Read as its base
@@ -363,7 +358,7 @@ namespace hod
 	TEST_F(DataResourceTest, ItemOfOtherStructIsNull)
 	{
 		DataRefTestRow                   written;
-		std::shared_ptr<DataItemResource> resource = CookItem(written);
+		ResourceHandle<DataItemResource> resource = CookItem(written);
 		ASSERT_NE(resource, nullptr);
 
 		// It holds a DataRefTestRow: an error, null

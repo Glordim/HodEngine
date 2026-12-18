@@ -28,7 +28,7 @@ namespace hod::inline PrefabUtility
 	/// @return
 	bool CollectPrefabOverride(Entity* entity, Vector<PrefabOverride>& overrides)
 	{
-		std::shared_ptr<PrefabResource> prefabResource = entity->GetPrefabResource();
+		ResourceHandle<PrefabResource> prefabResource = entity->GetPrefabResource();
 		if (prefabResource == nullptr)
 		{
 			return false;
@@ -190,7 +190,7 @@ namespace hod::inline PrefabUtility
 	{
 		while (entity != nullptr)
 		{
-			std::shared_ptr<PrefabResource> prefabResource = entity->GetPrefabResource();
+			ResourceHandle<PrefabResource> prefabResource = entity->GetPrefabResource();
 			if (prefabResource != nullptr)
 			{
 				return entity;

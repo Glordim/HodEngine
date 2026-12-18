@@ -6,6 +6,7 @@
 
 #include <HodEngine/Core/Vector.hpp>
 
+#include <HodEngine/GameSystems/Resource/ResourceHandle.hpp>
 #include <memory>
 
 namespace hod::inline renderer
@@ -24,7 +25,7 @@ namespace hod::inline editor
 				FontFaceEditorTab(std::shared_ptr<Asset> asset);
 				~FontFaceEditorTab() override;
 
-		std::shared_ptr<FontFaceResource>		GetFontFace() const;
+		ResourceHandle<FontFaceResource>		GetFontFace() const;
 
 		FontFaceSettings&						GetFontFaceSettings();
 		void									ApplySettings(); // to the resource, wherever it is used
@@ -45,7 +46,7 @@ namespace hod::inline editor
 
 		FontFaceSettings						_fontFaceSettings;
 		FontFaceSettings						_savedSettings; // what the resource is reverted to if the tab is closed with unsaved live edits
-		std::shared_ptr<FontFaceResource>		_fontFace;
+		ResourceHandle<FontFaceResource>		_fontFace;
 		Vector<std::shared_ptr<Asset>>			_fonts;
 	};
 }

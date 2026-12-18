@@ -74,7 +74,7 @@ namespace hod::inline editor
 				MaterialEditorTab(std::shared_ptr<Asset> asset);
 				~MaterialEditorTab() override;
 
-		std::shared_ptr<MaterialResource>	GetMaterial() const;
+		ResourceHandle<MaterialResource>	GetMaterial() const;
 
 		MaterialSettings&	GetMaterialSettings() { return _materialSettings; }
 
@@ -108,7 +108,7 @@ namespace hod::inline editor
 		MaterialSettings _materialSettings;
 		MaterialSettings _savedSettings; // what the resource is reverted to if the tab is closed with unsaved live edits
 
-		std::shared_ptr<MaterialResource>	_material;
+		ResourceHandle<MaterialResource>	_material;
 
 		Vector<ShaderParameter>	_parameters;
 		Vector<ShaderParamScalar>			_scalarParameters;

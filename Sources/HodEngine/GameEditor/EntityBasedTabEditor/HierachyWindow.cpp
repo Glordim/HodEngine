@@ -348,7 +348,7 @@ namespace hod::inline editor
 
 		if (selection != nullptr)
 		{
-			std::shared_ptr<PrefabResource> prefabResource = selection->GetPrefabResource();
+			ResourceHandle<PrefabResource> prefabResource = selection->GetPrefabResource();
 			if (prefabResource != nullptr && single)
 			{
 				ImGui::Separator();

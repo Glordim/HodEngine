@@ -114,7 +114,7 @@ namespace hod::inline editor
 	/// @brief
 	void FontFaceEditorAtlasWindow::DrawContent()
 	{
-		std::shared_ptr<FontFaceResource> font = GetOwner<FontFaceEditorTab>()->GetFontFace();
+		ResourceHandle<FontFaceResource> font = GetOwner<FontFaceEditorTab>()->GetFontFace();
 		if (font == nullptr)
 		{
 			ImGui::TextDisabled("The font is not loaded");

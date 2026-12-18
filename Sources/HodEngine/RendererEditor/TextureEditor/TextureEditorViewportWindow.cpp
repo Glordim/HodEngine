@@ -139,7 +139,7 @@ namespace hod::inline editor
 	void TextureEditorViewportWindow::DrawContent()
 	{
 		TextureEditorTab*                textureEditorTab = GetOwner<TextureEditorTab>();
-		std::shared_ptr<TextureResource> textureResource = textureEditorTab->GetTexture();
+		ResourceHandle<TextureResource> textureResource = textureEditorTab->GetTexture();
 		if (textureResource == nullptr || _material == nullptr)
 		{
 			return;

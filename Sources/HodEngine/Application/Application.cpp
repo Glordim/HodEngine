@@ -83,7 +83,7 @@ namespace hod::inline application
 	{
 		_runtimeModuleHost = DefaultAllocator::GetInstance().New<ModuleHost>();
 #if defined(HOD_APPLICATION_STATIC)
-		hod::Path buildPath = FileSystem::GetExecutablePath().ParentPath();
+		Path buildPath = FileSystem::GetExecutablePath().ParentPath();
 		ProjectSettingsManager::GetInstance()->Load(buildPath / "Datas" / "ProjectSettings");
 		if (HodStartRuntimeModules(*_runtimeModuleHost) == false)
 		{
@@ -109,9 +109,9 @@ namespace hod::inline application
 	bool Application::InitWorld()
 	{
 #if defined(HOD_APPLICATION_STATIC)
-		hod::Path buildPath = FileSystem::GetExecutablePath().ParentPath();
+		Path buildPath = FileSystem::GetExecutablePath().ParentPath();
 		/*
-		const hod::Argument* datasPathArgument = argumentParser.GetArgument('p', "BuildPath");
+		const Argument* datasPathArgument = argumentParser.GetArgument('p', "BuildPath");
 		if (datasPathArgument != nullptr && datasPathArgument->_values[0] != nullptr)
 		{
 			buildPath = datasPathArgument->_values[0];
@@ -121,19 +121,19 @@ namespace hod::inline application
 		ResourceManager::GetInstance()->SetResourceDirectory(buildPath / "Datas");
 
 		UID startupSceneUID(5697855804628231253ull, 12087004502242050213ull);// = GameInfo::GetStartupScene();
-		std::shared_ptr<hod::SceneResource> sceneResource = hod::ResourceManager::GetInstance()->GetResource<hod::SceneResource>(startupSceneUID);
+		ResourceHandle<SceneResource> sceneResource = ResourceManager::GetInstance()->GetResource<SceneResource>(startupSceneUID);
 		if (sceneResource == nullptr)
 		{
 			return false;
 		}
 
-		hod::Scene* startupScene = sceneResource->CreateScene();
+		Scene* startupScene = sceneResource->CreateScene();
 		if (startupScene == nullptr)
 		{
 			return false;
 		}
 
-		_world = hod::DefaultAllocator::GetInstance().New<hod::game::World>();
+		_world = DefaultAllocator::GetInstance().New<World>();
 		_world->Init();
 		_world->Play(); // Before its scene: started as it is added
 		_world->AddScene(startupScene);
@@ -145,7 +145,7 @@ namespace hod::inline application
 	/// @return
 	bool Application::TerminateWorld()
 	{
-		hod::DefaultAllocator::GetInstance().Delete(_world);
+		DefaultAllocator::GetInstance().Delete(_world);
 		_world = nullptr;
 		return true;
 	}

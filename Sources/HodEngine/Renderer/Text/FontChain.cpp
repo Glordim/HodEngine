@@ -15,9 +15,9 @@ namespace hod::inline renderer
 	/// @param resource
 	/// @return
 	template<typename _Resource_>
-	static bool Contains(const Vector<std::shared_ptr<_Resource_>>& resources, const std::shared_ptr<_Resource_>& resource)
+	static bool Contains(const Vector<ResourceHandle<_Resource_>>& resources, const ResourceHandle<_Resource_>& resource)
 	{
-		for (const std::shared_ptr<_Resource_>& contained : resources)
+		for (const ResourceHandle<_Resource_>& contained : resources)
 		{
 			if (contained == resource)
 			{
@@ -30,13 +30,13 @@ namespace hod::inline renderer
 	/// @brief Loaded here, when the text is drawn: only the faces drawn are
 	/// @param face
 	/// @param faces
-	void FontChain::AppendFace(const UID& face, Vector<std::shared_ptr<FontFaceResource>>& faces)
+	void FontChain::AppendFace(const UID& face, Vector<ResourceHandle<FontFaceResource>>& faces)
 	{
 		if (face.IsValid() == false)
 		{
 			return;
 		}
-		std::shared_ptr<FontFaceResource> faceResource = ResourceManager::GetInstance()->GetResource<FontFaceResource>(face);
+		ResourceHandle<FontFaceResource> faceResource = ResourceManager::GetInstance()->GetResource<FontFaceResource>(face);
 		if (faceResource != nullptr && faceResource->GetFontFace().IsLoaded() && Contains(faces, faceResource) == false)
 		{
 			faces.PushBack(faceResource);
@@ -49,8 +49,8 @@ namespace hod::inline renderer
 	/// @param italic
 	/// @param fonts the ones appended so far: a cycle is cut
 	/// @param faces
-	void FontChain::Append(const std::shared_ptr<FontResource>& font, FontResource::Weight weight, bool italic, Vector<std::shared_ptr<FontResource>>& fonts,
-	                       Vector<std::shared_ptr<FontFaceResource>>& faces)
+	void FontChain::Append(const ResourceHandle<FontResource>& font, FontResource::Weight weight, bool italic, Vector<ResourceHandle<FontResource>>& fonts,
+	                       Vector<ResourceHandle<FontFaceResource>>& faces)
 	{
 		if (font == nullptr || Contains(fonts, font))
 		{
@@ -71,7 +71,7 @@ namespace hod::inline renderer
 	/// @param weight
 	/// @param italic
 	/// @return
-	bool FontChain::Update(const std::shared_ptr<FontResource>& font, FontResource::Weight weight, bool italic)
+	bool FontChain::Update(const ResourceHandle<FontResource>& font, FontResource::Weight weight, bool italic)
 	{
 		_updatedFonts.Clear();
 		_updatedFaces.Clear();
@@ -83,7 +83,7 @@ namespace hod::inline renderer
 	/// @brief
 	/// @param face
 	/// @return
-	bool FontChain::Update(const std::shared_ptr<FontFaceResource>& face)
+	bool FontChain::Update(const ResourceHandle<FontFaceResource>& face)
 	{
 		_updatedFaces.Clear();
 		if (face != nullptr && face->GetFontFace().IsLoaded())
@@ -114,7 +114,7 @@ namespace hod::inline renderer
 		_faces.Clear();
 		_meshFonts.Clear();
 		_faceIds.Clear();
-		for (const std::shared_ptr<FontFaceResource>& updatedFace : _updatedFaces)
+		for (const ResourceHandle<FontFaceResource>& updatedFace : _updatedFaces)
 		{
 			_faceResources.PushBack(updatedFace);
 			_faces.PushBack(&updatedFace->GetFontFace());
@@ -149,7 +149,7 @@ namespace hod::inline renderer
 
 	/// @brief
 	/// @return
-	const Vector<std::shared_ptr<FontFaceResource>>& FontChain::GetFaceResources() const
+	const Vector<ResourceHandle<FontFaceResource>>& FontChain::GetFaceResources() const
 	{
 		return _faceResources;
 	}

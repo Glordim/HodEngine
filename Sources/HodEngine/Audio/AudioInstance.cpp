@@ -5,7 +5,7 @@ namespace hod::inline audio
 {
 	/// @brief
 	/// @return
-	AudioInstance::AudioInstance(std::shared_ptr<AudioResource> audioResource, bool loop)
+	AudioInstance::AudioInstance(ResourceHandle<AudioResource> audioResource, bool loop)
 	: _audioResource(audioResource)
 	, _loop(loop)
 	{

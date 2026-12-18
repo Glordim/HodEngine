@@ -476,7 +476,7 @@ namespace hod::inline game
 	/// @param prefabResource
 	/// @param parent
 	/// @return
-	Entity* Scene::Instantiate(std::shared_ptr<PrefabResource> prefabResource, Entity* parent)
+	Entity* Scene::Instantiate(ResourceHandle<PrefabResource> prefabResource, Entity* parent)
 	{
 		return InstantiatePrefab(prefabResource, nullptr, parent);
 	}
@@ -510,7 +510,7 @@ namespace hod::inline game
 	/// @param position
 	/// @param parent
 	/// @return
-	Entity* Scene::Instantiate(std::shared_ptr<PrefabResource> prefabResource, const Vector2& position, Entity* parent)
+	Entity* Scene::Instantiate(ResourceHandle<PrefabResource> prefabResource, const Vector2& position, Entity* parent)
 	{
 		return InstantiatePrefab(prefabResource, &position, parent);
 	}
@@ -535,7 +535,7 @@ namespace hod::inline game
 	/// @param position
 	/// @param parent
 	/// @return
-	Entity* Scene::InstantiatePrefab(const std::shared_ptr<PrefabResource>& prefabResource, const Vector2* position, Entity* parent)
+	Entity* Scene::InstantiatePrefab(const ResourceHandle<PrefabResource>& prefabResource, const Vector2* position, Entity* parent)
 	{
 		if (prefabResource == nullptr)
 		{

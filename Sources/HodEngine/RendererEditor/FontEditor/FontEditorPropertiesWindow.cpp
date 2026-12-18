@@ -138,7 +138,7 @@ namespace hod::inline editor
 				}
 
 				// What the file says, when it is not the style it is drawn for: not wrong (a Bold drawn for Black...), to know
-				std::shared_ptr<FontFaceResource> face = style._face.GetResource();
+				ResourceHandle<FontFaceResource> face = style._face.GetResource();
 				if (face != nullptr && face->GetFontFace().IsLoaded())
 				{
 					const FontSettings::Style fileStyle = FontHelper::DetectStyle(face->GetFontFace());
@@ -323,7 +323,7 @@ namespace hod::inline editor
 		GetOwner<FontEditorTab>()->UpdateFontChain(_fontChain);
 
 		String chain;
-		for (const std::shared_ptr<FontFaceResource>& face : _fontChain.GetFaceResources())
+		for (const ResourceHandle<FontFaceResource>& face : _fontChain.GetFaceResources())
 		{
 			std::shared_ptr<Asset> asset = AssetDatabase::GetInstance()->Find(face->GetUid());
 			if (chain.Empty() == false)

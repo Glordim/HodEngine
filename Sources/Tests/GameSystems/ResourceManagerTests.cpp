@@ -13,7 +13,7 @@
 #include <chrono>
 #include <filesystem>
 #include <functional>
-#include <memory>
+#include <mutex>
 #include <thread>
 #include <vector>
 
@@ -44,7 +44,7 @@ namespace hod
 			return true;
 		}
 
-		std::shared_ptr<TestResource> _reference;
+		ResourceHandle<TestResource> _reference;
 
 		static inline std::atomic<int>                       _loadedCount = 0;
 		static inline std::atomic<int>                       _deletedCount = 0;
@@ -110,7 +110,7 @@ namespace hod
 			return uid;
 		}
 
-		static std::shared_ptr<TestResource> Load(const UID& uid) { return ResourceManager::GetInstance()->GetResource<TestResource>(uid); }
+		static ResourceHandle<TestResource> Load(const UID& uid) { return ResourceManager::GetInstance()->GetResource<TestResource>(uid); }
 
 		static void EndFrames(uint32_t count)
 		{
@@ -126,20 +126,55 @@ namespace hod
 
 	TEST_F(ResourceManagerTest, LoadedOnce)
 	{
-		const UID                     uid = Cook();
-		std::shared_ptr<TestResource> resource = Load(uid);
+		const UID                    uid = Cook();
+		ResourceHandle<TestResource> resource = Load(uid);
 		ASSERT_NE(resource, nullptr);
 		EXPECT_EQ(Load(uid), resource);
 		EXPECT_EQ(TestResource::_loadedCount, 1);
+	}
+
+	// Copied, moved, as a type it derives from, assigned to itself: released with its last handle
+	TEST_F(ResourceManagerTest, ReleasedWithItsLastHandle)
+	{
+		ResourceManager::GetInstance()->SetReleaseDelay(0);
+		ResourceHandle<TestResource> resource = Load(Cook());
+		ASSERT_NE(resource, nullptr);
+		ResourceHandle<TestResource> copy = resource;
+		ResourceHandle<Resource>     base = copy;
+		ResourceHandle<TestResource> moved = std::move(copy);
+		EXPECT_EQ(copy, nullptr);
+		EXPECT_FALSE(copy);
+		EXPECT_EQ(moved, resource);
+		EXPECT_EQ(base.Get(), resource.Get());
+		EXPECT_TRUE(base);
+
+		resource.Reset();
+		moved = nullptr;
+		EndFrames(1);
+		EXPECT_EQ(TestResource::_deletedCount, 0); // base references it
+
+		ResourceHandle<TestResource> typed = ResourceHandle<TestResource>::StaticCast(base);
+		base.Reset();
+		ResourceHandle<TestResource>& same = typed;
+		typed = same;
+		typed = std::move(same);
+		EndFrames(1);
+		EXPECT_EQ(TestResource::_deletedCount, 0);
+		ASSERT_NE(typed, nullptr);
+		EXPECT_EQ(typed->GetUid(), (*typed).GetUid());
+
+		typed.Reset();
+		EndFrames(1);
+		EXPECT_EQ(TestResource::_deletedCount, 1);
 	}
 
 	// Kept to the end of the frame it is released in, then for the delay
 	TEST_F(ResourceManagerTest, DeletedOnceItsDelayIsOver)
 	{
 		ResourceManager::GetInstance()->SetReleaseDelay(2);
-		std::shared_ptr<TestResource> resource = Load(Cook());
+		ResourceHandle<TestResource> resource = Load(Cook());
 		ASSERT_NE(resource, nullptr);
-		resource.reset();
+		resource.Reset();
 		EXPECT_EQ(TestResource::_deletedCount, 0);
 
 		EndFrames(2);
@@ -152,9 +187,9 @@ namespace hod
 	TEST_F(ResourceManagerTest, DeletedAtTheEndOfItsFrameWithoutDelay)
 	{
 		ResourceManager::GetInstance()->SetReleaseDelay(0);
-		std::shared_ptr<TestResource> resource = Load(Cook());
+		ResourceHandle<TestResource> resource = Load(Cook());
 		ASSERT_NE(resource, nullptr);
-		resource.reset();
+		resource.Reset();
 		EXPECT_EQ(TestResource::_deletedCount, 0);
 		EndFrames(1);
 		EXPECT_EQ(TestResource::_deletedCount, 1);
@@ -164,21 +199,21 @@ namespace hod
 	TEST_F(ResourceManagerTest, TakenBackBeforeItIsDeleted)
 	{
 		ResourceManager::GetInstance()->SetReleaseDelay(1);
-		const UID                     uid = Cook();
-		std::shared_ptr<TestResource> resource = Load(uid);
+		const UID                    uid = Cook();
+		ResourceHandle<TestResource> resource = Load(uid);
 		ASSERT_NE(resource, nullptr);
-		const TestResource* released = resource.get();
-		resource.reset();
+		const TestResource* released = resource.Get();
+		resource.Reset();
 		EndFrames(1);
 
 		resource = Load(uid);
-		EXPECT_EQ(resource.get(), released);
+		EXPECT_EQ(resource.Get(), released);
 		EXPECT_EQ(TestResource::_loadedCount, 1);
 
 		EndFrames(3);
 		EXPECT_EQ(TestResource::_deletedCount, 0); // Referenced
 
-		resource.reset();
+		resource.Reset();
 		EndFrames(1);
 		EXPECT_EQ(TestResource::_deletedCount, 0);
 		EndFrames(1);
@@ -193,9 +228,9 @@ namespace hod
 	TEST_F(ResourceManagerTest, DeletedOnTheThreadOfTheManager)
 	{
 		ResourceManager::GetInstance()->SetReleaseDelay(0);
-		std::shared_ptr<TestResource> resource = Load(Cook());
+		ResourceHandle<TestResource> resource = Load(Cook());
 		ASSERT_NE(resource, nullptr);
-		std::thread([&resource]() { resource.reset(); }).join();
+		std::thread([&resource]() { resource.Reset(); }).join();
 		EXPECT_EQ(TestResource::_deletedCount, 0);
 
 		EndFrames(1);
@@ -209,9 +244,9 @@ namespace hod
 		TestResource::_onInitialize = [](TestResource&) { std::this_thread::sleep_for(std::chrono::milliseconds(50)); };
 		const UID uid = Cook();
 
-		constexpr uint32_t                         threadCount = 8;
-		std::vector<std::shared_ptr<TestResource>> resources(threadCount);
-		std::vector<std::thread>                   threads;
+		constexpr uint32_t                        threadCount = 8;
+		std::vector<ResourceHandle<TestResource>> resources(threadCount);
+		std::vector<std::thread>                  threads;
 		for (uint32_t index = 0; index < threadCount; ++index)
 		{
 			threads.emplace_back([&resources, index, uid]() { resources[index] = Load(uid); });
@@ -223,21 +258,23 @@ namespace hod
 
 		EXPECT_EQ(TestResource::_loadedCount, 1);
 		ASSERT_NE(resources[0], nullptr);
-		for (const std::shared_ptr<TestResource>& resource : resources)
+		for (const ResourceHandle<TestResource>& resource : resources)
 		{
 			EXPECT_EQ(resource, resources[0]);
 		}
 	}
 
-	// Taken and released by several threads while the frames go: each one loaded deleted once, none while referenced
+	// Taken, copied and released by several threads while the frames go: each one loaded deleted once, none while a handle references it
 	TEST_F(ResourceManagerTest, TakenAndReleasedBySeveralThreads)
 	{
 		ResourceManager::GetInstance()->SetReleaseDelay(0);
 		const UID uids[] = {Cook(), Cook(), Cook()};
 
-		std::atomic<bool>        stop = false;
-		std::atomic<int>         failedCount = 0;
-		std::vector<std::thread> threads;
+		std::atomic<bool>            stop = false;
+		std::atomic<int>             failedCount = 0;
+		std::mutex                   passedMutex;
+		ResourceHandle<TestResource> passed; // From one thread to another: copied while the one passing it lets go of its own
+		std::vector<std::thread>     threads;
 		for (uint32_t threadIndex = 0; threadIndex < 6; ++threadIndex)
 		{
 			threads.emplace_back(
@@ -245,8 +282,20 @@ namespace hod
 				{
 					for (uint32_t iteration = 0; stop == false; ++iteration)
 					{
-						std::shared_ptr<TestResource> resource = Load(uids[(threadIndex + iteration) % 3]);
+						ResourceHandle<TestResource> resource = Load(uids[(threadIndex + iteration) % 3]);
 						if (resource == nullptr || resource->GetUid() != uids[(threadIndex + iteration) % 3])
+						{
+							++failedCount;
+						}
+
+						ResourceHandle<TestResource> received;
+						{
+							std::lock_guard lock(passedMutex);
+							received = passed;
+							passed = resource;
+						}
+						resource.Reset();
+						if (received != nullptr && received->GetUid() != uids[0] && received->GetUid() != uids[1] && received->GetUid() != uids[2])
 						{
 							++failedCount;
 						}
@@ -263,6 +312,7 @@ namespace hod
 		{
 			thread.join();
 		}
+		passed.Reset();
 
 		ResourceManager::GetInstance()->DestroyReleasedResources();
 		EXPECT_EQ(failedCount, 0);
@@ -274,15 +324,15 @@ namespace hod
 	// Wanted by its own loading (resources referencing each other): refused, nothing waits for itself
 	TEST_F(ResourceManagerTest, WantedByItsOwnLoading)
 	{
-		bool                          reentered = false;
-		std::shared_ptr<TestResource> reenteredResource;
+		bool                         reentered = false;
+		ResourceHandle<TestResource> reenteredResource;
 		TestResource::_onInitialize = [&](TestResource& self)
 		{
 			TestResource::_onInitialize = nullptr;
 			reentered = true;
 			reenteredResource = Load(self.GetUid());
 		};
-		std::shared_ptr<TestResource> resource = Load(Cook());
+		ResourceHandle<TestResource> resource = Load(Cook());
 		EXPECT_NE(resource, nullptr);
 		EXPECT_TRUE(reentered);
 		EXPECT_EQ(reenteredResource, nullptr);
@@ -302,16 +352,16 @@ namespace hod
 	TEST_F(ResourceManagerTest, ReloadedOnceReleased)
 	{
 		ResourceManager::GetInstance()->SetReleaseDelay(10);
-		const UID                     uid = Cook();
-		std::shared_ptr<TestResource> resource = Load(uid);
+		const UID                    uid = Cook();
+		ResourceHandle<TestResource> resource = Load(uid);
 		ASSERT_NE(resource, nullptr);
-		const TestResource* first = resource.get();
-		resource.reset();
+		const TestResource* first = resource.Get();
+		resource.Reset();
 
 		std::thread([uid]() { ResourceManager::GetInstance()->Reload(uid); }).join(); // From any thread (the editor's file watching)
 		resource = Load(uid);
 		ASSERT_NE(resource, nullptr);
-		EXPECT_NE(resource.get(), first);
+		EXPECT_NE(resource.Get(), first);
 		EXPECT_EQ(TestResource::_loadedCount, 2);
 		EXPECT_EQ(TestResource::_deletedCount, 0);
 		EndFrames(1);
@@ -325,25 +375,25 @@ namespace hod
 	TEST_F(ResourceManagerTest, ReloadedWhileReferenced)
 	{
 		ResourceManager::GetInstance()->SetReleaseDelay(10);
-		const UID                     uid = Cook();
-		std::shared_ptr<TestResource> resource = Load(uid);
+		const UID                    uid = Cook();
+		ResourceHandle<TestResource> resource = Load(uid);
 		ASSERT_NE(resource, nullptr);
-		const TestResource* first = resource.get();
+		const TestResource* first = resource.Get();
 
 		ResourceManager::GetInstance()->Reload(uid);
-		EXPECT_EQ(Load(uid).get(), first);
+		EXPECT_EQ(Load(uid).Get(), first);
 		EndFrames(2);
 		EXPECT_EQ(TestResource::_deletedCount, 0);
 
-		resource.reset();
+		resource.Reset();
 		resource = Load(uid);
 		ASSERT_NE(resource, nullptr);
-		EXPECT_NE(resource.get(), first);
+		EXPECT_NE(resource.Get(), first);
 		EXPECT_EQ(TestResource::_loadedCount, 2);
 		EndFrames(1);
 		EXPECT_EQ(TestResource::_deletedCount, 1);
 
-		resource.reset(); // The new one, up to date: kept for its delay
+		resource.Reset(); // The new one, up to date: kept for its delay
 		EndFrames(1);
 		EXPECT_EQ(TestResource::_deletedCount, 1);
 	}
@@ -358,13 +408,13 @@ namespace hod
 			TestResource::_onInitialize = nullptr;
 			std::thread([uid]() { ResourceManager::GetInstance()->Reload(uid); }).join();
 		};
-		std::shared_ptr<TestResource> resource = Load(uid);
+		ResourceHandle<TestResource> resource = Load(uid);
 		ASSERT_NE(resource, nullptr);
-		const TestResource* first = resource.get();
+		const TestResource* first = resource.Get();
 
-		resource.reset();
+		resource.Reset();
 		resource = Load(uid);
-		EXPECT_NE(resource.get(), first);
+		EXPECT_NE(resource.Get(), first);
 		EXPECT_EQ(TestResource::_loadedCount, 2);
 	}
 
@@ -372,11 +422,11 @@ namespace hod
 	TEST_F(ResourceManagerTest, DestroyedAtOnceWithTheirReferences)
 	{
 		ResourceManager::GetInstance()->SetReleaseDelay(100);
-		std::shared_ptr<TestResource> resource = Load(Cook());
+		ResourceHandle<TestResource> resource = Load(Cook());
 		ASSERT_NE(resource, nullptr);
 		resource->_reference = Load(Cook());
 		ASSERT_NE(resource->_reference, nullptr);
-		resource.reset();
+		resource.Reset();
 
 		ResourceManager::GetInstance()->DestroyReleasedResources();
 		EXPECT_EQ(TestResource::_deletedCount, 2);
@@ -387,23 +437,23 @@ namespace hod
 	TEST_F(ResourceManagerTest, DeletedAtOnceOutOfTheFrames)
 	{
 		ResourceManager::GetInstance()->SetReleaseDelay(10);
-		std::shared_ptr<TestResource> releasedInAFrame = Load(Cook());
+		ResourceHandle<TestResource> releasedInAFrame = Load(Cook());
 		ASSERT_NE(releasedInAFrame, nullptr);
-		releasedInAFrame.reset();
+		releasedInAFrame.Reset();
 		EXPECT_EQ(TestResource::_deletedCount, 0);
 
 		ResourceManager::GetInstance()->StopDeferringDeletions(); // The frames are over: what waits is deleted
 		EXPECT_EQ(TestResource::_deletedCount, 1);
 
-		std::shared_ptr<TestResource> resource = Load(Cook());
+		ResourceHandle<TestResource> resource = Load(Cook());
 		ASSERT_NE(resource, nullptr);
 		resource->_reference = Load(Cook());
-		resource.reset();
+		resource.Reset();
 		EXPECT_EQ(TestResource::_deletedCount, 3); // With what only it referenced
 
 		resource = Load(Cook());
 		ASSERT_NE(resource, nullptr);
-		std::thread([&resource]() { resource.reset(); }).join();
+		std::thread([&resource]() { resource.Reset(); }).join();
 		EXPECT_EQ(TestResource::_deletedCount, 3);
 		ResourceManager::GetInstance()->DestroyReleasedResources();
 		EXPECT_EQ(TestResource::_deletedCount, 4);
@@ -413,15 +463,15 @@ namespace hod
 	// The released ones deleted with it, one outliving it deleted once released
 	TEST_F(ResourceManagerTest, ManagerDestroyed)
 	{
-		std::shared_ptr<TestResource> released = Load(Cook());
-		std::shared_ptr<TestResource> outliving = Load(Cook());
+		ResourceHandle<TestResource> released = Load(Cook());
+		ResourceHandle<TestResource> outliving = Load(Cook());
 		ASSERT_NE(released, nullptr);
 		ASSERT_NE(outliving, nullptr);
-		released.reset();
+		released.Reset();
 
 		ResourceManager::DestroyInstance();
 		EXPECT_EQ(TestResource::_deletedCount, 1);
-		outliving.reset();
+		outliving.Reset();
 		EXPECT_EQ(TestResource::_deletedCount, 2);
 	}
 }

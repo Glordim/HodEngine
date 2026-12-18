@@ -161,7 +161,7 @@ namespace hod::inline editor
 					}
 					for (const ShaderParamTexture& param : _textureParameters)
 					{
-						std::shared_ptr<TextureResource> textureResource = param._value.GetResource();
+						ResourceHandle<TextureResource> textureResource = param._value.GetResource();
 						if (textureResource != nullptr)
 						{
 							materialInstance->SetTexture(param._name, textureResource->GetTexture());
@@ -179,7 +179,7 @@ namespace hod::inline editor
 
 	/// @brief 
 	/// @return 
-	std::shared_ptr<MaterialInstanceResource> MaterialInstanceEditorTab::GetMaterialInstance() const
+	ResourceHandle<MaterialInstanceResource> MaterialInstanceEditorTab::GetMaterialInstance() const
 	{
 		return _materialInstance;
 	}

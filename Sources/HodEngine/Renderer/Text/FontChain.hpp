@@ -6,9 +6,9 @@
 
 #include <HodEngine/Core/ArrayView.hpp>
 #include <HodEngine/Core/Vector.hpp>
+#include <HodEngine/GameSystems/Resource/ResourceHandle.hpp>
 
 #include <cstdint>
-#include <memory>
 
 namespace hod::inline text
 {
@@ -28,31 +28,31 @@ namespace hod::inline renderer
 
 		// The ones not loaded are left out: empty without any. True when it changed since the last time: a face in it or not,
 		// reloaded (another FontFace), drawn otherwise. What is shaped and built with it is to be again then
-		bool										Update(const std::shared_ptr<FontResource>& font, FontResource::Weight weight, bool italic);
-		bool										Update(const std::shared_ptr<FontFaceResource>& face); // the face alone
+		bool										Update(const ResourceHandle<FontResource>& font, FontResource::Weight weight, bool italic);
+		bool										Update(const ResourceHandle<FontFaceResource>& face); // the face alone
 		void										Clear();
 
 		bool										Empty() const;
-		const Vector<std::shared_ptr<FontFaceResource>>&	GetFaceResources() const;
+		const Vector<ResourceHandle<FontFaceResource>>&	GetFaceResources() const;
 		ArrayView<const FontFace*>					GetFaces() const;
 		ArrayView<TextMesh::Font>					GetMeshFonts() const;
 
 	private:
 
 		bool										UpdateFaces(); // from _updatedFaces
-		static void									Append(const std::shared_ptr<FontResource>& font, FontResource::Weight weight, bool italic,
-		                                                   Vector<std::shared_ptr<FontResource>>& fonts, Vector<std::shared_ptr<FontFaceResource>>& faces);
-		static void									AppendFace(const UID& face, Vector<std::shared_ptr<FontFaceResource>>& faces);
+		static void									Append(const ResourceHandle<FontResource>& font, FontResource::Weight weight, bool italic,
+		                                                   Vector<ResourceHandle<FontResource>>& fonts, Vector<ResourceHandle<FontFaceResource>>& faces);
+		static void									AppendFace(const UID& face, Vector<ResourceHandle<FontFaceResource>>& faces);
 
 	private:
 
-		Vector<std::shared_ptr<FontFaceResource>>	_faceResources;
+		Vector<ResourceHandle<FontFaceResource>>	_faceResources;
 		Vector<const FontFace*>						_faces;
 		Vector<TextMesh::Font>						_meshFonts;
 		Vector<uint32_t>							_faceIds; // to tell a face reloaded
-		Vector<std::shared_ptr<FontResource>>		_fonts;   // the font and its fallbacks, kept loaded
+		Vector<ResourceHandle<FontResource>>		_fonts;   // the font and its fallbacks, kept loaded
 
-		Vector<std::shared_ptr<FontFaceResource>>	_updatedFaces; // kept from one Update to the next
-		Vector<std::shared_ptr<FontResource>>		_updatedFonts; // same
+		Vector<ResourceHandle<FontFaceResource>>	_updatedFaces; // kept from one Update to the next
+		Vector<ResourceHandle<FontResource>>		_updatedFonts; // same
 	};
 }

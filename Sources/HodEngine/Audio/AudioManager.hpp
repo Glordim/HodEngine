@@ -1,6 +1,7 @@
 #pragma once
 #include "HodEngine/Audio/AudioResource.hpp"
 #include "HodEngine/Audio/Export.hpp"
+#include "HodEngine/GameSystems/Resource/ResourceHandle.hpp"
 
 #include "HodEngine/GameSystems/Job/MemberFunctionJob.hpp"
 #include "HodEngine/Core/Singleton.hpp"
@@ -30,12 +31,12 @@ namespace hod::inline audio
 
 		virtual void Update() = 0;
 
-		[[nodiscard]] PlayingId	Play(std::shared_ptr<AudioResource> audioResource, bool loop);
+		[[nodiscard]] PlayingId	Play(ResourceHandle<AudioResource> audioResource, bool loop);
 		void		Pause(PlayingId playingId);
 		void		Resume(PlayingId playingId);
 		void		Stop(PlayingId playingId);
 
-		void		PlayOneShot(std::shared_ptr<AudioResource> audioResource);
+		void		PlayOneShot(ResourceHandle<AudioResource> audioResource);
 
 	protected:
 		void InsertUpdateJob();

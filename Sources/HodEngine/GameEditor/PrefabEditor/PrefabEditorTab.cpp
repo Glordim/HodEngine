@@ -222,7 +222,7 @@ namespace hod::inline editor
 			}
 			visited.PushBack(current);
 
-			std::shared_ptr<PrefabResource> prefabResource = ResourceManager::GetInstance()->GetResource<PrefabResource>(current);
+			ResourceHandle<PrefabResource> prefabResource = ResourceManager::GetInstance()->GetResource<PrefabResource>(current);
 			if (prefabResource == nullptr)
 			{
 				continue;

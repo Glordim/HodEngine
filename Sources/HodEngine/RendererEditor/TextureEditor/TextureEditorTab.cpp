@@ -118,7 +118,7 @@ namespace hod::inline editor
 
 	/// @brief 
 	/// @return 
-	std::shared_ptr<TextureResource> TextureEditorTab::GetTexture() const
+	ResourceHandle<TextureResource> TextureEditorTab::GetTexture() const
 	{
 		return _texture;
 	}

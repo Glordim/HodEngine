@@ -19,19 +19,10 @@ namespace hod::inline gamesystems
 	{
 	}
 
-	/// @brief
-	/// @param pointer
-	ResourceRefBase::ResourceRefBase(ReflectionDescriptor* resourceDescriptor, const std::shared_ptr<Resource>& pointer)
-	: _resourceDescriptor(resourceDescriptor)
-	, _uid(UID::INVALID_UID)
-	, _pointer(pointer)
-	{
-	}
-
 	ResourceRefBase::ResourceRefBase(const ResourceRefBase& copy)
 	{
 		_uid = copy._uid;
-		_pointer = copy._pointer;
+		_handle = copy._handle;
 		_resourceDescriptor = copy._resourceDescriptor;
 	}
 
@@ -43,16 +34,8 @@ namespace hod::inline gamesystems
 	ResourceRefBase& ResourceRefBase::operator=(const ResourceRefBase& copy)
 	{
 		_uid = copy._uid;
-		_pointer = copy._pointer;
+		_handle = copy._handle;
 		_resourceDescriptor = copy._resourceDescriptor;
-		return *this;
-	}
-
-	/// @brief
-	/// @param pointer
-	ResourceRefBase& ResourceRefBase::operator=(const std::weak_ptr<Resource>& pointer)
-	{
-		_pointer = pointer.lock();
 		return *this;
 	}
 
@@ -66,18 +49,17 @@ namespace hod::inline gamesystems
 
 	/// @brief
 	/// @return
-	std::shared_ptr<Resource> ResourceRefBase::GetResource() const
+	ResourceHandle<Resource> ResourceRefBase::GetResource() const
 	{
 		if (_uid == UID::INVALID_UID)
 		{
-			_pointer = nullptr;
-			return _pointer;
+			_handle.Reset();
 		}
-		else if (_pointer == nullptr || _pointer->GetUid() != _uid)
+		else if (_handle == nullptr || _handle->GetUid() != _uid)
 		{
-			_pointer = ResourceManager::GetInstance()->GetResource(*_resourceDescriptor, _uid);
+			_handle = ResourceManager::GetInstance()->GetResource(*_resourceDescriptor, _uid);
 		}
-		return _pointer;
+		return _handle;
 	}
 
 	/// @brief

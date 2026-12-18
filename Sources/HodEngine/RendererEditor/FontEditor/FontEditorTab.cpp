@@ -61,7 +61,7 @@ namespace hod::inline editor
 
 	/// @brief
 	/// @return
-	std::shared_ptr<FontResource> FontEditorTab::GetFont() const
+	ResourceHandle<FontResource> FontEditorTab::GetFont() const
 	{
 		return _font;
 	}

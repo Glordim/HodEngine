@@ -26,7 +26,7 @@ namespace hod::inline audio
 		FrameSequencer::GetInstance()->RemoveJob(&_updateJob, FrameSequencer::Step::Render);
 	}
 
-	AudioManager::PlayingId AudioManager::Play(std::shared_ptr<AudioResource> audioResource, bool loop)
+	AudioManager::PlayingId AudioManager::Play(ResourceHandle<AudioResource> audioResource, bool loop)
 	{
 		if (audioResource == nullptr)
 		{
@@ -69,7 +69,7 @@ namespace hod::inline audio
 		}
 	}
 
-	void AudioManager::PlayOneShot(std::shared_ptr<AudioResource> audioResource)
+	void AudioManager::PlayOneShot(ResourceHandle<AudioResource> audioResource)
 	{
 		if (audioResource == nullptr)
 		{

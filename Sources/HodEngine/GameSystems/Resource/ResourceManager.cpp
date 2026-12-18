@@ -96,54 +96,48 @@ namespace hod::inline gamesystems
 	/// @param reflectionDescriptor
 	/// @param uid
 	/// @return
-	std::shared_ptr<Resource> ResourceManager::GetResource(const ReflectionDescriptor& reflectionDescriptor, const UID& uid)
+	ResourceHandle<Resource> ResourceManager::GetResource(const ReflectionDescriptor& reflectionDescriptor, const UID& uid)
 	{
 		const Thread::Id thisThread = Thread::GetCurrentThreadId();
+		Resource*        resource = nullptr; // Loading by this thread: nobody else removes it
 		{
 			std::unique_lock lock(_mutex);
 			while (true)
 			{
-				auto it = _entries.find(uid);
-				if (it == _entries.end())
+				auto it = _resources.find(uid);
+				if (it == _resources.end())
 				{
-					Entry& entry = _entries[uid];
-					entry._loadingThread = thisThread;
+					resource = reflectionDescriptor.CreateInstance<Resource>(); // Built only, empty (see Resource)
+					resource->_uid = uid;
+					resource->_loadingThread = thisThread;
+					_resources.emplace(uid, resource);
 					break;
 				}
 
-				Entry& entry = it->second;
-				if (entry._state == State::Loading)
+				Resource& found = *it->second;
+				if (found._state == Resource::State::Loading)
 				{
-					if (entry._loadingThread == thisThread)
+					if (found._loadingThread == thisThread)
 					{
 						OUTPUT_ERROR("ResourceManager::GetResource: resource {} wanted by its own loading (resources referencing each other)", uid.ToString());
 						return nullptr;
 					}
 					_loadedCondition.wait(lock);
-					continue; // Its entry may be gone: failed
+					continue; // It may be gone: failed
 				}
 
-				if (entry._state == State::Loaded)
-				{
-					std::shared_ptr<Resource> shared = entry._shared.lock();
-					return shared != nullptr ? shared : Share(entry); // nullptr: its last reference is going, its deleter not run yet
-				}
-
-				// Released: taken back (one outdated isn't kept, see Reload)
-				entry._state = State::Loaded;
-				return Share(entry);
+				found._state = Resource::State::Loaded; // Released: taken back (one outdated isn't kept, see Reload)
+				return MakeHandle(found);
 			}
 		}
 
-		Resource* resource = reflectionDescriptor.CreateInstance<Resource>();
-		resource->SetUid(uid);
 		const bool loaded = Load(*resource, uid);
 
 		std::unique_lock lock(_mutex);
 		_loadedCondition.notify_all();
 		if (loaded == false)
 		{
-			_entries.erase(uid);
+			_resources.erase(uid);
 			_detachedResources.PushBack(resource); // Deleted on the thread of the manager, as the others
 			const bool deleteAtOnce = DeletesAtOnce();
 			lock.unlock();
@@ -153,10 +147,8 @@ namespace hod::inline gamesystems
 			}
 			return nullptr;
 		}
-		Entry& entry = _entries[uid];
-		entry._resource = resource;
-		entry._state = State::Loaded; // Outdated already if Reload was called meanwhile: it may have read the previous file
-		return Share(entry);
+		resource->_state = Resource::State::Loaded; // Outdated already if Reload was called meanwhile: it may have read the previous file
+		return MakeHandle(*resource);
 	}
 
 	/// @brief
@@ -166,21 +158,21 @@ namespace hod::inline gamesystems
 		bool deleteAtOnce = false;
 		{
 			std::lock_guard lock(_mutex);
-			auto            it = _entries.find(uid);
-			if (it == _entries.end())
+			auto            it = _resources.find(uid);
+			if (it == _resources.end())
 			{
 				return;
 			}
-			Entry& entry = it->second;
-			if (entry._state == State::Released)
+			Resource& resource = *it->second;
+			if (resource._state == Resource::State::Released) // No handle
 			{
-				_detachedResources.PushBack(entry._resource);
-				_entries.erase(it);
+				_detachedResources.PushBack(&resource);
+				_resources.erase(it);
 				deleteAtOnce = DeletesAtOnce();
 			}
 			else
 			{
-				entry._outdated = true;
+				resource._outdated = true;
 			}
 		}
 
@@ -191,14 +183,11 @@ namespace hod::inline gamesystems
 	}
 
 	/// @brief
-	/// @param entry
+	/// @param resource
 	/// @return
-	std::shared_ptr<Resource> ResourceManager::Share(Entry& entry)
+	ResourceHandle<Resource> ResourceManager::MakeHandle(Resource& resource)
 	{
-		std::shared_ptr<Resource> shared(entry._resource, &ResourceManager::Release);
-		entry._shared = shared;
-		++entry._sharedCount;
-		return shared;
+		return ResourceHandle<Resource>::StaticCast(ResourceHandleBase(resource));
 	}
 
 	/// @brief Locked
@@ -210,46 +199,59 @@ namespace hod::inline gamesystems
 
 	/// @brief
 	/// @param resource
-	void ResourceManager::Release(Resource* resource)
+	void ResourceHandleBase::Release(Resource& resource)
+	{
+		ResourceManager::Release(resource);
+	}
+
+	/// @brief The count goes from 1 to 0 under the lock only, as it goes back from 0 to 1 (GetResource): a resource without handle is so for
+	/// the manager, and it stays as long as one may reach it
+	/// @param resource
+	void ResourceManager::Release(Resource& resource)
 	{
 		ResourceManager* resourceManager = GetInstance();
-		if (resourceManager == nullptr)
+		if (resourceManager == nullptr) // Outlived it (see ~ResourceManager)
 		{
-			Delete(resource); // Outlived it
+			if (resource._handleCount.fetch_sub(1, std::memory_order_acq_rel) == 1)
+			{
+				Delete(&resource);
+			}
 			return;
 		}
 
 		bool deleteAtOnce = false;
 		{
 			std::lock_guard lock(resourceManager->_mutex);
-			auto            it = resourceManager->_entries.find(resource->GetUid());
-			if (it == resourceManager->_entries.end() || it->second._resource != resource)
+			if (resource._handleCount.fetch_sub(1, std::memory_order_acq_rel) != 1)
 			{
-				Assert(false); // Not one of its entries: never released twice
-				resourceManager->_detachedResources.PushBack(resource);
+				return; // Taken back meanwhile
+			}
+
+			auto it = resourceManager->_resources.find(resource._uid);
+			if (it == resourceManager->_resources.end() || it->second != &resource)
+			{
+				Assert(false); // Not one of its resources: of a manager destroyed then replaced
+				resourceManager->_detachedResources.PushBack(&resource);
 				return;
 			}
 
-			Entry& entry = it->second;
-			Assert(entry._sharedCount > 0);
-			--entry._sharedCount;
-			if (entry._sharedCount == 0 && entry._state == State::Loaded && entry._outdated)
+			Assert(resource._state == Resource::State::Loaded);
+			if (resource._outdated)
 			{
-				resourceManager->_detachedResources.PushBack(resource); // Never taken back: read again when wanted
-				resourceManager->_entries.erase(it);
-				deleteAtOnce = resourceManager->DeletesAtOnce();
+				resourceManager->_detachedResources.PushBack(&resource); // Never taken back: read again when wanted
+				resourceManager->_resources.erase(it);
 			}
-			else if (entry._sharedCount == 0 && entry._state == State::Loaded)
+			else
 			{
-				entry._state = State::Released;
-				entry._releaseFrame = resourceManager->_frame;
-				if (entry._inReleasedList == false)
+				resource._state = Resource::State::Released;
+				resource._releaseFrame = resourceManager->_frame;
+				if (resource._inReleasedList == false)
 				{
-					entry._inReleasedList = true;
-					resourceManager->_releasedResources.PushBack(it->first);
+					resource._inReleasedList = true;
+					resourceManager->_releasedResources.PushBack(resource._uid);
 				}
-				deleteAtOnce = resourceManager->DeletesAtOnce();
 			}
+			deleteAtOnce = resourceManager->DeletesAtOnce();
 		}
 
 		if (deleteAtOnce)
@@ -280,25 +282,25 @@ namespace hod::inline gamesystems
 		for (uint32_t index = 0; index < _releasedResources.Size(); ++index)
 		{
 			const UID uid = _releasedResources[index];
-			auto      it = _entries.find(uid);
-			if (it == _entries.end())
+			auto      it = _resources.find(uid);
+			if (it == _resources.end())
 			{
 				continue;
 			}
-			Entry& entry = it->second;
-			if (entry._state != State::Released) // Taken back
+			Resource& resource = *it->second;
+			if (resource._state != Resource::State::Released) // Taken back
 			{
-				entry._inReleasedList = false;
+				resource._inReleasedList = false;
 				continue;
 			}
-			if (all == false && _frame - entry._releaseFrame < _releaseDelay)
+			if (all == false && _frame - resource._releaseFrame < _releaseDelay)
 			{
 				_releasedResources[keptCount] = uid;
 				++keptCount;
 				continue;
 			}
-			resourcesToDelete.PushBack(entry._resource);
-			_entries.erase(it);
+			resourcesToDelete.PushBack(&resource);
+			_resources.erase(it);
 		}
 		_releasedResources.Resize(keptCount);
 	}

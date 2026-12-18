@@ -23,7 +23,7 @@ namespace hod::inline ui
 		/// @brief Default SourceProvider: the cooked resource's document.
 		bool LoadResourceSource(const UID& prefab, Document& outDocument)
 		{
-			std::shared_ptr<UIPrefabResource> resource = ResourceManager::GetInstance()->GetResource<UIPrefabResource>(prefab);
+			ResourceHandle<UIPrefabResource> resource = ResourceManager::GetInstance()->GetResource<UIPrefabResource>(prefab);
 			if (resource == nullptr)
 			{
 				return false;

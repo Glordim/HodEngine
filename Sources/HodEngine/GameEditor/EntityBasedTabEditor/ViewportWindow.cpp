@@ -663,7 +663,7 @@ namespace hod::inline editor
 							EntityEditorTab* tab = GetOwner<EntityEditorTab>();
 							if (asset->GetType() == PrefabAssetType::GetHash() && tab->CanInstantiatePrefab(asset->GetUid()))
 							{
-								std::shared_ptr<PrefabResource> prefabResource = ResourceManager::GetInstance()->GetResource<PrefabResource>(asset->GetUid());
+								ResourceHandle<PrefabResource> prefabResource = ResourceManager::GetInstance()->GetResource<PrefabResource>(asset->GetUid());
 
 								Entity* instance = tab->GetCurrentScene()->Instantiate(prefabResource, tab->GetDefaultParent());
 

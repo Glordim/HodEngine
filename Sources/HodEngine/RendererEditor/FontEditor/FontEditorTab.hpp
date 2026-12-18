@@ -4,6 +4,7 @@
 #include "HodEngine/RendererEditor/FontEditor/FontCooker.hpp"
 #include "HodEngine/RendererEditor/FontEditor/FontPreviewTab.hpp"
 
+#include <HodEngine/GameSystems/Resource/ResourceHandle.hpp>
 #include <memory>
 
 namespace hod::inline renderer
@@ -21,7 +22,7 @@ namespace hod::inline editor
 				FontEditorTab(std::shared_ptr<Asset> asset);
 				~FontEditorTab() override;
 
-		std::shared_ptr<FontResource>	GetFont() const;
+		ResourceHandle<FontResource>	GetFont() const;
 
 		FontSettings&					GetFontSettings();
 		void							ApplySettings(); // to the resource, wherever it is used
@@ -39,7 +40,7 @@ namespace hod::inline editor
 
 		FontSettings					_fontSettings;
 		FontSettings					_savedSettings; // what the resource is reverted to if the tab is closed with unsaved live edits
-		std::shared_ptr<FontResource>	_font;
+		ResourceHandle<FontResource>	_font;
 
 		FontResource::Weight			_previewWeight = FontResource::Weight::Regular;
 		bool							_previewItalic = false;

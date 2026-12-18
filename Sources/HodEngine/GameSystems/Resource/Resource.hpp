@@ -4,24 +4,32 @@
 
 #include "HodEngine/Core/Document/Document.hpp"
 #include "HodEngine/Core/Reflection/ReflectionMacros.hpp"
+#include "HodEngine/Core/Thread/Thread.hpp"
 #include "HodEngine/Core/UID.hpp"
 
-#include <memory>
+#include <atomic>
 
 namespace hod::inline gamesystems
 {
 	class ResourceContainer;
 
-	/// @brief What an asset is cooked into, loaded by the ResourceManager and shared by who references it (ResourceRef).
+	/// @brief What an asset is cooked into, loaded by the ResourceManager and shared by who references it (ResourceHandle, ResourceRef).
+	///
+	/// Its constructor only builds it, empty (under the manager's lock): Initialize reads what it is made of.
 	///
 	/// Its destructor runs some time after its last reference is gone (see ResourceManager), on the main thread, with other resources in an
 	/// order not to count on. So it:
-	/// - only touches what the resource owns, never another resource but through the ResourceRef keeping it;
+	/// - only touches what the resource owns, never another resource but through the ResourceRef or ResourceHandle keeping it;
 	/// - does nothing the game would see or wait for, and loads nothing;
 	/// - has no GPU to wait for: the RHI keeps what a frame in flight uses.
-	class HOD_GAME_SYSTEMS_API Resource : public std::enable_shared_from_this<Resource>
+	///
+	/// What the manager keeps of it (its handles, its state) is in it, for the manager and the handles only
+	class HOD_GAME_SYSTEMS_API Resource
 	{
 		REFLECTED_CLASS_NO_PARENT(Resource)
+
+		friend class ResourceHandleBase;
+		friend class ResourceManager;
 
 	public:
 		struct Data
@@ -45,14 +53,23 @@ namespace hod::inline gamesystems
 			return _uid;
 		}
 
-		void SetUid(const UID& uid)
-		{
-			_uid = uid;
-		}
-
 		virtual bool Initialize(const ResourceContainer& resourceContainer) = 0;
 
 	private:
-		UID _uid;
+		enum class State : uint8_t
+		{
+			Loading,  // by _loadingThread, the others wanting it wait
+			Loaded,   // referenced by a handle
+			Released, // no handle anymore: to delete, unless it is wanted again before (see ResourceManager::SetReleaseDelay)
+		};
+
+	private:
+		UID                   _uid;
+		std::atomic<uint32_t> _handleCount = 0; // From 1 to 0 (the last handle gone) and from 0 to 1 (taken back) under the manager's lock only
+		State                 _state = State::Loading;
+		bool                  _inReleasedList = false;
+		bool                  _outdated = false; // See ResourceManager::Reload: dropped once released
+		Thread::Id            _loadingThread = Thread::InvalidId;
+		uint64_t              _releaseFrame = 0;
 	};
 }

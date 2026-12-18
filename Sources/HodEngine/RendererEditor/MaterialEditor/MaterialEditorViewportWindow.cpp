@@ -89,7 +89,7 @@ namespace hod::inline editor
 	/// @brief
 	void MaterialEditorViewportWindow::DrawContent()
 	{
-		std::shared_ptr<hod::MaterialResource> materialResource = GetOwner<MaterialEditorTab>()->GetMaterial();
+		ResourceHandle<MaterialResource> materialResource = GetOwner<MaterialEditorTab>()->GetMaterial();
 		if (materialResource != nullptr)
 		{
 			Material* material = materialResource->GetMaterial();

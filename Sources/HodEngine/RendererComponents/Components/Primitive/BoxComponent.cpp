@@ -60,7 +60,7 @@ namespace hod::inline renderer
 
 	void BoxComponent::OnConstruct()
 	{
-		std::shared_ptr<MaterialInstanceResource> materialInstanceResource = _material.GetResource();
+		ResourceHandle<MaterialInstanceResource> materialInstanceResource = _material.GetResource();
 		if (materialInstanceResource != nullptr)
 		{
 			_materialInstance = materialInstanceResource->GetMaterialInstance();
@@ -72,7 +72,7 @@ namespace hod::inline renderer
 	void BoxComponent::SetMaterialInstanceResource(const ResourceRef<MaterialInstanceResource>& material)
 	{
 		_material = material;
-		std::shared_ptr<MaterialInstanceResource> materialInstanceResource = _material.GetResource();
+		ResourceHandle<MaterialInstanceResource> materialInstanceResource = _material.GetResource();
 		if (materialInstanceResource != nullptr)
 		{
 			_materialInstance = materialInstanceResource->GetMaterialInstance();

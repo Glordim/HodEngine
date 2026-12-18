@@ -206,7 +206,7 @@ namespace hod::inline editor
 	bool FontFaceEditorPropertiesWindow::DetectPixelSize()
 	{
 		FontFaceEditorTab*                fontFaceEditorTab = GetOwner<FontFaceEditorTab>();
-		std::shared_ptr<FontFaceResource> font = fontFaceEditorTab->GetFontFace();
+		ResourceHandle<FontFaceResource> font = fontFaceEditorTab->GetFontFace();
 		const uint32_t                pixelSize = font != nullptr ? font->GetFontFace().DetectPixelGrid() : 0;
 		if (pixelSize == 0)
 		{
@@ -222,7 +222,7 @@ namespace hod::inline editor
 	/// @brief Names, counts and metrics, in font units and in ems
 	void FontFaceEditorPropertiesWindow::DrawInformation()
 	{
-		std::shared_ptr<FontFaceResource> font = GetOwner<FontFaceEditorTab>()->GetFontFace();
+		ResourceHandle<FontFaceResource> font = GetOwner<FontFaceEditorTab>()->GetFontFace();
 		if (font == nullptr || font->GetFontFace().IsLoaded() == false)
 		{
 			ImGui::TextDisabled("The font is not loaded");

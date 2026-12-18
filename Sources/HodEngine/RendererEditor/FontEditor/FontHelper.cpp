@@ -42,7 +42,7 @@ namespace hod::inline editor
 	/// @return
 	uint32_t FontHelper::DetectStyles(FontSettings& fontSettings, const std::shared_ptr<Asset>& faceAsset, String& message)
 	{
-		std::shared_ptr<FontFaceResource> faceResource = faceAsset != nullptr ? ResourceManager::GetInstance()->GetResource<FontFaceResource>(faceAsset->GetUid()) : nullptr;
+		ResourceHandle<FontFaceResource> faceResource = faceAsset != nullptr ? ResourceManager::GetInstance()->GetResource<FontFaceResource>(faceAsset->GetUid()) : nullptr;
 		if (faceResource == nullptr || faceResource->GetFontFace().IsLoaded() == false)
 		{
 			message = "The face is not loaded";
@@ -97,7 +97,7 @@ namespace hod::inline editor
 					continue;
 				}
 
-				std::shared_ptr<FontFaceResource> siblingFace = ResourceManager::GetInstance()->GetResource<FontFaceResource>(siblingAsset->GetUid());
+				ResourceHandle<FontFaceResource> siblingFace = ResourceManager::GetInstance()->GetResource<FontFaceResource>(siblingAsset->GetUid());
 				if (siblingFace != nullptr && siblingFace->GetFontFace().IsLoaded() && siblingFace->GetFontFace().GetFamilyName() == family &&
 				    siblingFace->GetFontFace().GetWidth() == width)
 				{
@@ -145,7 +145,7 @@ namespace hod::inline editor
 		}
 
 		String                            name = faceAssets[0]->GetName();
-		std::shared_ptr<FontFaceResource> firstFace = ResourceManager::GetInstance()->GetResource<FontFaceResource>(faceAssets[0]->GetUid());
+		ResourceHandle<FontFaceResource> firstFace = ResourceManager::GetInstance()->GetResource<FontFaceResource>(faceAssets[0]->GetUid());
 		if (firstFace != nullptr && firstFace->GetFontFace().GetFamilyName().Empty() == false)
 		{
 			name = firstFace->GetFontFace().GetFamilyName();
@@ -195,7 +195,7 @@ namespace hod::inline editor
 		assetDatabase->ListAsset(fontNodes, assetDatabase->GetAssetRootNode(), FontResource::GetReflectionDescriptor());
 		for (const AssetDatabase::FileSystemMapping* fontNode : fontNodes)
 		{
-			std::shared_ptr<FontResource> font = ResourceManager::GetInstance()->GetResource<FontResource>(fontNode->_asset->GetUid());
+			ResourceHandle<FontResource> font = ResourceManager::GetInstance()->GetResource<FontResource>(fontNode->_asset->GetUid());
 			if (font == nullptr)
 			{
 				continue;
@@ -222,7 +222,7 @@ namespace hod::inline editor
 		FontResource font;
 		font.SetStyles(fontSettings.GetStyles());
 
-		Vector<std::shared_ptr<FontFaceResource>> faces;
+		Vector<ResourceHandle<FontFaceResource>> faces;
 		for (FontResource::Weight weight : {FontResource::Weight::Regular, FontResource::Weight::Bold})
 		{
 			const UID faceUid = font.FindStyle(weight, false);
@@ -230,7 +230,7 @@ namespace hod::inline editor
 			{
 				continue;
 			}
-			std::shared_ptr<FontFaceResource> face = ResourceManager::GetInstance()->GetResource<FontFaceResource>(faceUid);
+			ResourceHandle<FontFaceResource> face = ResourceManager::GetInstance()->GetResource<FontFaceResource>(faceUid);
 			if (face != nullptr && face->GetFontFace().IsLoaded() && (faces.Empty() || faces[0] != face))
 			{
 				faces.PushBack(face);
@@ -239,7 +239,7 @@ namespace hod::inline editor
 
 		Vector<FontThumbnail::Line> lines;
 		bool                        pixelArt = false;
-		for (const std::shared_ptr<FontFaceResource>& face : faces)
+		for (const ResourceHandle<FontFaceResource>& face : faces)
 		{
 			FontThumbnail::Line& line = lines.EmplaceBack();
 			line._face = &face->GetFontFace();

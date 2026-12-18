@@ -234,7 +234,7 @@ namespace hod::inline game
 					if (it != sceneSerializer->_contextualEntityMap.end())
 					{
 						entity = it->second;
-						std::shared_ptr<PrefabResource> prefabResource = entity->GetPrefabResource();
+						ResourceHandle<PrefabResource> prefabResource = entity->GetPrefabResource();
 						if (prefabResource != nullptr)
 						{
 							sceneSerializer = nullptr;
@@ -364,7 +364,7 @@ namespace hod::inline game
 		UID uid;
 		Serializer::Deserialize(uid, *prefabInstanceNode->GetChild("UID"));
 
-		std::shared_ptr<PrefabResource> prefabResource = ResourceManager::GetInstance()->GetResource<PrefabResource>(uid);
+		ResourceHandle<PrefabResource> prefabResource = ResourceManager::GetInstance()->GetResource<PrefabResource>(uid);
 		const DocumentNode*           prefabEntitiesNode = prefabResource->GetDocument().GetRootNode().GetChild("Entities");
 
 		SceneSerializer sceneSerializer;
@@ -489,7 +489,7 @@ namespace hod::inline game
 
 				while (entity != nullptr)
 				{
-					std::shared_ptr<PrefabResource> prefabResource = entity->GetPrefabResource();
+					ResourceHandle<PrefabResource> prefabResource = entity->GetPrefabResource();
 					if (prefabResource != nullptr && entity->GetLocalId() != routes.Back()._entityId)
 					{
 						EntityComponentRoute route;

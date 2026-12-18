@@ -12,6 +12,8 @@
 #include <HodEngine/Core/Document/Document.hpp>
 #include <HodEngine/Core/UID.hpp>
 
+#include <memory>
+
 namespace hod::inline rhi
 {
 	class Texture;

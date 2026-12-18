@@ -5,12 +5,12 @@
 #include "HodEngine/Core/Vector.hpp"
 #include <atomic>
 #include <cstdint>
-#include <memory>
 
 #include "HodEngine/Core/Event.hpp"
 #include "HodEngine/Core/TypeTrait.hpp"
 #include "HodEngine/Core/UID.hpp"
 #include "HodEngine/Core/Weakable/Weakable.hpp"
+#include "HodEngine/GameSystems/Resource/ResourceHandle.hpp"
 
 #include "HodEngine/Core/Reflection/ReflectionMacros.hpp"
 
@@ -178,8 +178,8 @@ namespace hod::inline game
 		Component* GetComponentRequiring(const Component* component) const;
 
 		// Serialization
-		void                            SetPrefabResource(std::shared_ptr<PrefabResource> prefabResource); // TODO move in private ?
-		std::shared_ptr<PrefabResource> GetPrefabResource() const;
+		void                           SetPrefabResource(ResourceHandle<PrefabResource> prefabResource); // TODO move in private ?
+		ResourceHandle<PrefabResource> GetPrefabResource() const;
 
 		void   SetScene(Scene* scene);
 		Scene* GetScene() const;
@@ -231,8 +231,8 @@ namespace hod::inline game
 
 		Vector<Component*> _components;
 
-		Scene*                          _scene = nullptr; // TODO never set !!!
-		std::shared_ptr<PrefabResource> _prefabResource = nullptr;
+		Scene*                         _scene = nullptr; // TODO never set !!!
+		ResourceHandle<PrefabResource> _prefabResource = nullptr;
 
 		uint64_t _instanceId = 0;
 		uint64_t _localId = 0;

@@ -58,7 +58,7 @@ namespace hod::inline editor
 
 		if (ImGui::CollapsingHeader("Params", ImGuiTreeNodeFlags_DefaultOpen))
 		{
-			std::shared_ptr<MaterialInstanceResource> materialInstanceResource = GetOwner<MaterialInstanceEditorTab>()->GetMaterialInstance();
+			ResourceHandle<MaterialInstanceResource> materialInstanceResource = GetOwner<MaterialInstanceEditorTab>()->GetMaterialInstance();
 			for (MaterialInstanceEditorTab::ShaderParamScalar& scalarParameter : GetOwner<MaterialInstanceEditorTab>()->GetScalarParameters())
 			{
 				switch (scalarParameter._type)
@@ -121,7 +121,7 @@ namespace hod::inline editor
 				ImGui::SameLine(ImGui::GetContentRegionAvail().x * 0.4f);
 				if (ReflectionDrawer::DrawValue(textureParameter._value))
 				{
-					std::shared_ptr<hod::TextureResource> textureResource = textureParameter._value.GetResource();
+					ResourceHandle<TextureResource> textureResource = textureParameter._value.GetResource();
 					if (textureResource != nullptr)
 					{
 						GetOwner<MaterialInstanceEditorTab>()->GetMaterialInstance()->GetMaterialInstance()->SetTexture(textureParameter._name, textureResource->GetTexture());

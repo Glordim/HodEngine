@@ -224,14 +224,14 @@ namespace hod::inline editor
 		}
 		for (const ShaderParamTexture& param : _textureParameters)
 		{
-			std::shared_ptr<TextureResource> textureResource = param._value.GetResource();
+			ResourceHandle<TextureResource> textureResource = param._value.GetResource();
 			defaultInstance->SetTexture(param._name, textureResource != nullptr ? textureResource->GetTexture() : nullptr);
 		}
 	}
 
 	/// @brief 
 	/// @return 
-	std::shared_ptr<MaterialResource> MaterialEditorTab::GetMaterial() const
+	ResourceHandle<MaterialResource> MaterialEditorTab::GetMaterial() const
 	{
 		return _material;
 	}

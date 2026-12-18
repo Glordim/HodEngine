@@ -76,16 +76,16 @@ namespace hod::inline game
 		/// @return Its table (alive while referenced: GetResource keeps it), null without one or when its rows aren't _DataStruct_
 		const DataTableResource* GetTable() const
 		{
-			std::shared_ptr<DataTableResource> resource = GetResource();
+			ResourceHandle<DataTableResource> resource = GetResource();
 			if (resource == nullptr)
 			{
 				return nullptr;
 			}
 
 			// Checked once per table resolved, not on each access
-			if (resource.get() != _checkedTable || resource->GetUid() != _checkedUid)
+			if (resource.Get() != _checkedTable || resource->GetUid() != _checkedUid)
 			{
-				_checkedTable = resource.get();
+				_checkedTable = resource.Get();
 				_checkedUid = resource->GetUid();
 				_rowTypeMatches = (resource->GetRowType() == _DataStruct_::GetReflectionDescriptor().GetType());
 				if (_rowTypeMatches == false)
@@ -93,7 +93,7 @@ namespace hod::inline game
 					OUTPUT_ERROR("Data table {}: its rows aren't {}", GetUid().ToString(), _DataStruct_::GetReflectionDescriptor().GetTypeName());
 				}
 			}
-			return _rowTypeMatches ? resource.get() : nullptr;
+			return _rowTypeMatches ? resource.Get() : nullptr;
 		}
 
 	private:

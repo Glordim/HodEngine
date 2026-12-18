@@ -1,6 +1,7 @@
 #pragma once
 #include "HodEngine/Audio/AudioResource.hpp"
 #include "HodEngine/Audio/Export.hpp"
+#include "HodEngine/GameSystems/Resource/ResourceHandle.hpp"
 
 namespace hod::inline audio
 {
@@ -10,7 +11,7 @@ namespace hod::inline audio
 	{
 	public:
 
-							AudioInstance(std::shared_ptr<AudioResource> audioResource, bool loop);
+							AudioInstance(ResourceHandle<AudioResource> audioResource, bool loop);
 							AudioInstance(const AudioInstance&) = delete;
 							AudioInstance(AudioInstance&&) = delete;
 							~AudioInstance() = default;
@@ -28,7 +29,7 @@ namespace hod::inline audio
 
 	public:
 
-		std::shared_ptr<AudioResource> _audioResource;
+		ResourceHandle<AudioResource> _audioResource;
 		float					_time = 0.0f;
 		float					_speed = 1.0f;
 		bool					_paused = false;

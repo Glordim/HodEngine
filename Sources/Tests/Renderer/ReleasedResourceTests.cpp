@@ -22,7 +22,6 @@
 #include <HodEngine/RHI/RhiDevice.hpp>
 
 #include <filesystem>
-#include <memory>
 
 namespace hod
 {
@@ -61,7 +60,7 @@ namespace hod
 		}
 
 		/// @brief A texture of one pixel, cooked then loaded
-		std::shared_ptr<TextureResource> LoadTexture(const uint8_t (&pixel)[4])
+		ResourceHandle<TextureResource> LoadTexture(const uint8_t (&pixel)[4])
 		{
 			const uint16_t   size = 1;
 			const FilterMode filterMode = FilterMode::Nearest;
@@ -93,9 +92,8 @@ namespace hod
 	// before): the texture is still there when the frame is executed
 	TEST_F(ReleasedResourceTest, TextureReleasedOnceDrawn)
 	{
-		std::shared_ptr<TextureResource> texture = LoadTexture({0, 255, 0, 255});
+		ResourceHandle<TextureResource> texture = LoadTexture({0, 255, 0, 255});
 		ASSERT_NE(texture, nullptr);
-		std::weak_ptr<TextureResource> weakTexture = texture;
 
 		Renderer::GetInstance()->AcquireNextFrame();
 
@@ -118,8 +116,7 @@ namespace hod
 			DefaultAllocator::GetInstance().New<RenderCommandMesh>(positions, uvs, nullptr, 4u, indices, 6u, Matrix4::Identity, materialInstance, 0u));
 
 		frameResources.DeleteAfter(materialInstance);
-		texture.reset();
-		EXPECT_TRUE(weakTexture.expired());
+		texture.Reset(); // Its last handle
 
 		Renderer::GetInstance()->Render();
 		ResourceManager::GetInstance()->EndFrame(); // Deleted there: the GPU may still draw with it, the RHI keeps what it uses

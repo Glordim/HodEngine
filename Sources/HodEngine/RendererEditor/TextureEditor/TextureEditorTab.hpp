@@ -7,6 +7,7 @@
 #include <HodEngine/Core/TypeTrait.hpp>
 #include <HodEngine/Math/Color.hpp>
 #include <HodEngine/Math/Vector2.hpp>
+#include <HodEngine/GameSystems/Resource/ResourceHandle.hpp>
 #include <memory>
 
 namespace hod::inline renderer
@@ -53,7 +54,7 @@ namespace hod::inline editor
 				TextureEditorTab(std::shared_ptr<Asset> asset);
 				~TextureEditorTab() override;
 
-		std::shared_ptr<TextureResource>	GetTexture() const;
+		ResourceHandle<TextureResource>	GetTexture() const;
 		float								GetZoomFactor() const;
 		void								SetZoomFactor(float zoomFactor); // the one shown, the target is left as is
 		float								GetTargetZoomFactor() const;
@@ -101,7 +102,7 @@ namespace hod::inline editor
 		TextureSettings _textureSettings;
 		TextureSettings _savedSettings; // what the resource is reverted to if the tab is closed with unsaved live edits
 
-		std::shared_ptr<TextureResource>	_texture;
+		ResourceHandle<TextureResource>	_texture;
 		Vector<uint8_t>						_sourcePixels; // the imported ones, read once from the asset (its stream can't seek) by ApplyMipmaps
 	};
 }

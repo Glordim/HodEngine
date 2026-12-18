@@ -429,14 +429,14 @@ namespace hod::inline game
 
 	/// @brief
 	/// @param prefab
-	void Entity::SetPrefabResource(std::shared_ptr<PrefabResource> prefabResource)
+	void Entity::SetPrefabResource(ResourceHandle<PrefabResource> prefabResource)
 	{
 		_prefabResource = prefabResource;
 	}
 
 	/// @brief
 	/// @return
-	std::shared_ptr<PrefabResource> Entity::GetPrefabResource() const
+	ResourceHandle<PrefabResource> Entity::GetPrefabResource() const
 	{
 		return _prefabResource;
 	}

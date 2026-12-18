@@ -31,7 +31,7 @@ namespace hod::inline game
 		/// @return Its data. Null without an asset, or when the asset holds another struct (an error, once per asset)
 		const _DataStruct_* Get() const
 		{
-			std::shared_ptr<DataItemResource> resource = GetResource();
+			ResourceHandle<DataItemResource> resource = GetResource();
 			if (resource == nullptr)
 			{
 				return nullptr;
@@ -40,9 +40,9 @@ namespace hod::inline game
 			const DataStruct* data = resource->GetDataItem();
 
 			// Checked once per asset resolved, not on each access
-			if (resource.get() != _checkedItem || resource->GetUid() != _checkedUid)
+			if (resource.Get() != _checkedItem || resource->GetUid() != _checkedUid)
 			{
-				_checkedItem = resource.get();
+				_checkedItem = resource.Get();
 				_checkedUid = resource->GetUid();
 				_dataMatches = (data != nullptr && data->GetReflectionDescriptorV().IsCompatible(_DataStruct_::GetReflectionDescriptor()));
 				if (_dataMatches == false)

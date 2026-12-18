@@ -121,7 +121,7 @@ namespace hod::inline editor
 	{
 		Vector<PrefabUtility::PrefabOverride> overrides;
 
-		std::shared_ptr<PrefabResource> prefabResource = selection->GetPrefabResource();
+		ResourceHandle<PrefabResource> prefabResource = selection->GetPrefabResource();
 		if (prefabResource != nullptr)
 		{
 			// todo don't do that in play mode

@@ -89,7 +89,7 @@ namespace hod::inline renderer
 				{
 					ResourceRef<TextureResource> value;
 					Serializer::Deserialize(value, *valueNode);
-					std::shared_ptr<TextureResource> textureResource = value.GetResource();
+					ResourceHandle<TextureResource> textureResource = value.GetResource();
 					if (textureResource != nullptr)
 					{
 						materialInstance.SetTexture(name, textureResource->GetTexture());
@@ -171,7 +171,7 @@ namespace hod::inline renderer
 					ResourceRef<TextureResource>  retain;
 					retain.SetUid(value->GetUid());
 
-					std::shared_ptr<TextureResource> textureResource = retain.GetResource();
+					ResourceHandle<TextureResource> textureResource = retain.GetResource();
 					if (textureResource != nullptr)
 					{
 						textureResources.push_back(retain);

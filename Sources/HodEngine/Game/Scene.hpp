@@ -9,7 +9,6 @@
 #include "HodEngine/Game/Entity.hpp"
 
 #include <map>
-#include <memory>
 #include <unordered_map>
 
 namespace hod::inline game
@@ -56,13 +55,13 @@ namespace hod::inline game
 		/// it inactive. nullptr: a root of the scene
 		/// @return nullptr (with an error) without a prefab: a reference not set, its asset not found
 		Entity* Instantiate(const ResourceRef<PrefabResource>& prefab, Entity* parent = nullptr);
-		Entity* Instantiate(std::shared_ptr<PrefabResource> prefabResource, Entity* parent = nullptr);
+		Entity* Instantiate(ResourceHandle<PrefabResource> prefabResource, Entity* parent = nullptr);
 		Entity* Instantiate(Entity* entity, Entity* parent = nullptr);
 		/// @brief The same, placed before it is activated: its components see its position in their OnAwake and OnEnable
 		/// @param position Of its Node2dComponent, in its parent's space (as Node2dComponent::SetPosition), instead of the prefab's. An error
 		/// without a Node2dComponent, instantiated anyway
 		Entity* Instantiate(const ResourceRef<PrefabResource>& prefab, const Vector2& position, Entity* parent = nullptr);
-		Entity* Instantiate(std::shared_ptr<PrefabResource> prefabResource, const Vector2& position, Entity* parent = nullptr);
+		Entity* Instantiate(ResourceHandle<PrefabResource> prefabResource, const Vector2& position, Entity* parent = nullptr);
 		Entity* Instantiate(Entity* entity, const Vector2& position, Entity* parent = nullptr);
 		/// @brief The entities of a document written by SceneSerializer::SerializeEntity (its children), added to the scene and activated.
 		/// Their local ids are the document's: cleared by the caller if they may already exist in the scene
@@ -113,7 +112,7 @@ namespace hod::inline game
 
 		/// @brief What every Instantiate does
 		/// @param position nullptr: the prefab's
-		Entity* InstantiatePrefab(const std::shared_ptr<PrefabResource>& prefabResource, const Vector2* position, Entity* parent);
+		Entity* InstantiatePrefab(const ResourceHandle<PrefabResource>& prefabResource, const Vector2* position, Entity* parent);
 		/// @brief A copy of entity and its descendants, added to the scene: to set up, then to activate (Entity::ProcessActivation)
 		Entity* CopyEntity(Entity* entity);
 		/// @brief Its parent and its position set, then activated

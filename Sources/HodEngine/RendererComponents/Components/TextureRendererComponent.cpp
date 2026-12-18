@@ -47,7 +47,7 @@ namespace hod::inline renderer
 	/// @brief
 	void TextureRendererComponent::OnConstruct()
 	{
-		std::shared_ptr<MaterialInstanceResource> materialInstanceResource = _material.GetResource();
+		ResourceHandle<MaterialInstanceResource> materialInstanceResource = _material.GetResource();
 		if (materialInstanceResource != nullptr)
 		{
 			_materialInstance = materialInstanceResource->GetMaterialInstance();
@@ -80,7 +80,7 @@ namespace hod::inline renderer
 	void TextureRendererComponent::SetMaterialInstanceResource(const ResourceRef<MaterialInstanceResource>& material)
 	{
 		_material = material;
-		std::shared_ptr<MaterialInstanceResource> materialInstanceResource = _material.GetResource();
+		ResourceHandle<MaterialInstanceResource> materialInstanceResource = _material.GetResource();
 		if (materialInstanceResource != nullptr)
 		{
 			_materialInstance = materialInstanceResource->GetMaterialInstance();
@@ -152,7 +152,7 @@ namespace hod::inline renderer
 	{
 		if (_materialInstance != nullptr)
 		{
-			std::shared_ptr<TextureResource> textureResourceLock = _texture.GetResource();
+			ResourceHandle<TextureResource> textureResourceLock = _texture.GetResource();
 			if (textureResourceLock != nullptr)
 			{
 				_materialInstance->SetTexture("image", textureResourceLock->GetTexture());
@@ -178,7 +178,7 @@ namespace hod::inline renderer
 		float width = _pixelPerUnit;
 		float height = _pixelPerUnit;
 
-		std::shared_ptr<TextureResource> textureResourceLock = _texture.GetResource();
+		ResourceHandle<TextureResource> textureResourceLock = _texture.GetResource();
 		if (textureResourceLock != nullptr)
 		{
 			width = (float)textureResourceLock->GetTexture()->GetWidth();

@@ -65,7 +65,7 @@ namespace hod::inline editor
 				MaterialInstanceEditorTab(std::shared_ptr<Asset> asset);
 				~MaterialInstanceEditorTab() override;
 
-		std::shared_ptr<MaterialInstanceResource>	GetMaterialInstance() const;
+		ResourceHandle<MaterialInstanceResource>	GetMaterialInstance() const;
 		MaterialInstanceSettings&					GetMaterialInstanceSettings();
 
 		Vector<ShaderParamScalar>&					GetScalarParameters();
@@ -87,7 +87,7 @@ namespace hod::inline editor
 
 		float _zoomFactor = 1.0f;
 
-		std::shared_ptr<MaterialInstanceResource>	_materialInstance;
+		ResourceHandle<MaterialInstanceResource>	_materialInstance;
 
 		Vector<ShaderParameter>			_parameters;
 		Vector<ShaderParamScalar>		_scalarParameters;

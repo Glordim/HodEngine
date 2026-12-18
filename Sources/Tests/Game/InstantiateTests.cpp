@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include "CookedResources.hpp"
+
 #include <HodEngine/Game/Component.hpp>
 #include <HodEngine/Game/ComponentFactory.hpp>
 #include <HodEngine/Game/Components/Node2dComponent.hpp>
@@ -16,8 +18,6 @@
 #include <HodEngine/Core/Stream/MemoryStream.hpp>
 #include <HodEngine/GameSystems/Resource/ResourceContainer.hpp>
 #include <HodEngine/GameSystems/Resource/ResourceRef.hpp>
-
-#include <memory>
 
 namespace hod::instantiate_tests
 {
@@ -36,11 +36,11 @@ namespace hod::instantiate_tests
 			_awakePrefab = GetOwner()->GetPrefabResource();
 		}
 
-		uint32_t                        _awakeCount = 0;
-		Entity*                         _awakeParent = nullptr;
-		Vector2                         _awakePosition;
-		Vector2                         _awakeWorldPosition;
-		std::shared_ptr<PrefabResource> _awakePrefab;
+		uint32_t                       _awakeCount = 0;
+		Entity*                        _awakeParent = nullptr;
+		Vector2                        _awakePosition;
+		Vector2                        _awakeWorldPosition;
+		ResourceHandle<PrefabResource> _awakePrefab;
 
 	private:
 		RequiredComponent<Node2dComponent> _node2d;
@@ -75,7 +75,7 @@ namespace hod::instantiate_tests
 		}
 
 		/// @brief A prefab of the source, as cooked
-		std::shared_ptr<PrefabResource> MakePrefab()
+		ResourceHandle<PrefabResource> MakePrefab()
 		{
 			Document        document;
 			uint64_t        nextLocalId = 1;
@@ -90,16 +90,14 @@ namespace hod::instantiate_tests
 
 			ResourceContainer container;
 			container.SetDataBlock("Entities", _stream, false);
-
-			std::shared_ptr<PrefabResource> prefab = std::make_shared<PrefabResource>();
-			prefab->SetUid(UID::GenerateUID());
-			return prefab->Initialize(container) ? prefab : nullptr;
+			return _resources.Load<PrefabResource>(container);
 		}
 
-		World        _world;
-		Scene*       _scene = nullptr;
-		Entity*      _source = nullptr;
-		MemoryStream _stream;
+		CookedResources _resources; // Before what references them
+		World           _world;
+		Scene*          _scene = nullptr;
+		Entity*         _source = nullptr;
+		MemoryStream    _stream;
 	};
 
 	TEST_F(InstantiateTest, KeepsTheSourcePositionByDefault)
@@ -144,11 +142,10 @@ namespace hod::instantiate_tests
 	// The instance knows its prefab from its OnAwake
 	TEST_F(InstantiateTest, FromAPrefabReference)
 	{
-		std::shared_ptr<PrefabResource> prefab = MakePrefab();
+		ResourceHandle<PrefabResource> prefab = MakePrefab();
 		ASSERT_NE(prefab, nullptr);
 		ResourceRef<PrefabResource> reference;
 		reference.SetUid(prefab->GetUid());
-		static_cast<ResourceRefBase&>(reference) = std::weak_ptr<Resource>(prefab); // Resolved, without a ResourceManager
 
 		Entity* parent = _scene->CreateEntity("Parent");
 		Entity* instance = _scene->Instantiate(reference, parent);
