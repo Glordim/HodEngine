@@ -53,6 +53,7 @@ namespace hod::inline rhi
 		}
 		_presentationSurfaces.Clear();
 
+		std::lock_guard lock(_samplerMutex);
 		for (Sampler* sampler : _samplers)
 		{
 			DefaultAllocator::GetInstance().Delete(sampler);
@@ -65,6 +66,7 @@ namespace hod::inline rhi
 	/// @return
 	const Sampler* RhiDevice::GetSampler(const Sampler::CreateInfo& createInfo)
 	{
+		std::lock_guard lock(_samplerMutex);
 		for (const Sampler* sampler : _samplers)
 		{
 			if (sampler->GetCreateInfo() == createInfo)

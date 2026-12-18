@@ -9,6 +9,9 @@
 #include "HodEngine/RHI/D3d12/D3d12DescriptorHeap.hpp"
 #include "HodEngine/RHI/D3d12/D3d12GpuDevice.hpp"
 
+#include <atomic>
+#include <mutex>
+
 namespace hod::inline rhi
 {
 	class D3d12Sampler;
@@ -57,19 +60,40 @@ namespace hod::inline rhi
 		// Not every driver draws triangle fans, see D3d12CommandBuffer::Draw
 		bool IsTriangleFanSupported() const;
 
-		// Command buffers are created and deleted every frame, their D3D12 objects are recycled
+		// Command buffers are created and deleted every frame, their D3D12 objects are recycled. From any thread
 		bool AcquireCommandList(ComPtr<ID3D12CommandAllocator>& commandAllocator, ComPtr<ID3D12GraphicsCommandList>& commandList);
 		void ReleaseCommandList(ComPtr<ID3D12CommandAllocator>& commandAllocator, ComPtr<ID3D12GraphicsCommandList>& commandList);
 
-		// Commands that upload data into resources, recorded at any time without the CPU waiting for them: they are executed ahead of
-		// the next SubmitCommandBuffers, so that what they upload is ready for it. What is released meanwhile is kept until they are done.
-		ID3D12GraphicsCommandList* GetUploadCommandList();
+		/// @brief The commands that upload data into resources, recorded at any time without the CPU waiting for them: they are executed ahead
+		/// of the next SubmitCommandBuffers, so that what they upload is ready for it. Recorded from any thread, by one at a time: the one
+		/// holding an UploadScope. No submission meanwhile: what is released then (the upload buffer of a copy recorded in it) is kept until they
+		/// are done
+		class UploadScope
+		{
+		public:
+			explicit UploadScope(D3d12RhiDevice& rhiDevice);
+			UploadScope(const UploadScope&) = delete;
+			UploadScope(UploadScope&&) = delete;
+			~UploadScope() = default;
 
-		// Table of the sampler heap holding the given samplers, in that order.
+			UploadScope& operator=(const UploadScope&) = delete;
+			UploadScope& operator=(UploadScope&&) = delete;
+
+			/// @return null if it can't be recorded
+			ID3D12GraphicsCommandList* GetCommandList();
+			/// @brief The upload buffer a copy recorded in it reads: released once the upload commands are done
+			void ReleaseAfterUploads(ComPtr<ID3D12Resource> uploadBuffer);
+
+		private:
+			D3d12RhiDevice&             _rhiDevice;
+			std::lock_guard<std::mutex> _lock;
+		};
+
+		// Table of the sampler heap holding the given samplers, in that order. From any thread.
 		// The sampler heap is small (2048 descriptors) while BindGroups are many: they share the table of their samplers.
 		bool GetSamplerTable(const D3d12Sampler* const* samplers, uint32_t samplerCount, D3D12_GPU_DESCRIPTOR_HANDLE& samplerTable);
 
-		// Released, or freed, once the frames in flight are done with it
+		// Released, or freed, once the frames in flight are done with it. From any thread
 		void DeferRelease(ComPtr<IUnknown> object);
 		void DeferFree(D3d12DescriptorHeap& descriptorHeap, uint32_t index, uint32_t count = 1);
 
@@ -84,11 +108,13 @@ namespace hod::inline rhi
 		bool CreateDevice();
 		void SetupValidationOutput();
 
-		// Closes the pending upload commands, for the caller to execute them now. Null when there are none.
+		// The upload commands being recorded, begun if needed. With _uploadMutex held
+		ID3D12GraphicsCommandList* GetUploadCommandList();
+		// Closes the pending upload commands, for the caller to execute them now. Null when there are none. With _uploadMutex held
 		ID3D12CommandList* EndUploads();
-		void               FlushUploads(); // executes them on their own, for WaitIdle
+		void               FlushUploads(); // executes them on their own, for WaitIdle. With _uploadMutex held
 
-		// To call after each submission: gives it the next submission index
+		// To call after each submission, with _uploadMutex held: gives it the next submission index
 		bool SignalSubmissionIndex();
 		// What is released now may be used by the submissions up to the next one, which carries the pending upload commands
 		uint64_t GetDeferredDeletionSubmissionIndex() const;
@@ -143,8 +169,8 @@ namespace hod::inline rhi
 		DWORD                   _validationCallbackCookie = 0; // 0 when the messages have to be polled instead
 
 		// Every submission to the queue gets the next index, which it signals once the GPU is done with it
-		ComPtr<ID3D12Fence> _submissionFence;
-		uint64_t            _lastSubmissionIndex = 0;
+		ComPtr<ID3D12Fence>   _submissionFence;
+		std::atomic<uint64_t> _lastSubmissionIndex = 0; // written with _uploadMutex held, read from any thread
 		HANDLE              _idleEvent = nullptr;
 
 		D3d12DescriptorHeap _renderTargetViewHeap;
@@ -152,13 +178,20 @@ namespace hod::inline rhi
 		D3d12DescriptorHeap _shaderResourceHeap;
 		D3d12DescriptorHeap _samplerHeap;
 
+		std::mutex           _samplerTableMutex;
 		Vector<SamplerTable> _samplerTables;
 
+		std::mutex          _freeCommandListMutex;
 		Vector<CommandList> _freeCommandLists;
-		CommandList         _uploadCommandList; // recording while its list is not null, until EndUploads
+
+		// Held while recording the upload commands (UploadScope) and by each submission, which ends them: no submission between the release of
+		// what a copy reads and the copy
+		std::mutex  _uploadMutex;
+		CommandList _uploadCommandList; // recording while its list is not null, until EndUploads
 
 		bool _triangleFanSupported = false;
 
+		std::mutex                  _deletionMutex; // The lists below and _deferredDeletionsClosed
 		Vector<DeferredObject>      _objectsToRelease;
 		Vector<DeferredDescriptors> _descriptorsToFree;
 		Vector<DeferredCommandList> _commandListsToRelease; // back to _freeCommandLists

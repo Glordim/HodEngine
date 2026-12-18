@@ -11,6 +11,8 @@
 
 #include <HodEngine/Core/Singleton.hpp>
 
+#include <mutex>
+
 #undef CreateSemaphore
 
 namespace hod::inline window
@@ -32,9 +34,12 @@ namespace hod::inline rhi
 	class Semaphore;
 	class Fence;
 
-	//-----------------------------------------------------------------------------
-	//! @brief
-	//-----------------------------------------------------------------------------
+	/// @brief The GPU device.
+	///
+	/// What it creates (textures, buffers, samplers, shaders, pipelines, bind groups) is created, built, filled and released from any thread, as
+	/// resources loaded in the background do: what it keeps shared is locked, the upload commands are recorded by one thread at a time. An object
+	/// itself is used by one thread at a time. The command buffers (created, recorded, submitted), the frames (BeginFrame, EndFrame), the
+	/// presentation surfaces and WaitIdle stay on the render thread.
 	class HOD_RHI_API RhiDevice
 	{
 		_SingletonAbstract(RhiDevice)
@@ -66,7 +71,7 @@ namespace hod::inline rhi
 		virtual BindGroup* CreateBindGroup(const GraphicsPipeline* graphicsPipeline, uint32_t set, Buffer* const* uniformBuffers, uint32_t uniformBufferCount,
 		                                   const BindGroup::TextureBinding* textureBindings, uint32_t textureBindingCount) = 0;
 
-		// Samplers are shared: the same settings always give the same Sampler, which stays owned by the device
+		// Samplers are shared: the same settings always give the same Sampler, which stays owned by the device. From any thread
 		const Sampler* GetSampler(const Sampler::CreateInfo& createInfo);
 
 		// The offsets given to CommandBuffer::SetBindGroup must be multiples of this
@@ -97,6 +102,7 @@ namespace hod::inline rhi
 
 		Texture* _fallbackTexture = nullptr;
 
+		std::mutex       _samplerMutex;
 		Vector<Sampler*> _samplers;
 
 		// FIF

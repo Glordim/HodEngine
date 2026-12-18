@@ -5,11 +5,14 @@
 
 #include "HodEngine/RHI/D3d12/D3d12Api.hpp"
 
+#include <mutex>
+
 namespace hod::inline rhi
 {
 	/// @brief A descriptor heap handing out blocks of contiguous descriptors.
 	/// A freed block is only given back to a request of the same size, which fits how the RHI uses it:
 	/// single descriptors for the views, and one block per BindGroup, whose sizes are the few a set can have.
+	/// Allocated and freed from any thread.
 	class HOD_RHI_API D3d12DescriptorHeap
 	{
 	public:
@@ -43,8 +46,9 @@ namespace hod::inline rhi
 		D3D12_GPU_DESCRIPTOR_HANDLE  _gpuStart = {};
 		uint32_t                     _descriptorSize = 0;
 		uint32_t                     _capacity = 0;
-		uint32_t                     _next = 0; // first descriptor never allocated
 
+		std::mutex               _mutex; // _next and _freeBlocks
+		uint32_t                 _next = 0; // first descriptor never allocated
 		Vector<Vector<uint32_t>> _freeBlocks; // freed blocks of 'index + 1' descriptors
 	};
 }

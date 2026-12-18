@@ -138,15 +138,10 @@ namespace hod::inline rhi
 	{
 		MetalRhiDevice* rhiDevice = MetalRhiDevice::GetInstance();
 
-		MTL4::ComputeCommandEncoder* uploadEncoder = rhiDevice->GetUploadEncoder();
-		if (uploadEncoder == nullptr)
-		{
-			return false;
-		}
-
 		const uint32_t rowByteSize = width * GetPixelByteSize(GetFormat());
 		const uint32_t bufferSize = rowByteSize * height;
 
+		// Filled before the upload commands are held: they are recorded by one thread at a time
 		MTL::Buffer* uploadBuffer = rhiDevice->CreateUploadBuffer(bufferSize);
 		if (uploadBuffer == nullptr)
 		{
@@ -154,8 +149,17 @@ namespace hod::inline rhi
 		}
 		memcpy(uploadBuffer->contents(), pixels, bufferSize);
 
+		MetalRhiDevice::UploadScope  uploads(*rhiDevice);
+		MTL4::ComputeCommandEncoder* uploadEncoder = uploads.GetEncoder();
+		if (uploadEncoder == nullptr)
+		{
+			rhiDevice->DeferReleaseResident(uploadBuffer);
+			return false;
+		}
+
 		uploadEncoder->copyFromBuffer(uploadBuffer, 0, rowByteSize, bufferSize, MTL::Size(width, height, 1), _texture, 0, mipLevel, MTL::Origin(x, y, 0));
 
+		uploads.ReleaseAfterUploads(uploadBuffer);
 		return true;
 	}
 

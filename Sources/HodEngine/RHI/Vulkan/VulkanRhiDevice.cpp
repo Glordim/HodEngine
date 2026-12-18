@@ -79,6 +79,7 @@ namespace hod::inline rhi
 		// Nothing is submitted anymore: what was released after the last submission can go too
 		_completedSubmissionIndex = _lastSubmissionIndex + 1;
 		ReleaseCompletedDeletions();
+		ReleaseCompletedUploads();
 
 		for (const SubmittedFence& submittedFence : _submittedFences)
 		{
@@ -109,6 +110,10 @@ namespace hod::inline rhi
 		{
 			vkDestroyCommandPool(_device, _commandPool, nullptr);
 		}
+		if (_uploadCommandPool != VK_NULL_HANDLE)
+		{
+			vkDestroyCommandPool(_device, _uploadCommandPool, nullptr);
+		}
 
 		if (_device != VK_NULL_HANDLE)
 		{
@@ -132,7 +137,10 @@ namespace hod::inline rhi
 	{
 		if (_device != VK_NULL_HANDLE)
 		{
-			FlushUploads();
+			{
+				std::lock_guard uploadLock(_uploadMutex);
+				FlushUploads();
+			}
 
 			if (vkDeviceWaitIdle(_device) != VK_SUCCESS)
 			{
@@ -141,6 +149,7 @@ namespace hod::inline rhi
 
 			UpdateCompletedSubmissionIndex();
 			ReleaseCompletedDeletions();
+			ReleaseCompletedUploads();
 		}
 	}
 
@@ -194,6 +203,8 @@ namespace hod::inline rhi
 	/// @return
 	bool VulkanRhiDevice::AllocateDescriptorSet(VkDescriptorSetLayout descriptorSetLayout, VkDescriptorSet* descriptorSet, VkDescriptorPool* descriptorPool)
 	{
+		std::lock_guard lock(_descriptorPoolMutex);
+
 		VkDescriptorSetAllocateInfo allocInfo = {};
 		allocInfo.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
 		allocInfo.descriptorSetCount = 1;
@@ -234,7 +245,7 @@ namespace hod::inline rhi
 		return true;
 	}
 
-	/// @brief A pool more, for when the others are full
+	/// @brief A pool more, for when the others are full. With _descriptorPoolMutex held, or before the device is used
 	/// @return
 	bool VulkanRhiDevice::CreateDescriptorPool()
 	{
@@ -382,6 +393,8 @@ namespace hod::inline rhi
 	/// @return
 	VkRenderPass VulkanRhiDevice::GetCompatibleRenderPass(PixelFormat colorFormat, PixelFormat depthFormat)
 	{
+		std::lock_guard lock(_compatibleRenderPassMutex);
+
 		for (const CompatibleRenderPass& compatibleRenderPass : _compatibleRenderPasses)
 		{
 			if (compatibleRenderPass._colorFormat == colorFormat && compatibleRenderPass._depthFormat == depthFormat)
@@ -413,76 +426,80 @@ namespace hod::inline rhi
 	*/
 
 	/// @brief
+	/// @param objects
+	/// @param object
+	template<typename T>
+	void VulkanRhiDevice::Defer(Vector<Deferred<T>>& objects, const T& object)
+	{
+		std::lock_guard lock(_deletionMutex);
+		objects.PushBack({object, GetDeferredDeletionSubmissionIndex()});
+	}
+
+	/// @brief
 	void VulkanRhiDevice::DeferDestroy(VkFramebuffer framebuffer)
 	{
-		_framebuffersToDestroy.PushBack({framebuffer, GetDeferredDeletionSubmissionIndex()});
+		Defer(_framebuffersToDestroy, framebuffer);
 	}
 
 	/// @brief
 	void VulkanRhiDevice::DeferDestroy(VkRenderPass renderPass)
 	{
-		_renderPassesToDestroy.PushBack({renderPass, GetDeferredDeletionSubmissionIndex()});
+		Defer(_renderPassesToDestroy, renderPass);
 	}
 
 	/// @brief
 	void VulkanRhiDevice::DeferDestroy(VkSemaphore semaphore)
 	{
-		_vkSemaphoresToDestroy.PushBack({semaphore, GetDeferredDeletionSubmissionIndex()});
+		Defer(_vkSemaphoresToDestroy, semaphore);
 	}
 
 	/// @brief
 	void VulkanRhiDevice::DeferDestroy(VkSampler sampler)
 	{
-		_samplersToDestroy.PushBack({sampler, GetDeferredDeletionSubmissionIndex()});
+		Defer(_samplersToDestroy, sampler);
 	}
 
 	/// @brief
 	void VulkanRhiDevice::DeferDestroy(VkImageView imageView)
 	{
-		_imageViewsToDestroy.PushBack({imageView, GetDeferredDeletionSubmissionIndex()});
+		Defer(_imageViewsToDestroy, imageView);
 	}
 
 	/// @brief
 	void VulkanRhiDevice::DeferDestroy(VkImage image, VmaAllocation allocation)
 	{
-		_imagesToDestroy.PushBack({{image, allocation}, GetDeferredDeletionSubmissionIndex()});
+		Defer(_imagesToDestroy, DeferredImage{image, allocation});
 	}
 
 	/// @brief
 	void VulkanRhiDevice::DeferDestroy(VkBuffer buffer, VmaAllocation allocation)
 	{
-		_buffersToDestroy.PushBack({{buffer, allocation}, GetDeferredDeletionSubmissionIndex()});
+		Defer(_buffersToDestroy, DeferredBuffer{buffer, allocation});
 	}
 
 	/// @brief
 	void VulkanRhiDevice::DeferDestroy(VkDescriptorSet descriptorSet, VkDescriptorPool descriptorPool)
 	{
-		_descriptorSetsToDestroy.PushBack({{descriptorSet, descriptorPool}, GetDeferredDeletionSubmissionIndex()});
+		Defer(_descriptorSetsToDestroy, DeferredDescriptorSet{descriptorSet, descriptorPool});
 	}
 
 	/// @brief
 	void VulkanRhiDevice::DeferDestroy(VkPipeline pipeline)
 	{
-		_pipelinesToDestroy.PushBack({pipeline, GetDeferredDeletionSubmissionIndex()});
+		Defer(_pipelinesToDestroy, pipeline);
 	}
 
 	/// @brief
 	void VulkanRhiDevice::DeferDestroy(VkPipelineLayout pipelineLayout)
 	{
-		_pipelineLayoutsToDestroy.PushBack({pipelineLayout, GetDeferredDeletionSubmissionIndex()});
-	}
-
-	/// @brief
-	void VulkanRhiDevice::DeferDestroy(VkCommandBuffer commandBuffer)
-	{
-		_commandBuffersToDestroy.PushBack({commandBuffer, GetDeferredDeletionSubmissionIndex()});
+		Defer(_pipelineLayoutsToDestroy, pipelineLayout);
 	}
 
 	/// @brief
 	/// @return
 	uint64_t VulkanRhiDevice::GetDeferredDeletionSubmissionIndex() const
 	{
-		return _lastSubmissionIndex + 1;
+		return _lastSubmissionIndex.load() + 1;
 	}
 
 	/// @brief
@@ -514,8 +531,9 @@ namespace hod::inline rhi
 			return false;
 		}
 
-		++_lastSubmissionIndex;
-		_submittedFences.PushBack({fence, _lastSubmissionIndex});
+		const uint64_t submissionIndex = _lastSubmissionIndex.load() + 1;
+		_lastSubmissionIndex.store(submissionIndex);
+		_submittedFences.PushBack({fence, submissionIndex});
 		return true;
 	}
 
@@ -545,7 +563,7 @@ namespace hod::inline rhi
 		VkCommandBufferAllocateInfo allocInfo = {};
 		allocInfo.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
 		allocInfo.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
-		allocInfo.commandPool = _commandPool;
+		allocInfo.commandPool = _uploadCommandPool;
 		allocInfo.commandBufferCount = 1;
 
 		VkCommandBuffer commandBuffer = VK_NULL_HANDLE;
@@ -561,7 +579,7 @@ namespace hod::inline rhi
 		if (vkBeginCommandBuffer(commandBuffer, &beginInfo) != VK_SUCCESS)
 		{
 			OUTPUT_ERROR("Vulkan: Unable to begin the upload command buffer!");
-			vkFreeCommandBuffers(_device, _commandPool, 1, &commandBuffer);
+			vkFreeCommandBuffers(_device, _uploadCommandPool, 1, &commandBuffer);
 			return VK_NULL_HANDLE;
 		}
 
@@ -572,16 +590,11 @@ namespace hod::inline rhi
 	/// @brief
 	/// @param size
 	/// @param buffer
+	/// @param allocation
 	/// @param mappedData
 	/// @return
-	bool VulkanRhiDevice::CreateUploadBuffer(VkDeviceSize size, VkBuffer* buffer, void** mappedData)
+	bool VulkanRhiDevice::CreateUploadBuffer(VkDeviceSize size, VkBuffer* buffer, VmaAllocation* allocation, void** mappedData)
 	{
-		// Released once the next submission is done, the one that carries the upload commands
-		if (GetUploadCommandBuffer() == VK_NULL_HANDLE)
-		{
-			return false;
-		}
-
 		VkBufferCreateInfo bufferInfo = {};
 		bufferInfo.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
 		bufferInfo.size = size;
@@ -592,17 +605,38 @@ namespace hod::inline rhi
 		allocationCreateInfo.usage = VMA_MEMORY_USAGE_CPU_ONLY; // host coherent
 		allocationCreateInfo.flags = VMA_ALLOCATION_CREATE_MAPPED_BIT;
 
-		VmaAllocation     allocation = VK_NULL_HANDLE;
 		VmaAllocationInfo allocationInfo = {};
-		if (vmaCreateBuffer(_vmaAllocator, &bufferInfo, &allocationCreateInfo, buffer, &allocation, &allocationInfo) != VK_SUCCESS)
+		if (vmaCreateBuffer(_vmaAllocator, &bufferInfo, &allocationCreateInfo, buffer, allocation, &allocationInfo) != VK_SUCCESS)
 		{
 			OUTPUT_ERROR("Vulkan: Unable to create an upload buffer!");
 			return false;
 		}
 
 		*mappedData = allocationInfo.pMappedData;
-		DeferDestroy(*buffer, allocation);
 		return true;
+	}
+
+	/// @brief
+	/// @param rhiDevice
+	VulkanRhiDevice::UploadScope::UploadScope(VulkanRhiDevice& rhiDevice)
+	: _rhiDevice(rhiDevice)
+	, _lock(rhiDevice._uploadMutex)
+	{
+	}
+
+	/// @brief
+	/// @return
+	VkCommandBuffer VulkanRhiDevice::UploadScope::GetCommandBuffer()
+	{
+		return _rhiDevice.GetUploadCommandBuffer();
+	}
+
+	/// @brief No submission while the scope is held: the next one carries the copy
+	/// @param buffer
+	/// @param allocation
+	void VulkanRhiDevice::UploadScope::ReleaseAfterUploads(VkBuffer buffer, VmaAllocation allocation)
+	{
+		_rhiDevice.DeferDestroy(buffer, allocation);
 	}
 
 	/// @brief
@@ -614,9 +648,10 @@ namespace hod::inline rhi
 			return VK_NULL_HANDLE;
 		}
 
+		// Freed once the submission that carries it is done
 		VkCommandBuffer commandBuffer = _uploadCommandBuffer;
 		_uploadCommandBuffer = VK_NULL_HANDLE;
-		DeferDestroy(commandBuffer);
+		_uploadCommandBuffersToFree.PushBack({commandBuffer, GetDeferredDeletionSubmissionIndex()});
 
 		if (vkEndCommandBuffer(commandBuffer) != VK_SUCCESS)
 		{
@@ -652,11 +687,22 @@ namespace hod::inline rhi
 	{
 		UpdateCompletedSubmissionIndex();
 		ReleaseCompletedDeletions();
+		ReleaseCompletedUploads();
 	}
 
-	/// @brief
+	/// @brief On the render thread
+	void VulkanRhiDevice::ReleaseCompletedUploads()
+	{
+		std::lock_guard uploadLock(_uploadMutex); // their pool's
+		ReleaseCompleted(_uploadCommandBuffersToFree, _completedSubmissionIndex,
+		                 [this](VkCommandBuffer commandBuffer) { vkFreeCommandBuffers(_device, _uploadCommandPool, 1, &commandBuffer); });
+	}
+
+	/// @brief On the render thread
 	void VulkanRhiDevice::ReleaseCompletedDeletions()
 	{
+		std::lock_guard lock(_deletionMutex);
+
 		// What uses another object goes before it
 		ReleaseCompleted(_framebuffersToDestroy, _completedSubmissionIndex, [this](VkFramebuffer framebuffer) { vkDestroyFramebuffer(_device, framebuffer, nullptr); });
 		ReleaseCompleted(_vkSemaphoresToDestroy, _completedSubmissionIndex, [this](VkSemaphore semaphore) { vkDestroySemaphore(_device, semaphore, nullptr); });
@@ -669,10 +715,12 @@ namespace hod::inline rhi
 			                 vmaFreeMemory(_vmaAllocator, image.allocation);
 		                 });
 		ReleaseCompleted(_buffersToDestroy, _completedSubmissionIndex, [this](const DeferredBuffer& buffer) { vmaDestroyBuffer(_vmaAllocator, buffer.buffer, buffer.allocation); });
-		ReleaseCompleted(_descriptorSetsToDestroy, _completedSubmissionIndex, [this](const DeferredDescriptorSet& descriptorSet)
-		                 { vkFreeDescriptorSets(_device, descriptorSet.descriptorPool, 1, &descriptorSet.descriptorSet); });
+		{
+			std::lock_guard descriptorPoolLock(_descriptorPoolMutex); // their pools'
+			ReleaseCompleted(_descriptorSetsToDestroy, _completedSubmissionIndex, [this](const DeferredDescriptorSet& descriptorSet)
+			                 { vkFreeDescriptorSets(_device, descriptorSet.descriptorPool, 1, &descriptorSet.descriptorSet); });
+		}
 		ReleaseCompleted(_pipelinesToDestroy, _completedSubmissionIndex, [this](VkPipeline pipeline) { vkDestroyPipeline(_device, pipeline, nullptr); });
-		ReleaseCompleted(_commandBuffersToDestroy, _completedSubmissionIndex, [this](VkCommandBuffer commandBuffer) { vkFreeCommandBuffers(_device, _commandPool, 1, &commandBuffer); });
 		ReleaseCompleted(_pipelineLayoutsToDestroy, _completedSubmissionIndex, [this](VkPipelineLayout pipelineLayout) { vkDestroyPipelineLayout(_device, pipelineLayout, nullptr); });
 		ReleaseCompleted(_renderPassesToDestroy, _completedSubmissionIndex, [this](VkRenderPass renderPass) { vkDestroyRenderPass(_device, renderPass, nullptr); });
 	}
@@ -1032,6 +1080,14 @@ namespace hod::inline rhi
 			return false;
 		}
 
+		// The upload commands', recorded from any thread while the render thread records in the other one
+		poolInfo.flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT;
+		if (vkCreateCommandPool(_device, &poolInfo, nullptr, &_uploadCommandPool) != VK_SUCCESS)
+		{
+			OUTPUT_ERROR("Vulkan: Unable to create the upload command pool!");
+			return false;
+		}
+
 		return true;
 	}
 
@@ -1302,6 +1358,8 @@ namespace hod::inline rhi
 	bool VulkanRhiDevice::SubmitCommandBuffers(CommandBuffer** commandBuffers, uint32_t commandBufferCount, const Semaphore* signalSemaphore, const Semaphore* waitSemaphore,
 	                                          const Fence* fence)
 	{
+		std::lock_guard uploadLock(_uploadMutex); // ends the upload commands, up to the submission index given to them
+
 		Vector<VkCommandBuffer> vkCommandBuffers;
 		vkCommandBuffers.Reserve(commandBufferCount + 1);
 

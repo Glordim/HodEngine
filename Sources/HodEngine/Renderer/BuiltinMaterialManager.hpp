@@ -9,6 +9,7 @@
 #include "HodEngine/Renderer/Material.hpp"
 #include "HodEngine/Core/StaticArray.hpp"
 
+#include <mutex>
 #include <utility>
 
 namespace hod::inline renderer
@@ -19,7 +20,7 @@ namespace hod::inline renderer
 namespace hod::inline renderer
 {
 	/// @brief The materials of the engine itself, built from shaders embedded in it, each with a default instance.
-	/// The materials of a project are MaterialResources.
+	/// The materials of a project are MaterialResources. Each one is built the first time it is wanted, from any thread.
 	class HOD_RENDERER_API BuiltinMaterialManager
 	{
 		_Singleton(BuiltinMaterialManager)
@@ -54,6 +55,11 @@ namespace hod::inline renderer
 		const MaterialInstance* GetBuiltinMaterialDefaultInstance(BuiltinMaterial buildMaterial);
 
 	private:
+		/// @brief Built if it isn't yet. With _mutex held
+		const Material* GetOrBuild(BuiltinMaterial buildMaterial);
+
+	private:
+		std::mutex _mutex; // the arrays below
 		StaticArray<Material*, static_cast<uint32_t>(BuiltinMaterial::Count)> _builtinMaterials = {nullptr}; // c++23 std::to_underlying
 		StaticArray<MaterialInstance*, static_cast<uint32_t>(BuiltinMaterial::Count)> _builtinDefaultInstances = {nullptr};
 		StaticArray<Shader*, static_cast<uint32_t>(BuiltinMaterial::Count)>   _builtinVertexShaders = {nullptr};

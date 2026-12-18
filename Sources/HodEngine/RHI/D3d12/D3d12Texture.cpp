@@ -203,7 +203,7 @@ namespace hod::inline rhi
 
 	/// @brief An upload buffer, mapped, for the upload commands to copy from
 	/// @param size
-	/// @param uploadBuffer to DeferRelease once the copy is recorded
+	/// @param uploadBuffer released by the UploadScope recording the copy (UploadScope::ReleaseAfterUploads)
 	/// @param data
 	/// @return
 	bool D3d12Texture::CreateUploadBuffer(UINT64 size, ComPtr<ID3D12Resource>& uploadBuffer, void*& data)
@@ -315,15 +315,7 @@ namespace hod::inline rhi
 			return true;
 		}
 
-		// Filled by the upload commands, which the CPU does not wait for: before what is submitted next draws with it.
-		// Pending, they make what is released kept until they are done, the upload buffer included.
-		ID3D12GraphicsCommandList* commandList = rhiDevice->GetUploadCommandList();
-		if (commandList == nullptr)
-		{
-			Release();
-			return false;
-		}
-
+		// Filled before the upload commands are held: it may be big, they are recorded by one thread at a time
 		ComPtr<ID3D12Resource>                                                uploadBuffer;
 		StaticArray<D3D12_PLACED_SUBRESOURCE_FOOTPRINT, D3D12_REQ_MIP_LEVELS> uploadFootprints = {}; // one per level
 
@@ -356,7 +348,20 @@ namespace hod::inline rhi
 				mipPixels += (size_t)mipHeight * rowSize;
 			}
 			uploadBuffer->Unmap(0, nullptr);
+		}
 
+		// Filled by the upload commands, which the CPU does not wait for: before what is submitted next draws with it.
+		// Pending, they make what is released kept until they are done, the upload buffer included.
+		D3d12RhiDevice::UploadScope uploads(*rhiDevice);
+		ID3D12GraphicsCommandList*  commandList = uploads.GetCommandList();
+		if (commandList == nullptr)
+		{
+			Release();
+			return false;
+		}
+
+		if (uploadBuffer != nullptr)
+		{
 			for (uint32_t mipLevel = 0; mipLevel < createInfo._mipLevelCount; ++mipLevel)
 			{
 				D3D12_TEXTURE_COPY_LOCATION destination = {};
@@ -375,7 +380,10 @@ namespace hod::inline rhi
 
 		Transition(commandList, ShaderResourceState);
 
-		rhiDevice->DeferRelease(std::move(uploadBuffer));
+		if (uploadBuffer != nullptr)
+		{
+			uploads.ReleaseAfterUploads(std::move(uploadBuffer));
+		}
 		return true;
 	}
 
@@ -390,12 +398,6 @@ namespace hod::inline rhi
 	bool D3d12Texture::UploadRegion(uint32_t x, uint32_t y, uint32_t width, uint32_t height, const uint8_t* pixels, uint32_t mipLevel)
 	{
 		D3d12RhiDevice* rhiDevice = D3d12RhiDevice::GetInstance();
-
-		ID3D12GraphicsCommandList* commandList = rhiDevice->GetUploadCommandList();
-		if (commandList == nullptr)
-		{
-			return false;
-		}
 
 		// The footprint of a texture of the size of the region: its rows aligned as a copy needs them
 		D3D12_RESOURCE_DESC regionDesc = _resource->GetDesc();
@@ -421,6 +423,14 @@ namespace hod::inline rhi
 		}
 		uploadBuffer->Unmap(0, nullptr);
 
+		// Held once the upload buffer is filled: the upload commands are recorded by one thread at a time
+		D3d12RhiDevice::UploadScope uploads(*rhiDevice);
+		ID3D12GraphicsCommandList*  commandList = uploads.GetCommandList();
+		if (commandList == nullptr)
+		{
+			return false;
+		}
+
 		D3D12_TEXTURE_COPY_LOCATION destination = {};
 		destination.pResource = _resource.Get();
 		destination.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
@@ -435,7 +445,7 @@ namespace hod::inline rhi
 		commandList->CopyTextureRegion(&destination, x, y, 0, &source, nullptr);
 		Transition(commandList, ShaderResourceState);
 
-		rhiDevice->DeferRelease(std::move(uploadBuffer));
+		uploads.ReleaseAfterUploads(std::move(uploadBuffer));
 		return true;
 	}
 

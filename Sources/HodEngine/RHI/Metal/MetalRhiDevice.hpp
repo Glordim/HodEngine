@@ -5,6 +5,9 @@
 
 	#include "HodEngine/RHI/RhiDevice.hpp"
 
+	#include <atomic>
+	#include <mutex>
+
 namespace NS
 {
 	class Object;
@@ -74,18 +77,41 @@ namespace hod::inline rhi
 		// Returns where to write, and gives the address the GPU reads it from. Reused once the GPU is done with the frame, see FlushDeferredDeletions.
 		void* AllocateTransient(uint32_t frameIndex, uint32_t size, uint64_t& gpuAddress);
 
-		// Taken into account by the next submission: the residency set is committed once, ahead of it
+		// Taken into account by the next submission: the residency set is committed once, ahead of it. From any thread
 		void AddResourceToResidencySet(const MTL::Allocation* allocation);
 
-		// Released once the GPU is done with the submissions that may use it: the next one, see GetDeferredDeletionSubmissionIndex
+		// Released once the GPU is done with the submissions that may use it: the next one, see GetDeferredDeletionSubmissionIndex. From any thread
 		void DeferRelease(NS::Object* object);
 		// The same for a buffer or a texture, which stays in the residency set until then
 		void DeferReleaseResident(MTL::Allocation* allocation);
 
-		// Commands that upload data into resources (blits), recorded at any time without the CPU waiting for them: they are committed ahead of
-		// the next SubmitCommandBuffers, so that what they upload is ready for it. What is released meanwhile is kept until they are done.
-		MTL4::ComputeCommandEncoder* GetUploadEncoder();
-		// A buffer, in memory shared with the CPU, for an upload command to copy from. Released once the upload commands are done.
+		/// @brief The commands that upload data into resources (blits), recorded at any time without the CPU waiting for them: they are committed
+		/// ahead of the next SubmitCommandBuffers, so that what they upload is ready for it. Recorded from any thread, by one at a time: the one
+		/// holding an UploadScope. No submission meanwhile: what is released then (the upload buffer of a copy recorded in it) is kept until they
+		/// are done
+		class UploadScope
+		{
+		public:
+			explicit UploadScope(MetalRhiDevice& rhiDevice);
+			UploadScope(const UploadScope&) = delete;
+			UploadScope(UploadScope&&) = delete;
+			~UploadScope() = default;
+
+			UploadScope& operator=(const UploadScope&) = delete;
+			UploadScope& operator=(UploadScope&&) = delete;
+
+			/// @return null if it can't be recorded
+			MTL4::ComputeCommandEncoder* GetEncoder();
+			/// @brief The upload buffer a copy recorded in it reads: released once the upload commands are done
+			void ReleaseAfterUploads(MTL::Buffer* uploadBuffer);
+
+		private:
+			MetalRhiDevice&             _rhiDevice;
+			std::lock_guard<std::mutex> _lock;
+		};
+
+		// A buffer, in memory shared with the CPU, for an upload command to copy from: filled out of any UploadScope (it may be big, the upload
+		// commands aren't held meanwhile), released by the UploadScope recording the copy, or by DeferReleaseResident when none is. From any thread
 		MTL::Buffer* CreateUploadBuffer(uint32_t size);
 
 	protected:
@@ -94,7 +120,8 @@ namespace hod::inline rhi
 		void FlushDeferredDeletions(uint32_t frameIndex) override;
 
 	private:
-		// To call after each commit: gives it the next submission index, which the submission event takes once the GPU is done with it
+		// To call after each commit, with _uploadMutex held: gives it the next submission index, which the submission event takes once the GPU is
+		// done with it
 		void SignalSubmissionIndex();
 		// What is released now may be used by the submissions up to the next one
 		uint64_t GetDeferredDeletionSubmissionIndex() const;
@@ -102,9 +129,11 @@ namespace hod::inline rhi
 
 		void CommitResidencySet();
 
-		// Ends the pending upload commands, for the caller to commit them now. Null when there are none.
+		// The upload commands being recorded, begun if needed. With _uploadMutex held
+		MTL4::ComputeCommandEncoder* GetUploadEncoder();
+		// Ends the pending upload commands, for the caller to commit them now. Null when there are none. With _uploadMutex held
 		MTL4::CommandBuffer* EndUploads();
-		void                 FlushUploads(); // commits them on their own, for WaitIdle
+		void                 FlushUploads(); // commits them on their own, for WaitIdle. With _uploadMutex held
 
 	private:
 		// What the command buffers of a frame in flight are recorded with, reused once the GPU is done with them
@@ -122,12 +151,13 @@ namespace hod::inline rhi
 		MTL::Device*        _device = nullptr;
 		MTL4::CommandQueue* _commandQueue = nullptr;
 		Vector<FrameData>   _frames; // one per frame in flight
+		std::mutex          _residencyMutex; // _residencySet and _residencySetChanged
 		MTL::ResidencySet*  _residencySet = nullptr;
 		bool                _residencySetChanged = false; // not committed yet
 
 		// Takes the index of each submission once the GPU is done with it, and so with the ones before
-		MTL::SharedEvent* _submissionEvent = nullptr;
-		uint64_t          _lastSubmissionIndex = 0;
+		MTL::SharedEvent*     _submissionEvent = nullptr;
+		std::atomic<uint64_t> _lastSubmissionIndex = 0; // written with _uploadMutex held, read from any thread
 
 		// Released with the index of the next submission: once the GPU is done with it, the last one that may use them
 		template<typename T>
@@ -137,9 +167,13 @@ namespace hod::inline rhi
 			uint64_t _submissionIndex = 0;
 		};
 
+		std::mutex                         _deletionMutex; // The lists below
 		Vector<Deferred<NS::Object*>>      _objectsToRelease;
 		Vector<Deferred<MTL::Allocation*>> _allocationsToRelease;
 
+		// Held while recording the upload commands (UploadScope) and by each submission, which ends them: no submission between the release of
+		// what a copy reads and the copy
+		std::mutex _uploadMutex;
 		// Recording, until EndUploads. The allocator is the upload command buffer's own: released with it, whatever the frame it is committed with
 		MTL4::CommandAllocator*      _uploadCommandAllocator = nullptr;
 		MTL4::CommandBuffer*         _uploadCommandBuffer = nullptr;

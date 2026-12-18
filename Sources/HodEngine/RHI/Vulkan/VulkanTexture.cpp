@@ -134,20 +134,6 @@ namespace hod::inline rhi
 			imageUsageFlags |= VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
 		}
 
-		// Filled before the image is created: a failure leaves nothing to release
-		VkBuffer uploadBuffer = VK_NULL_HANDLE;
-		if (pixels != nullptr)
-		{
-			const VkDeviceSize bufferSize = ComputeMipChainByteSize(width, height, mipLevelCount, createInfo._format);
-
-			void* uploadData = nullptr;
-			if (rhiDevice->CreateUploadBuffer(bufferSize, &uploadBuffer, &uploadData) == false)
-			{
-				return false;
-			}
-			memcpy(uploadData, pixels, static_cast<size_t>(bufferSize));
-		}
-
 		if (rhiDevice->CreateImage(width, height, format, VK_IMAGE_TILING_OPTIMAL, imageUsageFlags, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, &_textureImage, &_textureImageMemory,
 		                           mipLevelCount) == false)
 		{
@@ -189,11 +175,32 @@ namespace hod::inline rhi
 
 		if ((createInfo._usage & TextureUsage::CopyDst) != TextureUsage::None)
 		{
+			// Filled before the upload commands are held: it may be big, they are recorded by one thread at a time
+			VkBuffer      uploadBuffer = VK_NULL_HANDLE;
+			VmaAllocation uploadAllocation = VK_NULL_HANDLE;
+			if (pixels != nullptr)
+			{
+				const VkDeviceSize bufferSize = ComputeMipChainByteSize(width, height, mipLevelCount, createInfo._format);
+
+				void* uploadData = nullptr;
+				if (rhiDevice->CreateUploadBuffer(bufferSize, &uploadBuffer, &uploadAllocation, &uploadData) == false)
+				{
+					Release();
+					return false;
+				}
+				memcpy(uploadData, pixels, static_cast<size_t>(bufferSize));
+			}
+
 			// Filled by the upload commands, which the CPU does not wait for: before what is submitted next draws with it.
 			// The layout transitions between these layouts always succeed.
-			VkCommandBuffer commandBuffer = rhiDevice->GetUploadCommandBuffer();
+			VulkanRhiDevice::UploadScope uploads(*rhiDevice);
+			VkCommandBuffer              commandBuffer = uploads.GetCommandBuffer();
 			if (commandBuffer == VK_NULL_HANDLE)
 			{
+				if (uploadBuffer != VK_NULL_HANDLE)
+				{
+					rhiDevice->DeferDestroy(uploadBuffer, uploadAllocation);
+				}
 				Release();
 				return false;
 			}
@@ -224,6 +231,11 @@ namespace hod::inline rhi
 
 			rhiDevice->TransitionImageLayout(commandBuffer, _textureImage, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
 			                                 VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, mipLevelCount);
+
+			if (uploadBuffer != VK_NULL_HANDLE)
+			{
+				uploads.ReleaseAfterUploads(uploadBuffer, uploadAllocation);
+			}
 		}
 
 		return true;
@@ -243,17 +255,21 @@ namespace hod::inline rhi
 
 		const VkDeviceSize bufferSize = (VkDeviceSize)width * height * GetPixelByteSize(GetFormat());
 
-		VkBuffer uploadBuffer = VK_NULL_HANDLE;
-		void*    uploadData = nullptr;
-		if (rhiDevice->CreateUploadBuffer(bufferSize, &uploadBuffer, &uploadData) == false)
+		// Filled before the upload commands are held: they are recorded by one thread at a time
+		VkBuffer      uploadBuffer = VK_NULL_HANDLE;
+		VmaAllocation uploadAllocation = VK_NULL_HANDLE;
+		void*         uploadData = nullptr;
+		if (rhiDevice->CreateUploadBuffer(bufferSize, &uploadBuffer, &uploadAllocation, &uploadData) == false)
 		{
 			return false;
 		}
 		memcpy(uploadData, pixels, static_cast<size_t>(bufferSize));
 
-		VkCommandBuffer commandBuffer = rhiDevice->GetUploadCommandBuffer();
+		VulkanRhiDevice::UploadScope uploads(*rhiDevice);
+		VkCommandBuffer              commandBuffer = uploads.GetCommandBuffer();
 		if (commandBuffer == VK_NULL_HANDLE)
 		{
+			rhiDevice->DeferDestroy(uploadBuffer, uploadAllocation);
 			return false;
 		}
 
@@ -272,6 +288,7 @@ namespace hod::inline rhi
 		rhiDevice->TransitionImageLayout(commandBuffer, _textureImage, VK_IMAGE_ASPECT_COLOR_BIT, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
 		                                 GetMipLevelCount());
 
+		uploads.ReleaseAfterUploads(uploadBuffer, uploadAllocation);
 		return true;
 	}
 

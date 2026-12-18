@@ -78,8 +78,11 @@ namespace hod::inline rhi
 		WaitIdle();
 
 		// Nothing is submitted anymore: what was released after the last submission can go too. From now on, DeferRelease and DeferFree act right away.
-		ReleaseCompletedDeletions(_lastSubmissionIndex + 1);
-		_deferredDeletionsClosed = true;
+		ReleaseCompletedDeletions(_lastSubmissionIndex.load() + 1);
+		{
+			std::lock_guard lock(_deletionMutex);
+			_deferredDeletionsClosed = true;
+		}
 
 		_freeCommandLists.Clear();
 
@@ -374,17 +377,22 @@ namespace hod::inline rhi
 			return;
 		}
 
-		FlushUploads();
-
-		if (SignalSubmissionIndex() == false)
+		uint64_t submissionIndex = 0;
 		{
-			OUTPUT_ERROR("D3d12: WaitIdle failed!");
-			return;
+			std::lock_guard uploadLock(_uploadMutex);
+			FlushUploads();
+
+			if (SignalSubmissionIndex() == false)
+			{
+				OUTPUT_ERROR("D3d12: WaitIdle failed!");
+				return;
+			}
+			submissionIndex = _lastSubmissionIndex.load();
 		}
 
-		if (_submissionFence->GetCompletedValue() < _lastSubmissionIndex)
+		if (_submissionFence->GetCompletedValue() < submissionIndex)
 		{
-			if (FAILED(_submissionFence->SetEventOnCompletion(_lastSubmissionIndex, _idleEvent)))
+			if (FAILED(_submissionFence->SetEventOnCompletion(submissionIndex, _idleEvent)))
 			{
 				OUTPUT_ERROR("D3d12: WaitIdle failed!");
 				return;
@@ -482,12 +490,15 @@ namespace hod::inline rhi
 	/// @return
 	bool D3d12RhiDevice::AcquireCommandList(ComPtr<ID3D12CommandAllocator>& commandAllocator, ComPtr<ID3D12GraphicsCommandList>& commandList)
 	{
-		if (_freeCommandLists.Empty() == false)
 		{
-			commandAllocator = std::move(_freeCommandLists.Back()._commandAllocator);
-			commandList = std::move(_freeCommandLists.Back()._commandList);
-			_freeCommandLists.PopBack();
-			return true;
+			std::lock_guard lock(_freeCommandListMutex);
+			if (_freeCommandLists.Empty() == false)
+			{
+				commandAllocator = std::move(_freeCommandLists.Back()._commandAllocator);
+				commandList = std::move(_freeCommandLists.Back()._commandList);
+				_freeCommandLists.PopBack();
+				return true;
+			}
 		}
 
 		if (FAILED(_device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&commandAllocator))))
@@ -520,7 +531,30 @@ namespace hod::inline rhi
 		CommandList freeCommandList;
 		freeCommandList._commandAllocator = std::move(commandAllocator);
 		freeCommandList._commandList = std::move(commandList);
+		std::lock_guard lock(_freeCommandListMutex);
 		_freeCommandLists.PushBack(std::move(freeCommandList));
+	}
+
+	/// @brief
+	/// @param rhiDevice
+	D3d12RhiDevice::UploadScope::UploadScope(D3d12RhiDevice& rhiDevice)
+	: _rhiDevice(rhiDevice)
+	, _lock(rhiDevice._uploadMutex)
+	{
+	}
+
+	/// @brief
+	/// @return
+	ID3D12GraphicsCommandList* D3d12RhiDevice::UploadScope::GetCommandList()
+	{
+		return _rhiDevice.GetUploadCommandList();
+	}
+
+	/// @brief No submission while the scope is held: the next one carries the copy
+	/// @param uploadBuffer
+	void D3d12RhiDevice::UploadScope::ReleaseAfterUploads(ComPtr<ID3D12Resource> uploadBuffer)
+	{
+		_rhiDevice.DeferRelease(std::move(uploadBuffer));
 	}
 
 	/// @brief
@@ -565,7 +599,10 @@ namespace hod::inline rhi
 		DeferredCommandList deferredCommandList;
 		deferredCommandList._commandList = std::move(_uploadCommandList);
 		deferredCommandList._submissionIndex = GetDeferredDeletionSubmissionIndex();
-		_commandListsToRelease.PushBack(std::move(deferredCommandList));
+		{
+			std::lock_guard lock(_deletionMutex);
+			_commandListsToRelease.PushBack(std::move(deferredCommandList));
+		}
 		_uploadCommandList = CommandList();
 
 		if (closed == false)
@@ -594,6 +631,8 @@ namespace hod::inline rhi
 	/// @return
 	bool D3d12RhiDevice::GetSamplerTable(const D3d12Sampler* const* samplers, uint32_t samplerCount, D3D12_GPU_DESCRIPTOR_HANDLE& samplerTable)
 	{
+		std::lock_guard lock(_samplerTableMutex);
+
 		// Samplers are compared by their settings: unlike their address, it tells them apart for as long as the table lives
 		for (const SamplerTable& existingTable : _samplerTables)
 		{
@@ -637,7 +676,13 @@ namespace hod::inline rhi
 	/// @param object
 	void D3d12RhiDevice::DeferRelease(ComPtr<IUnknown> object)
 	{
-		if (object != nullptr && _deferredDeletionsClosed == false)
+		if (object == nullptr)
+		{
+			return;
+		}
+
+		std::lock_guard lock(_deletionMutex);
+		if (_deferredDeletionsClosed == false)
 		{
 			_objectsToRelease.PushBack({object.Detach(), GetDeferredDeletionSubmissionIndex()});
 		}
@@ -649,6 +694,7 @@ namespace hod::inline rhi
 	/// @param count
 	void D3d12RhiDevice::DeferFree(D3d12DescriptorHeap& descriptorHeap, uint32_t index, uint32_t count)
 	{
+		std::lock_guard lock(_deletionMutex);
 		if (_deferredDeletionsClosed)
 		{
 			descriptorHeap.Free(index, count);
@@ -667,19 +713,20 @@ namespace hod::inline rhi
 	/// @return
 	uint64_t D3d12RhiDevice::GetDeferredDeletionSubmissionIndex() const
 	{
-		return _lastSubmissionIndex + 1;
+		return _lastSubmissionIndex.load() + 1;
 	}
 
 	/// @brief
 	/// @return
 	bool D3d12RhiDevice::SignalSubmissionIndex()
 	{
-		if (FAILED(_commandQueue->Signal(_submissionFence.Get(), _lastSubmissionIndex + 1)))
+		const uint64_t submissionIndex = _lastSubmissionIndex.load() + 1;
+		if (FAILED(_commandQueue->Signal(_submissionFence.Get(), submissionIndex)))
 		{
 			OUTPUT_ERROR("D3d12: Unable to signal the submission fence!");
 			return false;
 		}
-		++_lastSubmissionIndex;
+		_lastSubmissionIndex.store(submissionIndex);
 		return true;
 	}
 
@@ -700,6 +747,8 @@ namespace hod::inline rhi
 	/// @param completedSubmissionIndex the GPU is done with the submissions up to it
 	void D3d12RhiDevice::ReleaseCompletedDeletions(uint64_t completedSubmissionIndex)
 	{
+		std::lock_guard lock(_deletionMutex);
+
 		uint32_t count = 0;
 		while (count < _objectsToRelease.Size() && _objectsToRelease[count]._submissionIndex <= completedSubmissionIndex)
 		{
@@ -749,6 +798,8 @@ namespace hod::inline rhi
 	{
 		// Everything goes through the one command queue, which executes in the order it is given the work, presents included:
 		// there is nothing left for the semaphores to order
+
+		std::lock_guard uploadLock(_uploadMutex); // ends the upload commands, up to the submission index given to them
 
 		Vector<ID3D12CommandList*> commandLists;
 		commandLists.Reserve(commandBufferCount + 1);

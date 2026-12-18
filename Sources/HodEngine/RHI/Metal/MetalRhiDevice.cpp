@@ -91,26 +91,31 @@ namespace hod::inline rhi
 			return;
 		}
 
-		FlushUploads();
+		uint64_t submissionIndex = 0;
+		{
+			std::lock_guard uploadLock(_uploadMutex);
+			FlushUploads();
+			SignalSubmissionIndex();
+			submissionIndex = _lastSubmissionIndex.load();
+		}
+		_submissionEvent->waitUntilSignaledValue(submissionIndex, UINT64_MAX);
 
-		SignalSubmissionIndex();
-		_submissionEvent->waitUntilSignaledValue(_lastSubmissionIndex, UINT64_MAX);
-
-		ReleaseCompletedDeletions(_lastSubmissionIndex);
+		ReleaseCompletedDeletions(submissionIndex);
 	}
 
 	/// @brief
 	void MetalRhiDevice::SignalSubmissionIndex()
 	{
-		++_lastSubmissionIndex;
-		_commandQueue->signalEvent(_submissionEvent, _lastSubmissionIndex);
+		const uint64_t submissionIndex = _lastSubmissionIndex.load() + 1;
+		_lastSubmissionIndex.store(submissionIndex);
+		_commandQueue->signalEvent(_submissionEvent, submissionIndex);
 	}
 
 	/// @brief
 	/// @return
 	uint64_t MetalRhiDevice::GetDeferredDeletionSubmissionIndex() const
 	{
-		return _lastSubmissionIndex + 1;
+		return _lastSubmissionIndex.load() + 1;
 	}
 
 	/// @brief
@@ -119,6 +124,7 @@ namespace hod::inline rhi
 	{
 		if (object != nullptr)
 		{
+			std::lock_guard lock(_deletionMutex);
 			_objectsToRelease.PushBack({object, GetDeferredDeletionSubmissionIndex()});
 		}
 	}
@@ -129,6 +135,7 @@ namespace hod::inline rhi
 	{
 		if (allocation != nullptr)
 		{
+			std::lock_guard lock(_deletionMutex);
 			_allocationsToRelease.PushBack({allocation, GetDeferredDeletionSubmissionIndex()});
 		}
 	}
@@ -137,6 +144,8 @@ namespace hod::inline rhi
 	/// @param completedSubmissionIndex the GPU is done with the submissions up to it
 	void MetalRhiDevice::ReleaseCompletedDeletions(uint64_t completedSubmissionIndex)
 	{
+		std::lock_guard lock(_deletionMutex);
+
 		uint32_t completedObjectCount = CountCompleted(_objectsToRelease, completedSubmissionIndex);
 		for (uint32_t index = 0; index < completedObjectCount; ++index)
 		{
@@ -148,11 +157,14 @@ namespace hod::inline rhi
 		uint32_t completedAllocationCount = CountCompleted(_allocationsToRelease, completedSubmissionIndex);
 		if (completedAllocationCount > 0)
 		{
-			for (uint32_t index = 0; index < completedAllocationCount; ++index)
 			{
-				_residencySet->removeAllocation(_allocationsToRelease[index]._object);
+				std::lock_guard residencyLock(_residencyMutex);
+				for (uint32_t index = 0; index < completedAllocationCount; ++index)
+				{
+					_residencySet->removeAllocation(_allocationsToRelease[index]._object);
+				}
+				_residencySetChanged = true;
 			}
-			_residencySetChanged = true;
 			CommitResidencySet();
 
 			for (uint32_t index = 0; index < completedAllocationCount; ++index)
@@ -161,6 +173,28 @@ namespace hod::inline rhi
 			}
 			EraseFirst(_allocationsToRelease, completedAllocationCount);
 		}
+	}
+
+	/// @brief
+	/// @param rhiDevice
+	MetalRhiDevice::UploadScope::UploadScope(MetalRhiDevice& rhiDevice)
+	: _rhiDevice(rhiDevice)
+	, _lock(rhiDevice._uploadMutex)
+	{
+	}
+
+	/// @brief
+	/// @return
+	MTL4::ComputeCommandEncoder* MetalRhiDevice::UploadScope::GetEncoder()
+	{
+		return _rhiDevice.GetUploadEncoder();
+	}
+
+	/// @brief No submission while the scope is held: the next one carries the copy
+	/// @param uploadBuffer
+	void MetalRhiDevice::UploadScope::ReleaseAfterUploads(MTL::Buffer* uploadBuffer)
+	{
+		_rhiDevice.DeferReleaseResident(uploadBuffer);
 	}
 
 	/// @brief
@@ -209,7 +243,7 @@ namespace hod::inline rhi
 	/// @return null if it can't be created
 	MTL::Buffer* MetalRhiDevice::CreateUploadBuffer(uint32_t size)
 	{
-		// Released once the next submission is done, the one that carries the upload commands
+		// Resident for the submission that carries the upload commands, which the UploadScope recording the copy releases it after
 		MTL::Buffer* buffer = _device->newBuffer(size, MTL::ResourceStorageModeShared);
 		if (buffer == nullptr)
 		{
@@ -218,7 +252,6 @@ namespace hod::inline rhi
 		}
 
 		AddResourceToResidencySet(buffer);
-		DeferReleaseResident(buffer);
 		return buffer;
 	}
 
@@ -264,6 +297,7 @@ namespace hod::inline rhi
 												const Fence* fence)
 	{
 		MetalAutoreleaseScope autoreleaseScope;
+		std::lock_guard       uploadLock(_uploadMutex); // ends the upload commands, up to the submission index given to them
 
 		MTL4::CommandBuffer** mtlCommandBuffers = (MTL4::CommandBuffer**)alloca(sizeof(MTL4::CommandBuffer*) * (commandBufferCount + 1));
 		uint32_t              mtlCommandBufferCount = 0;
@@ -296,7 +330,7 @@ namespace hod::inline rhi
 		// Their command allocators and transient memory are in use until this submission is done
 		for (uint32_t commandBufferIndex = 0; commandBufferIndex < commandBufferCount; ++commandBufferIndex)
 		{
-			_frames[static_cast<MetalCommandBuffer*>(commandBuffers[commandBufferIndex])->GetFrameIndex()]._submissionIndex = _lastSubmissionIndex;
+			_frames[static_cast<MetalCommandBuffer*>(commandBuffers[commandBufferIndex])->GetFrameIndex()]._submissionIndex = _lastSubmissionIndex.load();
 		}
 
 		if (signalSemaphore != nullptr)
@@ -506,6 +540,7 @@ namespace hod::inline rhi
 	/// @param allocation
 	void MetalRhiDevice::AddResourceToResidencySet(const MTL::Allocation* allocation)
 	{
+		std::lock_guard lock(_residencyMutex);
 		_residencySet->addAllocation(allocation);
 		_residencySetChanged = true;
 	}
@@ -513,6 +548,7 @@ namespace hod::inline rhi
 	/// @brief
 	void MetalRhiDevice::CommitResidencySet()
 	{
+		std::lock_guard lock(_residencyMutex);
 		if (_residencySetChanged)
 		{
 			_residencySet->commit();

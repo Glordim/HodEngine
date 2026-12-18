@@ -40,6 +40,7 @@ namespace hod::inline renderer
 	/// @brief
 	void BuiltinMaterialManager::Clear()
 	{
+		std::lock_guard lock(_mutex);
 		for (uint32_t index = 0; index < _builtinMaterials.Size(); ++index)
 		{
 			DefaultAllocator::GetInstance().Delete(_builtinDefaultInstances[index]);
@@ -197,6 +198,15 @@ namespace hod::inline renderer
 	/// @return
 	const Material* BuiltinMaterialManager::GetBuiltinMaterial(BuiltinMaterial buildMaterial)
 	{
+		std::lock_guard lock(_mutex);
+		return GetOrBuild(buildMaterial);
+	}
+
+	/// @brief
+	/// @param buildMaterial
+	/// @return
+	const Material* BuiltinMaterialManager::GetOrBuild(BuiltinMaterial buildMaterial)
+	{
 		assert(buildMaterial != BuiltinMaterial::Count);
 
 		Material* material = _builtinMaterials[static_cast<uint32_t>(buildMaterial)]; // c++23 std::to_underlying
@@ -254,7 +264,8 @@ namespace hod::inline renderer
 	/// @return
 	const MaterialInstance* BuiltinMaterialManager::GetBuiltinMaterialDefaultInstance(BuiltinMaterial buildMaterial)
 	{
-		if (GetBuiltinMaterial(buildMaterial) == nullptr)
+		std::lock_guard lock(_mutex);
+		if (GetOrBuild(buildMaterial) == nullptr)
 		{
 			return nullptr;
 		}

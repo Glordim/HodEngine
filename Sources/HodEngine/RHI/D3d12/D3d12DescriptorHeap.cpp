@@ -53,6 +53,7 @@ namespace hod::inline rhi
 	uint32_t D3d12DescriptorHeap::Allocate(uint32_t count)
 	{
 		Assert(count > 0);
+		std::lock_guard lock(_mutex);
 
 		if (count <= _freeBlocks.Size() && _freeBlocks[count - 1].Empty() == false)
 		{
@@ -77,6 +78,7 @@ namespace hod::inline rhi
 	/// @param count
 	void D3d12DescriptorHeap::Free(uint32_t index, uint32_t count)
 	{
+		std::lock_guard lock(_mutex);
 		Assert(count > 0 && index + count <= _next);
 
 		if (_freeBlocks.Size() < count)
