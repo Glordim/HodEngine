@@ -11,7 +11,7 @@ namespace hod::inline gamesystems
 
 namespace hod::inline editor
 {
-	/// @brief A reference to a resource (ResourceRef<T>): the asset it references, picked among the ones of its type
+	/// @brief A reference to a resource (ResourceRef<T>, SoftResourceRef<T>): the asset it references, picked among the ones of its type
 	class HOD_CORE_EDITOR_API ResourceRefDrawer : public PropertyDrawer<ResourceRefBase>
 	{
 	public:

@@ -33,7 +33,10 @@ target_link_libraries(TestsUI
 		GTest::gtest_main
 )
 
-target_compile_definitions(TestsUI PUBLIC ${HOD_PLATFORM_DEFINE})
+target_compile_definitions(TestsUI
+	PUBLIC ${HOD_PLATFORM_DEFINE}
+	PRIVATE TESTS_TEXT_FIXTURES_DIR="${PROJECT_SOURCE_DIR}/../Text/Fixtures" # the fonts
+)
 
 include(GoogleTest)
 gtest_discover_tests(TestsUI)

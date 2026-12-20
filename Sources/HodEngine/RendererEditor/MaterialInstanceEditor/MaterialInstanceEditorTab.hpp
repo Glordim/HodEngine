@@ -7,6 +7,7 @@
 #include <HodEngine/Math/Vector2.hpp>
 #include <HodEngine/Math/Vector4.hpp>
 #include <HodEngine/GameSystems/Resource/ResourceRef.hpp>
+#include <HodEngine/GameSystems/Resource/SoftResourceRef.hpp>
 #include <memory>
 #include "HodEngine/Core/Vector.hpp"
 
@@ -27,8 +28,8 @@ namespace hod::inline editor
 
 		virtual ~MaterialInstanceSettings() = default;
 
-		ResourceRef<MaterialResource>	_material;
-		Document						_params;
+		SoftResourceRef<MaterialResource>	_material; // Named only: the instance edited is the asset's resource, with its own
+		Document							_params;
 	};
 
 	/// @brief 

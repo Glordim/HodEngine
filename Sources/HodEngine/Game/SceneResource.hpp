@@ -12,6 +12,9 @@ namespace hod::inline game
 		REFLECTED_CLASS(SceneResource, Resource)
 
 	public:
+		/// @brief See Resource::SoftReferenceOnly
+		static constexpr bool SoftReferenceOnly = true;
+
 						SceneResource() = default;
 						SceneResource(const SceneResource&) = delete;
 						SceneResource(SceneResource&&) = delete;

@@ -96,6 +96,7 @@ namespace hod::inline game
 		{
 			return false;
 		}
+		sceneSerializer.LoadMandatoryReferences();
 
 		for (Entity* entity : sceneSerializer.GetEntities())
 		{

@@ -119,7 +119,9 @@ namespace hod::inline gamesystems
 				{
 					if (found._loadingThread == thisThread)
 					{
-						OUTPUT_ERROR("ResourceManager::GetResource: resource {} wanted by its own loading (resources referencing each other)", uid.ToString());
+						OUTPUT_ERROR("ResourceManager::GetResource: resource {} wanted by its own loading: resources referencing each other, one of these references has to be a "
+						             "SoftResourceRef",
+						             uid.ToString());
 						return nullptr;
 					}
 					_loadedCondition.wait(lock);

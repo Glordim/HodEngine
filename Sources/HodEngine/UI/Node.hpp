@@ -264,6 +264,10 @@ namespace hod::inline ui
 		// An instance of a prefab (see PrefabInstance) is built from the prefab, then given its overrides.
 		// @return the new child, nullptr if the entry couldn't be read (nothing is added then)
 		Node*						AddChildFromDocument(const DocumentNode& documentNode);
+		// Loads what this node and its subtree need to be shown: their resources (see LoadResources), the mandatory references (ResourceRef) of their
+		// LayoutParams, Layout, Interaction and View. By Canvas::DeserializeFromDocument, once the whole tree is read (the overrides of the prefab instances
+		// too). A subtree added on its own (AddChildFromDocument) loads them as they are first used.
+		void						LoadMandatoryReferences();
 
 	public:
 
@@ -277,6 +281,9 @@ namespace hod::inline ui
 										float availableStart, float availableExtent, float desiredExtent, float minExtent, float maxExtent, uint8_t alignIndex, bool startIsIndex0, float& outOffset, float& outExtent);
 
 	protected:
+
+		// Loads the resources the node needs to be drawn. Default: the mandatory references (ResourceRef) among its properties.
+		virtual void				LoadResources();
 
 		// What a drawing node overrides (ImageNode, TextNode...). Default: draws nothing.
 		virtual void				DrawSelf(DrawContext& drawContext);

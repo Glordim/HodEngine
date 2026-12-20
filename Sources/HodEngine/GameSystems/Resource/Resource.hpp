@@ -13,7 +13,7 @@ namespace hod::inline gamesystems
 {
 	class ResourceContainer;
 
-	/// @brief What an asset is cooked into, loaded by the ResourceManager and shared by who references it (ResourceHandle, ResourceRef).
+	/// @brief What an asset is cooked into, loaded by the ResourceManager and shared by who references it (ResourceHandle, ResourceRef, SoftResourceRef).
 	///
 	/// Its constructor only builds it, empty (under the manager's lock): Initialize reads what it is made of.
 	///
@@ -37,6 +37,10 @@ namespace hod::inline gamesystems
 			void*    _buffer = nullptr;
 			uint32_t _size = 0;
 		};
+
+		/// @brief Whether it is only referenced by SoftResourceRef, never loaded with what references it (a ResourceRef, which refuses it): a scene, a
+		/// level would load the next one, which would load the one after...
+		static constexpr bool SoftReferenceOnly = false;
 
 	public:
 		Resource() = default;

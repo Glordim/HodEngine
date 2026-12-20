@@ -200,6 +200,8 @@ namespace hod::inline ui
 		const DocumentNode* overrideScalerNode = documentNode.GetChild("OverrideScaler");
 		SetOverrideScaler(overrideScalerNode != nullptr && overrideScalerNode->GetBool());
 
+		_rootNode->LoadMandatoryReferences();
+
 		return true;
 	}
 

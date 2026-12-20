@@ -224,7 +224,7 @@ namespace hod::inline editor
 			{
 				excludedFonts.PushBack(fontAsset->GetUid());
 			}
-			for (const ResourceRef<FontResource>& fallback : fontSettings._fallbacks)
+			for (const SoftResourceRef<FontResource>& fallback : fontSettings._fallbacks)
 			{
 				if (fallback.GetUid().IsValid())
 				{

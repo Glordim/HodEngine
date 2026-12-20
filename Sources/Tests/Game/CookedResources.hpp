@@ -24,8 +24,7 @@ namespace hod
 			{
 				EXPECT_TRUE(FileSystem::CreateInstance()->Init());
 			}
-			_directory = FileSystem::GetTemporaryPath() / "HodCookedResources";
-			std::filesystem::remove_all(_directory.GetString().CStr());
+			_directory = FileSystem::GetTemporaryPath() / ("HodCookedResources_" + UID::GenerateUID().ToString()); // Tests run at the same time have theirs
 			EXPECT_TRUE(FileSystem::GetInstance()->CreateDirectories(_directory / ResourceVariant::UnlocalizedName));
 			ResourceManager::CreateInstance()->SetResourceDirectory(_directory);
 		}
@@ -43,16 +42,38 @@ namespace hod
 		CookedResources(const CookedResources&) = delete;
 		CookedResources& operator=(const CookedResources&) = delete;
 
+		/// @brief Cooked only, not loaded
+		void Save(ResourceContainer& container, const UID& uid)
+		{
+			EXPECT_TRUE(container.Save(GetPath(uid), _directory));
+		}
+
+		UID Save(ResourceContainer& container)
+		{
+			const UID uid = UID::GenerateUID();
+			Save(container, uid);
+			return uid;
+		}
+
 		/// @return Null if it can't be loaded
 		template<typename _Resource_>
 		ResourceHandle<_Resource_> Load(ResourceContainer& container)
 		{
-			const UID uid = UID::GenerateUID();
-			EXPECT_TRUE(container.Save(_directory / ResourceVariant::UnlocalizedName / (uid.ToString() + ".res"), _directory));
-			return ResourceManager::GetInstance()->GetResource<_Resource_>(uid);
+			return ResourceManager::GetInstance()->GetResource<_Resource_>(Save(container));
+		}
+
+		/// @brief Can't be loaded anymore; loaded, it stays
+		void DeleteFile(const UID& uid)
+		{
+			EXPECT_TRUE(std::filesystem::remove(GetPath(uid).GetString().CStr()));
 		}
 
 	private:
+		Path GetPath(const UID& uid) const
+		{
+			return _directory / ResourceVariant::UnlocalizedName / (uid.ToString() + ".res");
+		}
+
 		Path _directory;
 		bool _ownsFileSystem = false;
 	};

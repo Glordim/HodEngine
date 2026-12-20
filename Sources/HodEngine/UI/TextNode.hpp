@@ -95,6 +95,8 @@ namespace hod::inline ui
 
 	protected:
 
+		// The faces the text is drawn with too: its font only names them (see FontChain)
+		void								LoadResources() override;
 		void								DrawSelf(DrawContext& drawContext) override;
 
 	private:

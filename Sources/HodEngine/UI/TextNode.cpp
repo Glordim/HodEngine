@@ -273,6 +273,13 @@ namespace hod::inline ui
 		}
 	}
 
+	/// @brief
+	void TextNode::LoadResources()
+	{
+		Node::LoadResources();
+		_layoutDirty |= _fontChain.Update(_font.GetResource(), _fontWeight, _italic);
+	}
+
 	/// @brief The font, its style and their fallbacks are followed: shaped again when one of them is reloaded (another face), drawn otherwise, added or removed
 	/// @return
 	const TextLayout* TextNode::UpdateLayout() const

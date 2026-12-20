@@ -11,6 +11,7 @@
 #include "HodEngine/Core/Reflection/ReflectionDescriptor.hpp"
 #include "HodEngine/Core/Serialization/Serializer.hpp"
 #include <HodEngine/GameSystems/Resource/ResourceContainer.hpp>
+#include <HodEngine/GameSystems/Resource/ResourceRef.hpp>
 
 namespace hod::inline game
 {
@@ -134,6 +135,7 @@ namespace hod::inline game
 				OUTPUT_ERROR("DataTableResource::Initialize: unable to deserialize row {}", index);
 				return false;
 			}
+			ResourceRefBase::LoadMandatory(*_rowDescriptor, _rows + index * _rowStride);
 
 			rowNode = rowNode->GetNextSibling();
 		}

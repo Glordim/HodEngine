@@ -16,6 +16,7 @@
 #include "HodEngine/Core/Serialization/Serializer.hpp"
 
 #include <HodEngine/GameSystems/Resource/ResourceManager.hpp>
+#include <HodEngine/GameSystems/Resource/ResourceRef.hpp>
 
 #include <cstring>
 
@@ -270,6 +271,15 @@ namespace hod::inline game
 		return true;
 	}
 
+	/// @brief Not by Deserialize: once the overrides of the prefab instances are read too
+	void SceneSerializer::LoadMandatoryReferences()
+	{
+		for (Component* component : _totalComponent)
+		{
+			ResourceRefBase::LoadMandatory(component->GetReflectionDescriptorV(), component);
+		}
+	}
+
 	/// @brief
 	/// @param entityNode
 	/// @return
@@ -365,7 +375,12 @@ namespace hod::inline game
 		Serializer::Deserialize(uid, *prefabInstanceNode->GetChild("UID"));
 
 		ResourceHandle<PrefabResource> prefabResource = ResourceManager::GetInstance()->GetResource<PrefabResource>(uid);
-		const DocumentNode*           prefabEntitiesNode = prefabResource->GetDocument().GetRootNode().GetChild("Entities");
+		if (prefabResource == nullptr)
+		{
+			OUTPUT_ERROR("SceneSerializer: the prefab {} of an instance can't be loaded", uid.ToString());
+			return false;
+		}
+		const DocumentNode* prefabEntitiesNode = prefabResource->GetDocument().GetRootNode().GetChild("Entities");
 
 		SceneSerializer sceneSerializer;
 		if (sceneSerializer.Deserialize(*prefabEntitiesNode) == false)

@@ -232,6 +232,7 @@ namespace hod::inline game
 		{
 			return false;
 		}
+		sceneSerializer.LoadMandatoryReferences();
 
 		Vector<Entity*> unorderedRoots;
 		for (Entity* entity : sceneSerializer.GetEntities())
@@ -473,6 +474,15 @@ namespace hod::inline game
 	}
 
 	/// @brief
+	/// @param prefab
+	/// @param parent
+	/// @return
+	Entity* Scene::Instantiate(const SoftResourceRef<PrefabResource>& prefab, Entity* parent)
+	{
+		return InstantiatePrefab(prefab.GetResource(), nullptr, parent);
+	}
+
+	/// @brief
 	/// @param prefabResource
 	/// @param parent
 	/// @return
@@ -501,6 +511,16 @@ namespace hod::inline game
 	/// @param parent
 	/// @return
 	Entity* Scene::Instantiate(const ResourceRef<PrefabResource>& prefab, const Vector2& position, Entity* parent)
+	{
+		return InstantiatePrefab(prefab.GetResource(), &position, parent);
+	}
+
+	/// @brief
+	/// @param prefab
+	/// @param position
+	/// @param parent
+	/// @return
+	Entity* Scene::Instantiate(const SoftResourceRef<PrefabResource>& prefab, const Vector2& position, Entity* parent)
 	{
 		return InstantiatePrefab(prefab.GetResource(), &position, parent);
 	}
@@ -568,6 +588,7 @@ namespace hod::inline game
 		sceneSerializer.SerializeEntity(entity, true, document.GetRootNode(), _nextLocalId);
 
 		sceneSerializer.Deserialize(document.GetRootNode());
+		sceneSerializer.LoadMandatoryReferences();
 
 		Entity* copy = nullptr;
 
@@ -625,6 +646,7 @@ namespace hod::inline game
 		{
 			return roots;
 		}
+		sceneSerializer.LoadMandatoryReferences();
 
 		Vector<Entity*> unorderedRoots;
 		for (Entity* entity : sceneSerializer.GetEntities())

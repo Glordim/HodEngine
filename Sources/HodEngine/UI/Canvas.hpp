@@ -120,6 +120,7 @@ namespace hod::inline ui
 		Matrix4	ComputeScaleMatrix() const;
 
 		bool	SerializeInDocument(DocumentNode& documentNode);
+		// The resources its nodes need to be shown are loaded with them (see Node::LoadMandatoryReferences)
 		bool	DeserializeFromDocument(const DocumentNode& documentNode);
 
 		// Pointer input, already in canvas space: whoever owns the pointer converts it (the CanvasManager from the game's

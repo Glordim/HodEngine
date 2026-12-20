@@ -7,6 +7,7 @@
 #include "HodEngine/Core/Output/OutputService.hpp"
 #include "HodEngine/Core/Serialization/Serializer.hpp"
 #include <HodEngine/GameSystems/Resource/ResourceContainer.hpp>
+#include <HodEngine/GameSystems/Resource/ResourceRef.hpp>
 
 namespace hod::inline game
 {
@@ -47,6 +48,7 @@ namespace hod::inline game
 			             Serializer::ReadType(settingsDocument.GetRootNode()));
 			return false;
 		}
+		ResourceRefBase::LoadMandatory(_data->GetReflectionDescriptorV(), _data);
 
 		return true;
 	}

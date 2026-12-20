@@ -18,6 +18,8 @@ namespace hod::inline game
 		bool	SerializeEntity(Entity* entity, bool withChildren, DocumentNode& entityNode, uint64_t& nextLocalId);
 
 		bool	Deserialize(const DocumentNode& entitiesNode);
+		/// @brief Loads the mandatory references (ResourceRef) of the components deserialized: before they live, nothing left to load when they are used
+		void	LoadMandatoryReferences();
 
 		const Vector<Entity*>&		GetEntities() const;
 		const Vector<Component*>&	GetComponents() const;

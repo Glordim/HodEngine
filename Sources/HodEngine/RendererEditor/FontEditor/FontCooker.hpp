@@ -5,12 +5,12 @@
 #include "HodEngine/Core/Reflection/ReflectionMacros.hpp"
 #include "HodEngine/Renderer/Resource/FontFaceResource.hpp"
 #include "HodEngine/Renderer/Resource/FontResource.hpp"
-#include "HodEngine/GameSystems/Resource/ResourceRef.hpp"
+#include "HodEngine/GameSystems/Resource/SoftResourceRef.hpp"
 
 namespace hod::inline editor
 {
 	/// @brief The family of a font: its faces for each style and its fallbacks, set on its asset ("Settings" data block), cooked into its FontResource
-	/// ("Info" data block)
+	/// ("Info" data block). Its references name its faces and fallbacks, as the resource does: soft, what is drawn with the font loads them (see FontChain)
 	class HOD_RENDERER_EDITOR_API FontSettings
 	{
 		REFLECTED_CLASS_NO_VIRTUAL(FontSettings)
@@ -21,9 +21,9 @@ namespace hod::inline editor
 		{
 			REFLECTED_CLASS_NO_VIRTUAL(Style)
 
-			ResourceRef<FontFaceResource>	_face;
-			FontResource::Weight			_weight = FontResource::Weight::Regular;
-			bool							_italic = false;
+			SoftResourceRef<FontFaceResource>	_face;
+			FontResource::Weight				_weight = FontResource::Weight::Regular;
+			bool								_italic = false;
 		};
 
 	public:
@@ -32,8 +32,8 @@ namespace hod::inline editor
 		Vector<UID>							GetFallbacks(const UID& font) const; // but the font itself
 
 	public:
-		Vector<Style>						_styles;
-		Vector<ResourceRef<FontResource>>	_fallbacks; // see FontResource::GetFallbacks
+		Vector<Style>							_styles;
+		Vector<SoftResourceRef<FontResource>>	_fallbacks; // see FontResource::GetFallbacks
 	};
 
 	class HOD_RENDERER_EDITOR_API FontCooker : public Cooker

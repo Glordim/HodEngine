@@ -23,6 +23,7 @@
 #include <HodEngine/Core/Reflection/Traits/ReflectionTraitHide.hpp>
 #include <HodEngine/Core/Reflection/Traits/ReflectionTraitIcon.hpp>
 #include <HodEngine/Core/Serialization/Serializer.hpp>
+#include <HodEngine/GameSystems/Resource/ResourceRef.hpp>
 #include <HodEngine/ImGui/Font/IconsMaterialDesignIcons.h>
 
 #include <algorithm>
@@ -1664,5 +1665,37 @@ namespace hod::inline ui
 		}
 
 		return true;
+	}
+
+	/// @brief
+	void Node::LoadMandatoryReferences()
+	{
+		LoadResources();
+		if (_layoutParams != nullptr)
+		{
+			ResourceRefBase::LoadMandatory(_layoutParams->GetReflectionDescriptorV(), _layoutParams);
+		}
+		if (_layout != nullptr)
+		{
+			ResourceRefBase::LoadMandatory(_layout->GetReflectionDescriptorV(), _layout);
+		}
+		if (_interaction != nullptr)
+		{
+			ResourceRefBase::LoadMandatory(_interaction->GetReflectionDescriptorV(), _interaction);
+		}
+		if (_view != nullptr)
+		{
+			ResourceRefBase::LoadMandatory(_view->GetReflectionDescriptorV(), _view);
+		}
+		for (Node* child : _children)
+		{
+			child->LoadMandatoryReferences();
+		}
+	}
+
+	/// @brief
+	void Node::LoadResources()
+	{
+		ResourceRefBase::LoadMandatory(GetReflectionDescriptorV(), this);
 	}
 }

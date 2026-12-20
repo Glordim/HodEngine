@@ -4,6 +4,7 @@
 #include <HodEngine/Core/Document/Document.hpp>
 #include <HodEngine/Core/Reflection/ReflectionMacros.hpp>
 #include <HodEngine/GameSystems/Resource/ResourceRef.hpp>
+#include <HodEngine/GameSystems/Resource/SoftResourceRef.hpp>
 #include <HodEngine/Math/Vector2.hpp>
 
 #include "HodEngine/Game/Entity.hpp"
@@ -37,6 +38,7 @@ namespace hod::inline game
 		const String& GetName() const;
 
 		bool SerializeInDocument(DocumentNode& documentNode);
+		/// @brief The mandatory references (ResourceRef) of its components loaded, before they are activated (in a world)
 		bool DeserializeFromDocument(const DocumentNode& documentNode);
 
 		/// @brief Activated at once in a world, only added to it otherwise (see World::AddScene)
@@ -55,12 +57,15 @@ namespace hod::inline game
 		/// it inactive. nullptr: a root of the scene
 		/// @return nullptr (with an error) without a prefab: a reference not set, its asset not found
 		Entity* Instantiate(const ResourceRef<PrefabResource>& prefab, Entity* parent = nullptr);
+		/// @brief The same, the prefab loaded here if it isn't yet (SoftResourceRef::IsLoaded)
+		Entity* Instantiate(const SoftResourceRef<PrefabResource>& prefab, Entity* parent = nullptr);
 		Entity* Instantiate(ResourceHandle<PrefabResource> prefabResource, Entity* parent = nullptr);
 		Entity* Instantiate(Entity* entity, Entity* parent = nullptr);
 		/// @brief The same, placed before it is activated: its components see its position in their OnAwake and OnEnable
 		/// @param position Of its Node2dComponent, in its parent's space (as Node2dComponent::SetPosition), instead of the prefab's. An error
 		/// without a Node2dComponent, instantiated anyway
 		Entity* Instantiate(const ResourceRef<PrefabResource>& prefab, const Vector2& position, Entity* parent = nullptr);
+		Entity* Instantiate(const SoftResourceRef<PrefabResource>& prefab, const Vector2& position, Entity* parent = nullptr);
 		Entity* Instantiate(ResourceHandle<PrefabResource> prefabResource, const Vector2& position, Entity* parent = nullptr);
 		Entity* Instantiate(Entity* entity, const Vector2& position, Entity* parent = nullptr);
 		/// @brief The entities of a document written by SceneSerializer::SerializeEntity (its children), added to the scene and activated.
