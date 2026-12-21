@@ -2,8 +2,11 @@
 #include "HodEngine/Game/Export.hpp"
 
 #include <HodEngine/Core/Document/Document.hpp>
+#include <HodEngine/Core/UID.hpp>
+#include <HodEngine/GameSystems/Resource/ResourceRequest.hpp>
 
 #include "HodEngine/Core/Vector.hpp"
+#include <map>
 #include <memory>
 
 namespace hod::inline game
@@ -18,7 +21,8 @@ namespace hod::inline game
 		bool	SerializeEntity(Entity* entity, bool withChildren, DocumentNode& entityNode, uint64_t& nextLocalId);
 
 		bool	Deserialize(const DocumentNode& entitiesNode);
-		/// @brief Loads the mandatory references (ResourceRef) of the components deserialized: before they live, nothing left to load when they are used
+		/// @brief Loads the mandatory references (ResourceRef) of the components deserialized, all together, what is inactive included: before they live,
+		/// nothing left to load when they are used
 		void	LoadMandatoryReferences();
 
 		const Vector<Entity*>&		GetEntities() const;
@@ -37,6 +41,8 @@ namespace hod::inline game
 		bool	SerializeEntityRaw(Entity* entity, DocumentNode& entityNode, uint64_t& nextLocalId);
 		bool	SerializeEntityPrefab(Entity* entity, DocumentNode& entityNode, uint64_t& nextLocalId);
 
+		/// @brief The prefabs of the instances: asked for before they are read, one after the other
+		void	RequestPrefabs(const DocumentNode& entitiesNode);
 		bool	DeserializeEntity(const DocumentNode& entityNode);
 		bool	DeserializeEntityRaw(const DocumentNode& entityNode);
 		bool	DeserializeEntityPrefab(const DocumentNode& entityNode);
@@ -49,6 +55,7 @@ namespace hod::inline game
 		Vector<Entity*>	_totalEntities;
 		Vector<Component*>	_totalComponent;
 		Vector<std::pair<WeakComponentBase*, Vector<EntityComponentRoute>>> _weakComponentsToResolve;
+		std::map<UID, ResourceRequest>	_prefabRequests;
 
 		std::unordered_map<uint64_t, Entity*>		_contextualEntityMap;
 		std::unordered_map<uint64_t, Component*>	_contextualComponentMap;

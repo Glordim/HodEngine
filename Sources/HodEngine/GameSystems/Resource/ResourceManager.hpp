@@ -2,11 +2,13 @@
 #include "HodEngine/GameSystems/Export.hpp"
 
 #include "HodEngine/Core/Reflection/ReflectionMacros.hpp"
+#include "HodEngine/Core/StaticArray.hpp"
 #include "HodEngine/Core/Thread/Thread.hpp"
 #include "HodEngine/Core/UID.hpp"
 #include "HodEngine/Core/Vector.hpp"
 #include "HodEngine/GameSystems/Resource/ResourceContainer.hpp"
 #include "HodEngine/GameSystems/Resource/ResourceHandle.hpp"
+#include "HodEngine/GameSystems/Resource/ResourceRequest.hpp"
 #include <HodEngine/Core/FileSystem/Path.hpp>
 #include <map>
 
@@ -34,17 +36,25 @@ namespace hod::inline gamesystems
 	/// by another thread, it waits for the next EndFrame or DestroyReleasedResources (the manager's destruction at the latest). See Resource for
 	/// what its destructor can count on.
 	///
-	/// Wanted from any thread: loaded once, by the first one wanting it, the others waiting for it
+	/// Wanted from any thread: loaded once, by the first one wanting it, the others waiting for it. Or asked for (Request: what SoftResourceRef::Preload
+	/// does), without waiting: loaded by the loading threads of the manager, a few, of a low priority, started by the first request. One asked for then wanted
+	/// before they get to it is loaded by the thread wanting it. Resources wanting each other are refused, whatever the threads loading them
 	class HOD_GAME_SYSTEMS_API ResourceManager : public Singleton<ResourceManager>
 	{
 		friend class Singleton<ResourceManager>;
 		friend class hod::Allocator;
+		friend class ResourceHandleBase;
+		friend class ResourceRequest;
 
 	public:
 		/// @brief The frames a resource released stays loaded after the one it is released in, by default
 		static constexpr uint32_t DefaultReleaseDelay = 3;
 
+		/// @brief As many resources read and built in memory at once
+		static constexpr uint32_t MaxLoadingThreadCount = 4;
+
 	public:
+		// Before anything is loaded: read by the threads loading the resources, which call the callbacks, several at once
 		void SetResourceDirectory(const Path& directory);
 		void SetFileNotFoundCallback(const std::function<bool(const UID&)>& callback) { _fileNotFoundCallback = callback; }
 		void SetCheckUpToDateCallback(std::function<bool(const UID&, const ResourceContainer&)> callback) { _checkUpToDateCallback = callback; }
@@ -59,6 +69,19 @@ namespace hod::inline gamesystems
 		template<typename _Resource_>
 		ResourceHandle<_Resource_> GetResource(const UID& uid);
 
+		/// @brief As GetResource, what a reference keeps of it: its failure too
+		ResourceRequest Load(const ReflectionDescriptor& reflectionDescriptor, const UID& uid);
+		/// @brief Asked for, without waiting: loaded by a loading thread, or by the first one waiting for it (ResourceRequest::Wait, GetResource)
+		ResourceRequest Request(const ReflectionDescriptor& reflectionDescriptor, const UID& uid, ResourceRequest::Priority priority);
+
+		/// @brief Cancels what is preloaded, its loading not started (its requests failed), and waits for what is being loaded: no code of a resource
+		/// runs on another thread anymore. Before unloading a module, with DestroyReleasedResources; done once the frames are over
+		/// (StopDeferringDeletions). On the thread of the manager
+		void CancelLoads();
+
+		/// @brief Of any manager on this machine: half of its cores, MaxLoadingThreadCount at most
+		static uint32_t GetLoadingThreadCount();
+
 		/// @brief What is loaded of it is outdated: its file changed (an asset saved, imported again, pulled...), or it was changed in memory
 		/// without being saved (an editor tab closed). Loads nothing, cooks nothing: one not loaded is left as it is (read, cooked if needed, when
 		/// wanted). Released, it is dropped, read again when wanted; still referenced, it stays as it is for those referencing it, never taken back
@@ -67,7 +90,8 @@ namespace hod::inline gamesystems
 
 		/// @brief The frames start (the application's loop): a resource released waits for EndFrame and its delay
 		void StartDeferringDeletions();
-		/// @brief The frames are over: the resources released are deleted, the next ones at once. On the thread of the manager
+		/// @brief The frames are over: what is preloaded is canceled (CancelLoads), the resources released are deleted, the next ones at once. On the thread
+		/// of the manager
 		void StopDeferringDeletions();
 
 		/// @brief Once a frame is executed: deletes the resources released for longer than the release delay. On the thread of the manager
@@ -82,14 +106,44 @@ namespace hod::inline gamesystems
 		~ResourceManager() override;
 
 	private:
-		friend class ResourceHandleBase;
+		/// @brief A thread waiting for a resource another one is loading
+		struct WaitingThread
+		{
+			Thread::Id      _thread = Thread::InvalidId;
+			const Resource* _resource = nullptr;
+		};
 
+	private:
 		Path GetPath(const UID& uid) const;
 		/// @brief Cooked first, if missing or outdated (in the editor, see the callbacks)
-		bool Load(Resource& resource, const UID& uid) const;
+		bool ReadAndInitialize(Resource& resource, const UID& uid) const;
+
+		/// @brief Taken back if it was released, created if it isn't one of the resources: Queued, not in the queue. Without a handle maybe: to make. Locked
+		Resource& FindOrCreate(const ReflectionDescriptor& reflectionDescriptor, const UID& uid);
+
+		/// @brief Once it is loaded, by this thread or another (see ResourceRequest::Wait)
+		/// @param resource referenced by the caller
+		bool Wait(Resource& resource);
+		bool Wait(Resource& resource, std::unique_lock<std::mutex>& lock);
+		/// @brief Whether waiting for this resource would never end: its loading waits for what this thread is loading. Locked
+		bool WouldWaitForever(const Resource& resource) const;
+		/// @brief Loaded by this thread, the lock released meanwhile
+		void LoadOnThisThread(Resource& resource, std::unique_lock<std::mutex>& lock);
+		/// @brief Its loading failed or canceled: not one of the resources anymore. Locked
+		void SetFailed(Resource& resource);
+
+		// The queue of what is asked for, locked
+		void Enqueue(Resource& resource, ResourceRequest::Priority priority);
+		void Dequeue(const Resource& resource);
+
+		void       StartLoadingThreads();
+		void       StopLoadingThreads();
+		static int RunLoadingThread(void* resourceManager);
 
 		/// @brief One more handle of its resource. Locked
 		static ResourceHandle<Resource> MakeHandle(Resource& resource);
+		/// @brief Loaded, without any handle: kept to be taken back, or to delete. Locked
+		void SetReleased(Resource& resource);
 		/// @brief The resources to delete: released for longer than the delay (all of them if all), detached. Locked
 		void CollectResourcesToDelete(bool all, Vector<Resource*>& resourcesToDelete);
 
@@ -107,12 +161,21 @@ namespace hod::inline gamesystems
 
 		mutable std::mutex       _mutex;
 		std::condition_variable  _loadedCondition; // A resource isn't Loading anymore
-		std::map<UID, Resource*> _resources;
+		std::map<UID, Resource*> _resources;       // Not the Failed ones
 		Vector<UID>              _releasedResources; // Released (once each, see Resource::_inReleasedList), in the order they were
-		Vector<Resource*>        _detachedResources; // To delete, out of _resources: failed to load, outdated (see Reload)
+		Vector<Resource*>        _detachedResources; // To delete, out of _resources: failed to load, canceled, outdated (see Reload)
 		uint64_t                 _frame = 0;
 		bool                     _deferringDeletions = false;
 		uint32_t                 _releaseDelay = DefaultReleaseDelay;
+
+		StaticArray<Thread, MaxLoadingThreadCount> _loadingThreads;
+		uint32_t                                   _loadingThreadCount = 0; // Started
+		bool                                       _stopLoadingThreads = false;
+		std::condition_variable                    _queueCondition;  // Something to load, or to stop
+		Vector<Resource*>                          _queue;           // Queued: the needed ones, then the preloaded ones
+		uint32_t                                   _neededCount = 0; // In the queue
+		uint32_t                                   _loadingCount = 0; // Loading, by any thread
+		Vector<WaitingThread>                      _waitingThreads;
 
 		std::function<bool(const UID&)> _fileNotFoundCallback = nullptr;
 		std::function<bool(const UID&, const ResourceContainer&)> _checkUpToDateCallback = nullptr;

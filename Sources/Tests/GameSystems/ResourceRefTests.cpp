@@ -10,6 +10,7 @@
 #include <HodEngine/GameSystems/Resource/ResourceRef.hpp>
 #include <HodEngine/GameSystems/Resource/SoftResourceRef.hpp>
 
+#include <atomic>
 #include <functional>
 
 namespace hod::resource_ref_tests
@@ -38,8 +39,8 @@ namespace hod::resource_ref_tests
 
 		ResourceRef<ReferencedResource> _reference;
 
-		static inline int                                      _aliveCount = 0;
-		static inline int                                      _loadedCount = 0;
+		static inline std::atomic<int>                         _aliveCount = 0;
+		static inline std::atomic<int>                         _loadedCount = 0;
 		static inline std::function<void(ReferencedResource&)> _onInitialize = nullptr;
 	};
 

@@ -20,6 +20,7 @@
 #include <HodEngine/UI/View.hpp>
 #include <HodEngine/UI/ViewFactory.hpp>
 
+#include <atomic>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -44,7 +45,7 @@ namespace hod::ui_reference_loading_tests
 			return true;
 		}
 
-		static inline int _aliveCount = 0;
+		static inline std::atomic<int> _aliveCount = 0;
 	};
 
 	DESCRIBE_REFLECTED_CLASS(ReferencedResource) {}

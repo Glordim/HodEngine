@@ -23,7 +23,7 @@ namespace hod::inline editor
 	/// resources (see ui::PrefabInstance::SourceProvider): a resource still in use isn't reloaded when its asset changes.
 	static bool LoadUIPrefabAsset(const UID& prefab, Document& outDocument)
 	{
-		std::shared_ptr<Asset> asset = AssetDatabase::GetInstance()->Find(prefab);
+		std::shared_ptr<Asset> asset = AssetDatabase::GetInstance()->FindSnapshot(prefab); // By the thread loading a prefab maybe
 		if (asset == nullptr || asset->GetType() != UIPrefabAssetType::GetHash())
 		{
 			return false;

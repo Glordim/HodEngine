@@ -26,7 +26,7 @@ namespace hod::inline gamesystems
 	ResourceRefBase::ResourceRefBase(const ResourceRefBase& copy)
 	{
 		_uid = copy._uid;
-		_handle = copy._handle;
+		_request = copy._request;
 		_resourceDescriptor = copy._resourceDescriptor;
 	}
 
@@ -38,7 +38,7 @@ namespace hod::inline gamesystems
 	ResourceRefBase& ResourceRefBase::operator=(const ResourceRefBase& copy)
 	{
 		_uid = copy._uid;
-		_handle = copy._handle;
+		_request = copy._request;
 		_resourceDescriptor = copy._resourceDescriptor;
 		return *this;
 	}
@@ -54,14 +54,15 @@ namespace hod::inline gamesystems
 	/// @brief
 	/// @param reflectionDescriptor
 	/// @param instance
-	void ResourceRefBase::LoadMandatory(const ReflectionDescriptor& reflectionDescriptor, void* instance)
+	/// @param references
+	void ResourceRefBase::CollectMandatory(const ReflectionDescriptor& reflectionDescriptor, void* instance, Vector<const ResourceRefBase*>& references)
 	{
 		if (reflectionDescriptor.IsCompatible(ResourceRefBase::GetReflectionDescriptor()))
 		{
 			const ResourceRefBase* resourceRef = static_cast<const ResourceRefBase*>(instance);
 			if (resourceRef->IsMandatory())
 			{
-				resourceRef->GetResource();
+				references.PushBack(resourceRef);
 			}
 			return;
 		}
@@ -73,7 +74,7 @@ namespace hod::inline gamesystems
 				if (property->GetRttiType() == ReflectionPropertyObject::GetRttiTypeStatic())
 				{
 					const ReflectionPropertyObject* objectProperty = static_cast<const ReflectionPropertyObject*>(property);
-					LoadMandatory(*objectProperty->GetReflectionDescriptor(), objectProperty->GetInstance(instance));
+					CollectMandatory(*objectProperty->GetReflectionDescriptor(), objectProperty->GetInstance(instance), references);
 				}
 				else if (property->GetRttiType() == ReflectionPropertyArray::GetRttiTypeStatic())
 				{
@@ -86,11 +87,49 @@ namespace hod::inline gamesystems
 					const uint32_t elementCount = arrayProperty->GetElementCount(instance);
 					for (uint32_t index = 0; index < elementCount; ++index)
 					{
-						LoadMandatory(*elementDescriptor, arrayProperty->GetValue<void*>(instance, index));
+						CollectMandatory(*elementDescriptor, arrayProperty->GetValue<void*>(instance, index), references);
 					}
 				}
 			}
 		}
+	}
+
+	/// @brief
+	/// @param references
+	void ResourceRefBase::LoadMandatory(const Vector<const ResourceRefBase*>& references)
+	{
+		// All asked for but the first one, which this thread loads
+		for (uint32_t index = 1; index < references.Size(); ++index)
+		{
+			references[index]->Request(ResourceRequest::Priority::Needed);
+		}
+		if (references.Empty() == false)
+		{
+			references[0]->GetResource();
+		}
+
+		// What no thread has started, by this one, then what the others are loading
+		for (const ResourceRefBase* reference : references)
+		{
+			if (reference->_request.IsQueued())
+			{
+				reference->WaitForRequest();
+			}
+		}
+		for (const ResourceRefBase* reference : references)
+		{
+			reference->WaitForRequest();
+		}
+	}
+
+	/// @brief
+	/// @param reflectionDescriptor
+	/// @param instance
+	void ResourceRefBase::LoadMandatory(const ReflectionDescriptor& reflectionDescriptor, void* instance)
+	{
+		Vector<const ResourceRefBase*> references;
+		CollectMandatory(reflectionDescriptor, instance, references);
+		LoadMandatory(references);
 	}
 
 	/// @brief
@@ -106,21 +145,61 @@ namespace hod::inline gamesystems
 	{
 		if (_uid == UID::INVALID_UID)
 		{
-			_handle.Reset();
+			LetGo();
+			return nullptr;
 		}
-		else if (IsLoaded() == false)
+
+		if (_request.IsFor(_uid) == false || _request.HasFailed()) // Failed: maybe there now
 		{
 			ResourceManager* resourceManager = ResourceManager::GetInstance();
-			_handle = (resourceManager != nullptr) ? resourceManager->GetResource(*_resourceDescriptor, _uid) : nullptr; // None: a tool only reading the UIDs
+			_request = (resourceManager != nullptr) ? resourceManager->Load(*_resourceDescriptor, _uid) : ResourceRequest(); // None: a tool only reading the UIDs
+			return _request.Get();
 		}
-		return _handle;
+		return _request.Wait();
 	}
 
 	/// @brief The UID may have been written since it was loaded (deserialized)
 	/// @return
 	bool ResourceRefBase::IsLoaded() const
 	{
-		return _handle != nullptr && _handle->GetUid() == _uid;
+		return _request.IsFor(_uid) && _request.IsLoaded();
+	}
+
+	/// @brief
+	/// @return
+	bool ResourceRefBase::IsLoading() const
+	{
+		return _request.IsFor(_uid) && _request.IsLoaded() == false && _request.HasFailed() == false;
+	}
+
+	/// @brief
+	/// @param priority
+	void ResourceRefBase::Request(ResourceRequest::Priority priority) const
+	{
+		ResourceManager* resourceManager = ResourceManager::GetInstance();
+		if (_uid == UID::INVALID_UID || resourceManager == nullptr)
+		{
+			LetGo();
+		}
+		else if (IsLoaded() == false)
+		{
+			_request = resourceManager->Request(*_resourceDescriptor, _uid, priority);
+		}
+	}
+
+	/// @brief
+	void ResourceRefBase::WaitForRequest() const
+	{
+		if (IsLoading() && _request.Wait() == nullptr && IsLoading())
+		{
+			LetGo(); // They would keep each other
+		}
+	}
+
+	/// @brief
+	void ResourceRefBase::LetGo() const
+	{
+		_request = ResourceRequest();
 	}
 
 	/// @brief
@@ -139,9 +218,9 @@ namespace hod::inline gamesystems
 		{
 			GetResource();
 		}
-		else if (IsLoaded() == false)
+		else if (_request.IsFor(_uid) == false)
 		{
-			_handle.Reset(); // The previous one's
+			LetGo(); // The previous one's
 		}
 	}
 

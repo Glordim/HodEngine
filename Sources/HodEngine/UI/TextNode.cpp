@@ -276,7 +276,6 @@ namespace hod::inline ui
 	/// @brief
 	void TextNode::LoadResources()
 	{
-		Node::LoadResources();
 		_layoutDirty |= _fontChain.Update(_font.GetResource(), _fontWeight, _italic);
 	}
 

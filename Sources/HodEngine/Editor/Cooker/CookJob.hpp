@@ -4,11 +4,14 @@
 #include <HodEngine/Core/FileSystem/Path.hpp>
 #include <HodEngine/GameSystems/Job/Job.hpp>
 #include <cstdint>
+#include <memory>
 
 namespace hod::inline editor
 {
 	class Asset;
 
+	/// @brief Cooks an asset on another thread: a copy of it, taken when the job is created, on the database's thread (Asset::CreateSnapshot). The asset
+	/// itself may change or go meanwhile
 	class HOD_EDITOR_API CookJob : public Job
 	{
 	public:
@@ -20,7 +23,7 @@ namespace hod::inline editor
 
 	private:
 		Path _assetPath;
-		const Asset* _asset = nullptr;
+		std::shared_ptr<Asset> _asset; // The copy, null if there was none
 		uint64_t _taskId = 0;
 
 		uint8_t _platforms = 0;

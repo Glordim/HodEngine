@@ -1670,32 +1670,49 @@ namespace hod::inline ui
 	/// @brief
 	void Node::LoadMandatoryReferences()
 	{
-		LoadResources();
+		Vector<const ResourceRefBase*> references;
+		CollectMandatoryReferences(references);
+		ResourceRefBase::LoadMandatory(references);
+		LoadResourcesRecursively();
+	}
+
+	/// @brief
+	/// @param references
+	void Node::CollectMandatoryReferences(Vector<const ResourceRefBase*>& references)
+	{
+		ResourceRefBase::CollectMandatory(GetReflectionDescriptorV(), this, references);
 		if (_layoutParams != nullptr)
 		{
-			ResourceRefBase::LoadMandatory(_layoutParams->GetReflectionDescriptorV(), _layoutParams);
+			ResourceRefBase::CollectMandatory(_layoutParams->GetReflectionDescriptorV(), _layoutParams, references);
 		}
 		if (_layout != nullptr)
 		{
-			ResourceRefBase::LoadMandatory(_layout->GetReflectionDescriptorV(), _layout);
+			ResourceRefBase::CollectMandatory(_layout->GetReflectionDescriptorV(), _layout, references);
 		}
 		if (_interaction != nullptr)
 		{
-			ResourceRefBase::LoadMandatory(_interaction->GetReflectionDescriptorV(), _interaction);
+			ResourceRefBase::CollectMandatory(_interaction->GetReflectionDescriptorV(), _interaction, references);
 		}
 		if (_view != nullptr)
 		{
-			ResourceRefBase::LoadMandatory(_view->GetReflectionDescriptorV(), _view);
+			ResourceRefBase::CollectMandatory(_view->GetReflectionDescriptorV(), _view, references);
 		}
 		for (Node* child : _children)
 		{
-			child->LoadMandatoryReferences();
+			child->CollectMandatoryReferences(references);
 		}
 	}
 
 	/// @brief
-	void Node::LoadResources()
+	void Node::LoadResourcesRecursively()
 	{
-		ResourceRefBase::LoadMandatory(GetReflectionDescriptorV(), this);
+		LoadResources();
+		for (Node* child : _children)
+		{
+			child->LoadResourcesRecursively();
+		}
 	}
+
+	/// @brief
+	void Node::LoadResources() {}
 }

@@ -51,8 +51,23 @@ namespace hod::inline editor
 	/// @param path
 	void Asset::SetPath(const Path& path)
 	{
+		std::scoped_lock lock(_mutex);
 		_path = path;
 		_name = path.Stem().GetString();
+	}
+
+	/// @brief
+	/// @return
+	std::shared_ptr<Asset> Asset::CreateSnapshot() const
+	{
+		std::scoped_lock       lock(_mutex);
+		std::shared_ptr<Asset> snapshot = std::make_shared<Asset>(_path);
+		snapshot->_uid = _uid;
+		snapshot->_assetType = _assetType;
+		snapshot->_subType = _subType;
+		snapshot->_contentHash = _contentHash;
+		snapshot->_sources = _sources;
+		return snapshot;
 	}
 
 	/// @brief
@@ -71,11 +86,14 @@ namespace hod::inline editor
 
 		const uint64_t previousContentHash = _contentHash;
 
-		_uid = assetContainer.GetUid();
-		_assetType = assetContainer.GetAssetType();
-		_subType = assetContainer.GetSubType();
-		_contentHash = assetContainer.GetContentHash();
-		_sources = assetContainer.GetSources();
+		{
+			std::scoped_lock lock(_mutex);
+			_uid = assetContainer.GetUid();
+			_assetType = assetContainer.GetAssetType();
+			_subType = assetContainer.GetSubType();
+			_contentHash = assetContainer.GetContentHash();
+			_sources = assetContainer.GetSources();
+		}
 
 		ReleaseThumbnail();
 

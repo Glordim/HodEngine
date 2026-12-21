@@ -350,7 +350,7 @@ namespace hod::inline editor
 
 		ResourceManager::GetInstance()->SetResourceDirectory(_resourceDirPath / CMakeHelper::GetCurrentPlatform() / ToString(Config::Debug)); // TODO uniformize Config and Platform setup
 		ResourceManager::GetInstance()->SetFileNotFoundCallback(+[](const UID& uid) {
-			std::shared_ptr<Asset> asset = AssetDatabase::GetInstance()->Find(uid);
+			std::shared_ptr<Asset> asset = AssetDatabase::GetInstance()->FindSnapshot(uid); // By the thread loading the resource
 			if (asset == nullptr)
 			{
 				return false;
@@ -366,7 +366,7 @@ namespace hod::inline editor
 			return result;
 		});
 		ResourceManager::GetInstance()->SetCheckUpToDateCallback(+[](const UID& uid, const ResourceContainer& resourceContainer) {
-			std::shared_ptr<Asset> asset = AssetDatabase::GetInstance()->Find(uid);
+			std::shared_ptr<Asset> asset = AssetDatabase::GetInstance()->FindSnapshot(uid); // By the thread loading the resource
 			if (asset == nullptr)
 			{
 				return false;

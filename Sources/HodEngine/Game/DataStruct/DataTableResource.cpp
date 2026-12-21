@@ -122,6 +122,8 @@ namespace hod::inline game
 
 		const DocumentNode* rowsNode = settingsDocument.GetRootNode().GetChild("Rows");
 		const DocumentNode* rowNode = (rowsNode != nullptr) ? rowsNode->GetFirstChild() : nullptr;
+
+		Vector<const ResourceRefBase*> references;
 		for (uint32_t index = 0; index < rowCount; ++index)
 		{
 			if (rowNode == nullptr)
@@ -135,10 +137,11 @@ namespace hod::inline game
 				OUTPUT_ERROR("DataTableResource::Initialize: unable to deserialize row {}", index);
 				return false;
 			}
-			ResourceRefBase::LoadMandatory(*_rowDescriptor, _rows + index * _rowStride);
+			ResourceRefBase::CollectMandatory(*_rowDescriptor, _rows + index * _rowStride, references);
 
 			rowNode = rowNode->GetNextSibling();
 		}
+		ResourceRefBase::LoadMandatory(references);
 
 		return true;
 	}

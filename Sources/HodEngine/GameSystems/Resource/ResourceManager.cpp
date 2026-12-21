@@ -5,7 +5,9 @@
 #include "HodEngine/GameSystems/Resource/ResourceContainer.hpp"
 
 #include "HodEngine/Core/Assert.hpp"
+#include "HodEngine/Core/Math.hpp"
 #include "HodEngine/Core/Profiler.hpp"
+#include "HodEngine/Core/SystemInfo.hpp"
 #include "HodEngine/GameSystems/Resource/Resource.hpp"
 #include "HodEngine/GameSystems/Resource/ResourceVariant.hpp"
 
@@ -18,6 +20,7 @@ namespace hod::inline gamesystems
 	/// @brief The resources released deleted; those still referenced are deleted once released, at once (see Release)
 	ResourceManager::~ResourceManager()
 	{
+		StopLoadingThreads();
 		DestroyReleasedResources();
 	}
 
@@ -36,7 +39,7 @@ namespace hod::inline gamesystems
 	/// @param frames
 	void ResourceManager::SetReleaseDelay(uint32_t frames)
 	{
-		std::lock_guard lock(_mutex);
+		std::scoped_lock lock(_mutex);
 		_releaseDelay = frames;
 	}
 
@@ -44,7 +47,7 @@ namespace hod::inline gamesystems
 	/// @return
 	uint32_t ResourceManager::GetReleaseDelay() const
 	{
-		std::lock_guard lock(_mutex);
+		std::scoped_lock lock(_mutex);
 		return _releaseDelay;
 	}
 
@@ -60,7 +63,7 @@ namespace hod::inline gamesystems
 	/// @param resource
 	/// @param uid
 	/// @return
-	bool ResourceManager::Load(Resource& resource, const UID& uid) const
+	bool ResourceManager::ReadAndInitialize(Resource& resource, const UID& uid) const
 	{
 		PROFILER_SCOPED_EVENT("ResourceManager::Load");
 
@@ -98,59 +101,292 @@ namespace hod::inline gamesystems
 	/// @return
 	ResourceHandle<Resource> ResourceManager::GetResource(const ReflectionDescriptor& reflectionDescriptor, const UID& uid)
 	{
-		const Thread::Id thisThread = Thread::GetCurrentThreadId();
-		Resource*        resource = nullptr; // Loading by this thread: nobody else removes it
+		return Load(reflectionDescriptor, uid).Get();
+	}
+
+	/// @brief
+	/// @param reflectionDescriptor
+	/// @param uid
+	/// @return
+	ResourceRequest ResourceManager::Load(const ReflectionDescriptor& reflectionDescriptor, const UID& uid)
+	{
+		ResourceRequest  request; // Before the lock: let go of once it is released
+		std::unique_lock lock(_mutex);
+		Resource&        resource = FindOrCreate(reflectionDescriptor, uid);
+		request._resource = MakeHandle(resource);
+		if (Wait(resource, lock) || resource._state == Resource::State::Failed)
 		{
-			std::unique_lock lock(_mutex);
-			while (true)
+			return request;
+		}
+		return ResourceRequest(); // Wanted by its own loading: not kept, they would keep each other
+	}
+
+	/// @brief
+	/// @param reflectionDescriptor
+	/// @param uid
+	/// @param priority
+	/// @return
+	ResourceRequest ResourceManager::Request(const ReflectionDescriptor& reflectionDescriptor, const UID& uid, ResourceRequest::Priority priority)
+	{
+		ResourceRequest  request;
+		std::scoped_lock lock(_mutex);
+		Resource&        resource = FindOrCreate(reflectionDescriptor, uid);
+		const bool       created = (resource._handleCount == 0 && resource._state == Resource::State::Queued);
+		request._resource = MakeHandle(resource);
+		if (created || (resource._state == Resource::State::Queued && priority == ResourceRequest::Priority::Needed)) // Preloaded, then needed: before the others
+		{
+			Dequeue(resource);
+			Enqueue(resource, priority);
+		}
+		return request;
+	}
+
+	/// @brief
+	/// @param reflectionDescriptor
+	/// @param uid
+	/// @return
+	Resource& ResourceManager::FindOrCreate(const ReflectionDescriptor& reflectionDescriptor, const UID& uid)
+	{
+		auto it = _resources.find(uid);
+		if (it != _resources.end())
+		{
+			Resource& found = *it->second;
+			if (found._state == Resource::State::Released)
 			{
-				auto it = _resources.find(uid);
-				if (it == _resources.end())
+				found._state = Resource::State::Loaded; // Taken back (one outdated isn't kept, see Reload)
+			}
+			return found;
+		}
+
+		Resource* resource = reflectionDescriptor.CreateInstance<Resource>(); // Built only, empty (see Resource)
+		resource->_uid = uid;
+		_resources.emplace(uid, resource);
+		return *resource;
+	}
+
+	/// @brief
+	/// @param resource
+	/// @return
+	bool ResourceManager::Wait(Resource& resource)
+	{
+		std::unique_lock lock(_mutex);
+		return Wait(resource, lock);
+	}
+
+	/// @brief
+	/// @param resource
+	/// @param lock
+	/// @return
+	bool ResourceManager::Wait(Resource& resource, std::unique_lock<std::mutex>& lock)
+	{
+		if (resource._state == Resource::State::Queued)
+		{
+			Dequeue(resource);
+			LoadOnThisThread(resource, lock);
+		}
+		else if (resource._state == Resource::State::Loading)
+		{
+			if (WouldWaitForever(resource))
+			{
+				OUTPUT_ERROR("ResourceManager: resource {} wanted by its own loading: resources referencing each other, one of these references has to be a SoftResourceRef",
+				             resource._uid.ToString());
+				return false;
+			}
+
+			const Thread::Id thisThread = Thread::GetCurrentThreadId();
+			_waitingThreads.PushBack({thisThread, &resource});
+			_loadedCondition.wait(lock, [&resource]() { return resource._state != Resource::State::Loading; });
+			for (uint32_t index = 0; index < _waitingThreads.Size(); ++index)
+			{
+				if (_waitingThreads[index]._thread == thisThread)
 				{
-					resource = reflectionDescriptor.CreateInstance<Resource>(); // Built only, empty (see Resource)
-					resource->_uid = uid;
-					resource->_loadingThread = thisThread;
-					_resources.emplace(uid, resource);
+					_waitingThreads.Erase(index);
 					break;
 				}
-
-				Resource& found = *it->second;
-				if (found._state == Resource::State::Loading)
-				{
-					if (found._loadingThread == thisThread)
-					{
-						OUTPUT_ERROR("ResourceManager::GetResource: resource {} wanted by its own loading: resources referencing each other, one of these references has to be a "
-						             "SoftResourceRef",
-						             uid.ToString());
-						return nullptr;
-					}
-					_loadedCondition.wait(lock);
-					continue; // It may be gone: failed
-				}
-
-				found._state = Resource::State::Loaded; // Released: taken back (one outdated isn't kept, see Reload)
-				return MakeHandle(found);
 			}
 		}
+		return resource._state == Resource::State::Loaded;
+	}
 
-		const bool loaded = Load(*resource, uid);
+	/// @brief From a resource being loaded to the one its thread waits for, and so on: back to this thread, each would wait for the other. What a thread
+	/// is loading is always wanted by what it was loading before (nothing else is loaded while it loads), so it is a cycle of the resources themselves
+	/// @param resource
+	/// @return
+	bool ResourceManager::WouldWaitForever(const Resource& resource) const
+	{
+		const Thread::Id thisThread = Thread::GetCurrentThreadId();
+		const Resource*  wanted = &resource;
+		while (wanted != nullptr && wanted->_state == Resource::State::Loading)
+		{
+			if (wanted->_loadingThread == thisThread)
+			{
+				return true;
+			}
 
-		std::unique_lock lock(_mutex);
-		_loadedCondition.notify_all();
+			const Resource* next = nullptr; // None: it isn't waiting, it loads
+			for (const WaitingThread& waitingThread : _waitingThreads)
+			{
+				if (waitingThread._thread == wanted->_loadingThread)
+				{
+					next = waitingThread._resource;
+					break;
+				}
+			}
+			wanted = next;
+		}
+		return false;
+	}
+
+	/// @brief
+	/// @param resource
+	/// @param lock
+	void ResourceManager::LoadOnThisThread(Resource& resource, std::unique_lock<std::mutex>& lock)
+	{
+		const UID uid = resource._uid;
+		resource._state = Resource::State::Loading;
+		resource._loadingThread = Thread::GetCurrentThreadId();
+		++_loadingCount;
+
+		lock.unlock();
+		const bool loaded = ReadAndInitialize(resource, uid); // Nobody removes it meanwhile
+		lock.lock();
+
+		--_loadingCount;
+		resource._loadingThread = Thread::InvalidId;
 		if (loaded == false)
 		{
-			_resources.erase(uid);
-			_detachedResources.PushBack(resource); // Deleted on the thread of the manager, as the others
-			const bool deleteAtOnce = DeletesAtOnce();
-			lock.unlock();
-			if (deleteAtOnce)
-			{
-				DestroyReleasedResources();
-			}
-			return nullptr;
+			SetFailed(resource);
 		}
-		resource->_state = Resource::State::Loaded; // Outdated already if Reload was called meanwhile: it may have read the previous file
-		return MakeHandle(*resource);
+		else
+		{
+			resource._state = Resource::State::Loaded; // Outdated already if Reload was called meanwhile: it may have read the previous file
+			if (resource._handleCount == 0)            // Let go of meanwhile
+			{
+				SetReleased(resource);
+			}
+		}
+		_loadedCondition.notify_all();
+	}
+
+	/// @brief
+	/// @param resource
+	void ResourceManager::SetFailed(Resource& resource)
+	{
+		_resources.erase(resource._uid);
+		resource._state = Resource::State::Failed;
+		if (resource._handleCount == 0)
+		{
+			_detachedResources.PushBack(&resource); // Deleted on the thread of the manager, as the others
+		}
+	}
+
+	/// @brief
+	/// @param resource
+	/// @param priority
+	void ResourceManager::Enqueue(Resource& resource, ResourceRequest::Priority priority)
+	{
+		if (priority == ResourceRequest::Priority::Needed)
+		{
+			_queue.Insert(_neededCount, &resource);
+			++_neededCount;
+		}
+		else
+		{
+			_queue.PushBack(&resource);
+		}
+		StartLoadingThreads();
+		_queueCondition.notify_one();
+	}
+
+	/// @brief
+	/// @param resource
+	void ResourceManager::Dequeue(const Resource& resource)
+	{
+		for (uint32_t index = 0; index < _queue.Size(); ++index)
+		{
+			if (_queue[index] == &resource)
+			{
+				_queue.Erase(index);
+				if (index < _neededCount)
+				{
+					--_neededCount;
+				}
+				return;
+			}
+		}
+	}
+
+	/// @brief
+	/// @return
+	uint32_t ResourceManager::GetLoadingThreadCount()
+	{
+		return Clamp(SystemInfo::GetLogicalCoreCount() / 2, 1u, MaxLoadingThreadCount);
+	}
+
+	/// @brief
+	void ResourceManager::StartLoadingThreads()
+	{
+		if (_loadingThreadCount != 0)
+		{
+			return;
+		}
+		_loadingThreadCount = GetLoadingThreadCount();
+		for (uint32_t index = 0; index < _loadingThreadCount; ++index)
+		{
+			_loadingThreads[index].Start(&ResourceManager::RunLoadingThread, this, Thread::Priority::Low, "ResourceLoading");
+		}
+	}
+
+	/// @brief
+	void ResourceManager::StopLoadingThreads()
+	{
+		CancelLoads();
+		{
+			std::scoped_lock lock(_mutex);
+			_stopLoadingThreads = true;
+		}
+		_queueCondition.notify_all();
+		for (uint32_t index = 0; index < _loadingThreadCount; ++index)
+		{
+			_loadingThreads[index].Join();
+		}
+		_loadingThreadCount = 0;
+	}
+
+	/// @brief
+	/// @param resourceManager
+	/// @return
+	int ResourceManager::RunLoadingThread(void* resourceManager)
+	{
+		ResourceManager& self = *static_cast<ResourceManager*>(resourceManager);
+		std::unique_lock lock(self._mutex);
+		while (true)
+		{
+			self._queueCondition.wait(lock, [&self]() { return self._stopLoadingThreads || self._queue.Empty() == false; });
+			if (self._stopLoadingThreads)
+			{
+				return 0;
+			}
+			Resource& resource = *self._queue.Front();
+			self.Dequeue(resource);
+			self.LoadOnThisThread(resource, lock);
+		}
+	}
+
+	/// @brief
+	void ResourceManager::CancelLoads()
+	{
+		Assert(Thread::GetCurrentThreadId() == _threadId);
+
+		std::unique_lock lock(_mutex);
+		while (_queue.Size() > _neededCount)
+		{
+			Resource& resource = *_queue.Back();
+			_queue.PopBack();
+			SetFailed(resource);
+		}
+		// What is needed is left to what waits for it: what is being loaded is loaded whole
+		_loadedCondition.wait(lock, [this]() { return _loadingCount == 0 && _queue.Empty(); });
 	}
 
 	/// @brief
@@ -159,8 +395,8 @@ namespace hod::inline gamesystems
 	{
 		bool deleteAtOnce = false;
 		{
-			std::lock_guard lock(_mutex);
-			auto            it = _resources.find(uid);
+			std::scoped_lock lock(_mutex);
+			auto             it = _resources.find(uid);
 			if (it == _resources.end())
 			{
 				return;
@@ -172,7 +408,7 @@ namespace hod::inline gamesystems
 				_resources.erase(it);
 				deleteAtOnce = DeletesAtOnce();
 			}
-			else
+			else if (resource._state != Resource::State::Queued) // Nothing read yet
 			{
 				resource._outdated = true;
 			}
@@ -223,34 +459,39 @@ namespace hod::inline gamesystems
 
 		bool deleteAtOnce = false;
 		{
-			std::lock_guard lock(resourceManager->_mutex);
+			std::scoped_lock lock(resourceManager->_mutex);
 			if (resource._handleCount.fetch_sub(1, std::memory_order_acq_rel) != 1)
 			{
 				return; // Taken back meanwhile
 			}
 
-			auto it = resourceManager->_resources.find(resource._uid);
-			if (it == resourceManager->_resources.end() || it->second != &resource)
+			if (resource._state == Resource::State::Loading)
 			{
-				Assert(false); // Not one of its resources: of a manager destroyed then replaced
-				resourceManager->_detachedResources.PushBack(&resource);
-				return;
+				return; // Its loading goes on: released once over (see LoadOnThisThread)
 			}
-
-			Assert(resource._state == Resource::State::Loaded);
-			if (resource._outdated)
+			if (resource._state == Resource::State::Failed)
 			{
-				resourceManager->_detachedResources.PushBack(&resource); // Never taken back: read again when wanted
-				resourceManager->_resources.erase(it);
+				resourceManager->_detachedResources.PushBack(&resource);
 			}
 			else
 			{
-				resource._state = Resource::State::Released;
-				resource._releaseFrame = resourceManager->_frame;
-				if (resource._inReleasedList == false)
+				auto it = resourceManager->_resources.find(resource._uid);
+				if (it == resourceManager->_resources.end() || it->second != &resource)
 				{
-					resource._inReleasedList = true;
-					resourceManager->_releasedResources.PushBack(resource._uid);
+					Assert(false); // Not one of its resources: of a manager destroyed then replaced
+					resourceManager->_detachedResources.PushBack(&resource);
+					return;
+				}
+
+				if (resource._state == Resource::State::Queued) // Canceled, not wanted anymore
+				{
+					resourceManager->Dequeue(resource);
+					resourceManager->SetFailed(resource);
+					resourceManager->_loadedCondition.notify_all(); // CancelLoads waits for the queue too
+				}
+				else
+				{
+					resourceManager->SetReleased(resource);
 				}
 			}
 			deleteAtOnce = resourceManager->DeletesAtOnce();
@@ -259,6 +500,27 @@ namespace hod::inline gamesystems
 		if (deleteAtOnce)
 		{
 			resourceManager->DestroyReleasedResources();
+		}
+	}
+
+	/// @brief
+	/// @param resource
+	void ResourceManager::SetReleased(Resource& resource)
+	{
+		Assert(resource._state == Resource::State::Loaded);
+		if (resource._outdated)
+		{
+			_detachedResources.PushBack(&resource); // Never taken back: read again when wanted
+			_resources.erase(resource._uid);
+			return;
+		}
+
+		resource._state = Resource::State::Released;
+		resource._releaseFrame = _frame;
+		if (resource._inReleasedList == false)
+		{
+			resource._inReleasedList = true;
+			_releasedResources.PushBack(resource._uid);
 		}
 	}
 
@@ -310,7 +572,7 @@ namespace hod::inline gamesystems
 	/// @brief
 	void ResourceManager::StartDeferringDeletions()
 	{
-		std::lock_guard lock(_mutex);
+		std::scoped_lock lock(_mutex);
 		_deferringDeletions = true;
 	}
 
@@ -318,8 +580,10 @@ namespace hod::inline gamesystems
 	void ResourceManager::StopDeferringDeletions()
 	{
 		Assert(Thread::GetCurrentThreadId() == _threadId);
+
+		CancelLoads();
 		{
-			std::lock_guard lock(_mutex);
+			std::scoped_lock lock(_mutex);
 			_deferringDeletions = false;
 		}
 		DestroyReleasedResources();
@@ -332,7 +596,7 @@ namespace hod::inline gamesystems
 
 		Vector<Resource*> resourcesToDelete;
 		{
-			std::lock_guard lock(_mutex);
+			std::scoped_lock lock(_mutex);
 			CollectResourcesToDelete(false, resourcesToDelete);
 			++_frame;
 		}
@@ -355,7 +619,7 @@ namespace hod::inline gamesystems
 		{
 			Vector<Resource*> resourcesToDelete;
 			{
-				std::lock_guard lock(_mutex);
+				std::scoped_lock lock(_mutex);
 				CollectResourcesToDelete(true, resourcesToDelete);
 			}
 			if (resourcesToDelete.Empty())

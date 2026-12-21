@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include "BlockedLoadingThreads.hpp"
 #include "CookedResources.hpp"
 
 #include <HodEngine/Game/Component.hpp>
@@ -23,8 +24,11 @@
 #include <HodEngine/Core/Memory/DefaultAllocator.hpp>
 #include <HodEngine/Core/Serialization/Serializer.hpp>
 #include <HodEngine/Core/Stream/MemoryStream.hpp>
+#include <HodEngine/Core/Thread/Thread.hpp>
 #include <HodEngine/GameSystems/Resource/ResourceRef.hpp>
 #include <HodEngine/GameSystems/Resource/SoftResourceRef.hpp>
+
+#include <atomic>
 
 namespace hod::reference_loading_tests
 {
@@ -50,8 +54,8 @@ namespace hod::reference_loading_tests
 			return true;
 		}
 
-		static inline int _aliveCount = 0;
-		static inline int _loadedCount = 0;
+		static inline std::atomic<int> _aliveCount = 0;
+		static inline std::atomic<int> _loadedCount = 0;
 	};
 
 	DESCRIBE_REFLECTED_CLASS(ReferencedResource) {}
@@ -324,6 +328,82 @@ namespace hod::reference_loading_tests
 
 		Scene scene;
 		EXPECT_FALSE(scene.DeserializeFromDocument(document.GetRootNode()));
+	}
+
+	// In a prefab: it isn't loaded either
+	TEST_F(ReferenceLoadingTest, InstanceOfAMissingPrefabInAPrefab)
+	{
+		Document      document;
+		DocumentNode& entityNode = document.GetRootNode().AddChild("Entities").AddChild("");
+		entityNode.AddChild("_localId").SetUInt64(1);
+		DocumentNode& instanceNode = entityNode.AddChild("PrefabInstance");
+		UID           missing = UID::GenerateUID();
+		Serializer::Serialize(missing, instanceNode.AddChild("UID"));
+		instanceNode.AddChild("Overrides").SetType(DocumentNode::Type::Array);
+
+		EXPECT_EQ(ResourceManager::GetInstance()->GetResource<PrefabResource>(Cook("Entities", document)), nullptr);
+	}
+
+	// The game goes on while the prefab is loaded, with what it references: nothing left to load when it is instantiated
+	TEST_F(ReferenceLoadingTest, PreloadedWithTheirPrefab)
+	{
+		Document spawnedDocument;
+		WriteEntity(spawnedDocument, Cook(), Cook());
+		const UID spawned = Cook("Entities", spawnedDocument);
+		Document  document;
+		WriteEntity(document, Cook(), Cook(), spawned);
+		SoftResourceRef<PrefabResource> prefab;
+		prefab.SetUid(Cook("Entities", document));
+
+		World  world;
+		Scene* scene = DefaultAllocator::GetInstance().New<Scene>();
+		world.AddScene(scene);
+		prefab.Preload();
+		ASSERT_TRUE(RunFramesUntil([&prefab]() { return prefab.IsLoading() == false; }));
+		ASSERT_TRUE(prefab.IsLoaded());
+		EXPECT_EQ(ReferencedResource::_loadedCount, 2);
+
+		Entity* instance = scene->Instantiate(prefab);
+		ASSERT_NE(instance, nullptr);
+		ReferencingComponent* component = instance->GetComponent<ReferencingComponent>();
+		EXPECT_TRUE(component->_loadedWhenConstructed);
+		EXPECT_FALSE(component->_softLoadedWhenConstructed);
+		EXPECT_TRUE(component->_mandatoryPrefab.IsLoaded());
+		EXPECT_EQ(ReferencedResource::_loadedCount, 2);
+
+		// Its instance keeps it
+		prefab.Release();
+		EXPECT_FALSE(prefab.IsLoaded());
+		ResourceManager::GetInstance()->DestroyReleasedResources();
+		EXPECT_EQ(ReferencedResource::_aliveCount, 2);
+		scene->DestroyEntity(instance);
+		ResourceManager::GetInstance()->DestroyReleasedResources();
+		EXPECT_EQ(ReferencedResource::_aliveCount, 0);
+	}
+
+	// Nothing left to load once it is activated
+	TEST_F(ReferenceLoadingTest, ThoseOfWhatIsInactiveToo)
+	{
+		Document document;
+		{
+			Scene scene;
+			auto  create = [&scene](const UID& uid)
+			{
+				Entity* entity = scene.CreateEntity("Entity");
+				entity->AddComponent<ReferencingComponent>()->_mandatory.SetUid(uid);
+				return entity;
+			};
+			Entity* inactive = create(Cook());
+			inactive->SetActive(false);
+			create(Cook())->SetParent(inactive);
+			create(Cook())->GetComponent<ReferencingComponent>()->SetEnabled(false);
+			ASSERT_TRUE(scene.SerializeInDocument(document.GetRootNode()));
+		}
+		ASSERT_EQ(ReferencedResource::_aliveCount, 0);
+
+		Scene scene;
+		ASSERT_TRUE(scene.DeserializeFromDocument(document.GetRootNode()));
+		EXPECT_EQ(ReferencedResource::_aliveCount, 3);
 	}
 
 	TEST_F(ReferenceLoadingTest, WithTheirDataItem)

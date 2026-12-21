@@ -7,6 +7,7 @@
 
 #include <HodEngine/Core/FileSystem/Path.hpp>
 #include <map>
+#include <mutex>
 #include <unordered_map>
 
 #include <HodEngine/Core/Event.hpp>
@@ -69,6 +70,9 @@ namespace hod::inline editor
 		bool Init();
 
 		std::shared_ptr<Asset> Find(const UID& uid) const;
+		/// @brief A copy of the asset as it is now (Asset::CreateSnapshot), from any thread: the ones loading the resources cook with it. The rest of the
+		/// database is for its own thread
+		std::shared_ptr<Asset> FindSnapshot(const UID& uid) const;
 
 		/// @brief Allocates a fresh Cooker instance for the given asset type, usable to Cook concurrently
 		/// with other in-flight Cook calls on the same type. Must be paired with ReleaseCooker, which
@@ -165,6 +169,8 @@ namespace hod::inline editor
 
 		void ClearFilesystemMapping(FileSystemMapping& filesystemMapping);
 
+		void AddToUidMap(const std::shared_ptr<Asset>& asset);
+
 		/// @brief The factory of the entries of an importer type: identifies them to unregister it
 		template<typename _Importer_>
 		static Importer* NewImporter();
@@ -173,8 +179,8 @@ namespace hod::inline editor
 	private:
 		/// @brief One entry per registered importer type, matched by supported file extension. AcquireImporter allocates a fresh
 		/// instance via _factory, ReleaseImporter destroys it, so concurrent batch jobs never share an instance. The entries (and
-		/// _assetTypes) are only changed at startup and when an editor module unloads, while no import/cook job runs, so no
-		/// locking is needed.
+		/// _assetTypes) are only changed at startup and when an editor module unloads, while no import/cook job runs and no resource is
+		/// loaded (ResourceManager::CancelLoads), so no locking is needed.
 		struct ImporterEntry
 		{
 			Importer* (*_factory)() = nullptr;
@@ -182,6 +188,7 @@ namespace hod::inline editor
 		};
 		bool HasImporter(std::string_view extension) const;
 
+		mutable std::mutex                    _uidToAssetMutex; // Held to change _uidToAssetMap, and to read it from another thread (FindSnapshot)
 		std::map<UID, std::shared_ptr<Asset>> _uidToAssetMap;
 		std::unordered_multimap<Path, std::shared_ptr<Asset>> _sourcePathToAssetMap;
 		FileSystemMapping                     _rootFileSystemMapping;

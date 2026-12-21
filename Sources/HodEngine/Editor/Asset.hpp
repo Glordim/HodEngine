@@ -13,6 +13,7 @@
 #include <HodEngine/Core/UID.hpp>
 
 #include <memory>
+#include <mutex>
 
 namespace hod::inline rhi
 {
@@ -46,6 +47,9 @@ namespace hod::inline editor
 
 		void SetPath(const Path& path);
 
+		/// @brief A copy of what is known of it now (not its thumbnail), for another thread: the asset itself changes on its own one (reloaded, renamed)
+		std::shared_ptr<Asset> CreateSnapshot() const;
+
 	private:
 		void ReleaseThumbnail() const;
 
@@ -57,6 +61,8 @@ namespace hod::inline editor
 		uint64_t _subType = 0;
 		uint64_t _contentHash = 0;
 		Vector<AssetContainer::SourceInfo> _sources;
+
+		mutable std::mutex _mutex; // Held to change the members above, and to read them from another thread (CreateSnapshot)
 
 		// Lazily created on the first GetThumbnail() (only for assets actually displayed), reset by Load()
 		mutable Texture* _thumbnail = nullptr;

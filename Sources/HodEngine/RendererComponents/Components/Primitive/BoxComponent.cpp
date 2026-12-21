@@ -72,6 +72,11 @@ namespace hod::inline renderer
 	void BoxComponent::SetMaterialInstanceResource(const ResourceRef<MaterialInstanceResource>& material)
 	{
 		_material = material;
+		if (IsConstructed() == false)
+		{
+			return; // Deserialized: not loaded yet, left to OnConstruct
+		}
+
 		ResourceHandle<MaterialInstanceResource> materialInstanceResource = _material.GetResource();
 		if (materialInstanceResource != nullptr)
 		{

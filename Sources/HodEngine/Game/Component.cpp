@@ -164,7 +164,7 @@ namespace hod::inline game
 	void Component::RecordPropertiesChange()
 	{
 		World* world = GetWorld();
-		if (world != nullptr && _internalState != InternalState::None && _internalState != InternalState::Destructed)
+		if (world != nullptr && IsConstructed())
 		{
 			world->RecordChange(*this, ChangeKind::Properties);
 		}
@@ -186,6 +186,13 @@ namespace hod::inline game
 	Component::InternalState Component::GetInternalState() const
 	{
 		return _internalState;
+	}
+
+	/// @brief
+	/// @return
+	bool Component::IsConstructed() const
+	{
+		return _internalState != InternalState::None && _internalState != InternalState::Destructed;
 	}
 
 	/// @brief 

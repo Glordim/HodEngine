@@ -361,7 +361,8 @@ namespace hod::inline editor
 	/// @brief
 	void Editor::UnloadProjectPlugin()
 	{
-		ResourceManager::GetInstance()->DestroyReleasedResources(); // Their code may be needed to delete them (a data item's struct)
+		ResourceManager::GetInstance()->CancelLoads();              // Their code is what loads some of them
+		ResourceManager::GetInstance()->DestroyReleasedResources(); // and may be needed to delete them (a data item's struct)
 		_editorModuleHost.StopLast(_projectEditorModuleCount);
 		_projectEditorModuleCount = 0;
 		if (_runtimeModuleHost != nullptr)
@@ -424,7 +425,8 @@ namespace hod::inline editor
 	/// @brief
 	void Editor::UnloadRuntimeModules()
 	{
-		ResourceManager::GetInstance()->DestroyReleasedResources(); // Their code may be needed to delete them
+		ResourceManager::GetInstance()->CancelLoads();              // Their code is what loads some of them
+		ResourceManager::GetInstance()->DestroyReleasedResources(); // and may be needed to delete them
 		DefaultAllocator::GetInstance().Delete(_runtimeModuleHost); // Stops them and unloads them, in the reverse order
 		_runtimeModuleHost = nullptr;
 	}

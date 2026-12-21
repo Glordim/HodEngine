@@ -37,6 +37,7 @@ namespace hod::inline game
 		if (result == false)
 		{
 			DefaultAllocator::GetInstance().Delete(_prefab);
+			_prefab = nullptr;
 		}
 		return result;
 	}

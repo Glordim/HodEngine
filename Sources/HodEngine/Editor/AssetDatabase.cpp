@@ -335,7 +335,7 @@ namespace hod::inline editor
 					_sourcePathToAssetMap.emplace(source._path, asset);
 				}
 
-				_uidToAssetMap.emplace(asset->GetUid(), asset);
+				AddToUidMap(asset);
 
 				FileSystemMapping* childFileSystemMapping = DefaultAllocator::GetInstance().New<FileSystemMapping>();
 				childFileSystemMapping->_path = path;
@@ -464,7 +464,7 @@ namespace hod::inline editor
 			return "";
 		}
 
-		_uidToAssetMap.emplace(childFileSystemMapping->_asset->GetUid(), childFileSystemMapping->_asset);
+		AddToUidMap(childFileSystemMapping->_asset);
 
 		childFileSystemMapping->_parentFolder->_childrenAsset.push_back(childFileSystemMapping);
 
@@ -764,6 +764,24 @@ namespace hod::inline editor
 	}
 
 	/// @brief
+	/// @param uid
+	/// @return
+	std::shared_ptr<Asset> AssetDatabase::FindSnapshot(const UID& uid) const
+	{
+		std::scoped_lock       lock(_uidToAssetMutex);
+		std::shared_ptr<Asset> asset = Find(uid);
+		return (asset != nullptr) ? asset->CreateSnapshot() : nullptr;
+	}
+
+	/// @brief
+	/// @param asset
+	void AssetDatabase::AddToUidMap(const std::shared_ptr<Asset>& asset)
+	{
+		std::scoped_lock lock(_uidToAssetMutex);
+		_uidToAssetMap.emplace(asset->GetUid(), asset);
+	}
+
+	/// @brief
 	/// @param node
 	/// @param newPath
 	void AssetDatabase::MoveNode(FileSystemMapping& node, const Path& newPath)
@@ -877,7 +895,8 @@ namespace hod::inline editor
 				}
 			}
 
-			auto it = _uidToAssetMap.find(asset->GetUid());
+			std::scoped_lock lock(_uidToAssetMutex);
+			auto             it = _uidToAssetMap.find(asset->GetUid());
 			if (it != _uidToAssetMap.end() && it->second == asset)
 			{
 				_uidToAssetMap.erase(it);
@@ -917,7 +936,7 @@ namespace hod::inline editor
 					_sourcePathToAssetMap.emplace(source._path, asset);
 				}
 
-				_uidToAssetMap.emplace(asset->GetUid(), asset);
+				AddToUidMap(asset);
 
 				FileSystemMapping* node = DefaultAllocator::GetInstance().New<FileSystemMapping>();
 				node->_path = path;
@@ -1010,6 +1029,7 @@ namespace hod::inline editor
 						}
 					}
 
+					std::scoped_lock lock(_uidToAssetMutex);
 					_uidToAssetMap[asset->GetUid()] = asset;
 				}
 			}

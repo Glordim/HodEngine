@@ -20,7 +20,7 @@ namespace hod::inline editor
 		AssetDatabase::FileSystemMapping* filesystemNode = AssetDatabase::GetInstance()->FindFileSystemMappingFromPath(asset);
 		if (filesystemNode != nullptr && filesystemNode->_asset != nullptr)
 		{
-			_asset = filesystemNode->_asset.get();
+			_asset = filesystemNode->_asset->CreateSnapshot();
 		}
 
 		TaskTracker& taskTracker = Editor::GetInstance()->GetTaskTracker();
@@ -28,7 +28,7 @@ namespace hod::inline editor
 	}
 
 	CookJob::CookJob(const Asset& asset, uint8_t platforms, uint8_t configs, uint32_t languages)
-	: _asset(&asset)
+	: _asset(asset.CreateSnapshot())
 	, _platforms(platforms)
 	, _configs(configs)
 	, _languages(languages)

@@ -1,17 +1,17 @@
 #pragma once
 #include "HodEngine/GameSystems/Export.hpp"
 #include "HodEngine/GameSystems/Resource/ResourceHandle.hpp"
+#include "HodEngine/GameSystems/Resource/ResourceRequest.hpp"
 
 #include <HodEngine/Core/Reflection/ReflectionMacros.hpp>
 #include <HodEngine/Core/Reflection/Rtti.hpp>
 #include <HodEngine/Core/UID.hpp>
+#include <HodEngine/Core/Vector.hpp>
 
 namespace hod::inline gamesystems
 {
-	class Resource;
-
 	/// @brief A reference to a resource by its asset's UID (serialized as it): mandatory (ResourceRef) or not (SoftResourceRef).
-	/// Not weak: once resolved, it keeps the resource loaded (a ResourceHandle) as long as it references it
+	/// Not weak: once resolved, it keeps the resource loaded (as a ResourceHandle does) as long as it references it
 	class HOD_GAME_SYSTEMS_API ResourceRefBase
 	{
 		REFLECTED_CLASS_NO_PARENT(ResourceRefBase)
@@ -26,8 +26,12 @@ namespace hod::inline gamesystems
 		bool operator==(const ResourceRefBase& other) const;
 
 	public:
-		/// @brief Loads the mandatory references among the properties of an instance: its own, its arrays' and those of the objects it holds. For who
-		/// reads what holds references (a scene, a prefab, a UI canvas, a data item, a data table), once it is read
+		/// @brief Adds the mandatory references among the properties of an instance: its own, its arrays' and those of the objects it holds. For who reads
+		/// what holds references (a scene, a prefab, a UI canvas, a data item, a data table), once it is all read: then loaded together (LoadMandatory)
+		static void CollectMandatory(const ReflectionDescriptor& reflectionDescriptor, void* instance, Vector<const ResourceRefBase*>& references);
+		/// @brief Loads the resources of these references and waits for them: asked for all at once, loaded in their order by this thread and the loading ones
+		static void LoadMandatory(const Vector<const ResourceRefBase*>& references);
+		/// @brief Those of this instance
 		static void LoadMandatory(const ReflectionDescriptor& reflectionDescriptor, void* instance);
 
 		/// @brief Loaded with what holds it (see LoadMandatory) and as soon as it is set (SetUid)
@@ -37,6 +41,9 @@ namespace hod::inline gamesystems
 		ResourceHandle<Resource> GetResource() const;
 		/// @return Whether it has its resource: GetResource has nothing to load
 		bool                     IsLoaded() const;
+		/// @return Whether its resource is asked for and not there yet (see SoftResourceRef::Preload). false doesn't mean loaded (see IsLoaded): never asked
+		/// for, let go of or failed too
+		bool                     IsLoading() const;
 
 		const UID& GetUid() const;
 		const UID& GetForSerialization() const;
@@ -49,11 +56,19 @@ namespace hod::inline gamesystems
 
 		void SetUid(const UID& uid);
 
+	protected:
+		/// @brief Asks for its resource, if it isn't already, without waiting
+		void Request(ResourceRequest::Priority priority) const;
+		/// @brief Waits for what was asked for, loading it here if no thread has started to. Wanted by its own loading: left out
+		void WaitForRequest() const;
+		/// @brief Doesn't keep its resource anymore, still referenced
+		void LetGo() const;
+
 	private:
 		ReflectionDescriptor* _resourceDescriptor = nullptr;
 
-		UID                              _uid;
-		mutable ResourceHandle<Resource> _handle;
+		UID                     _uid;
+		mutable ResourceRequest _request; // For the resource of _uid, unless it was written since (deserialized)
 	};
 
 	/// @brief A mandatory reference: its resource is loaded with what holds it (a scene, a prefab, a UI canvas, a data item, a data table; the resources it

@@ -23,6 +23,11 @@ namespace hod::inline core
 	class DocumentNode;
 }
 
+namespace hod::inline gamesystems
+{
+	class ResourceRefBase;
+}
+
 namespace hod::inline ui
 {
 	class LayoutParams;
@@ -264,9 +269,9 @@ namespace hod::inline ui
 		// An instance of a prefab (see PrefabInstance) is built from the prefab, then given its overrides.
 		// @return the new child, nullptr if the entry couldn't be read (nothing is added then)
 		Node*						AddChildFromDocument(const DocumentNode& documentNode);
-		// Loads what this node and its subtree need to be shown: their resources (see LoadResources), the mandatory references (ResourceRef) of their
-		// LayoutParams, Layout, Interaction and View. By Canvas::DeserializeFromDocument, once the whole tree is read (the overrides of the prefab instances
-		// too). A subtree added on its own (AddChildFromDocument) loads them as they are first used.
+		// Loads what this node and its subtree need to be shown: the mandatory references (ResourceRef) of the nodes, of their LayoutParams, Layout,
+		// Interaction and View, all together, then what only the nodes know of (see LoadResources). By Canvas::DeserializeFromDocument, once the whole
+		// tree is read (the overrides of the prefab instances too). A subtree added on its own (AddChildFromDocument) loads them as they are first used.
 		void						LoadMandatoryReferences();
 
 	public:
@@ -282,7 +287,7 @@ namespace hod::inline ui
 
 	protected:
 
-		// Loads the resources the node needs to be drawn. Default: the mandatory references (ResourceRef) among its properties.
+		// Loads the resources the node needs to be drawn besides the mandatory references (ResourceRef) among its properties, loaded already. Default: none.
 		virtual void				LoadResources();
 
 		// What a drawing node overrides (ImageNode, TextNode...). Default: draws nothing.
@@ -325,6 +330,9 @@ namespace hod::inline ui
 
 		// FindByLocalId's search below the scope root: an instance root is found by its id in the containing prefab, and closes its subtree
 		Node*						FindInScope(uint64_t localId);
+		// The mandatory references of this node and its subtree, see LoadMandatoryReferences
+		void						CollectMandatoryReferences(Vector<const ResourceRefBase*>& references);
+		void						LoadResourcesRecursively();
 		// The LayoutParams an entry (see SerializeAsChildInDocument) gives, of the type this node expects
 		LayoutParams*				ReadLayoutParams(const DocumentNode& entry) const;
 		Node*						AddPrefabInstanceFromDocument(const DocumentNode& entry, const DocumentNode& instanceNode);

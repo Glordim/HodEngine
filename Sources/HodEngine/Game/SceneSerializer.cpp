@@ -171,6 +171,8 @@ namespace hod::inline game
 	/// @return
 	bool SceneSerializer::Deserialize(const DocumentNode& entitiesNode)
 	{
+		RequestPrefabs(entitiesNode);
+
 		const DocumentNode* entityNode = entitiesNode.GetFirstChild();
 		while (entityNode != nullptr)
 		{
@@ -274,9 +276,33 @@ namespace hod::inline game
 	/// @brief Not by Deserialize: once the overrides of the prefab instances are read too
 	void SceneSerializer::LoadMandatoryReferences()
 	{
+		Vector<const ResourceRefBase*> references;
 		for (Component* component : _totalComponent)
 		{
-			ResourceRefBase::LoadMandatory(component->GetReflectionDescriptorV(), component);
+			ResourceRefBase::CollectMandatory(component->GetReflectionDescriptorV(), component, references);
+		}
+		ResourceRefBase::LoadMandatory(references);
+	}
+
+	/// @brief
+	/// @param entitiesNode
+	void SceneSerializer::RequestPrefabs(const DocumentNode& entitiesNode)
+	{
+		for (const DocumentNode* entityNode = entitiesNode.GetFirstChild(); entityNode != nullptr; entityNode = entityNode->GetNextSibling())
+		{
+			const DocumentNode* prefabInstanceNode = entityNode->GetChild("PrefabInstance");
+			if (prefabInstanceNode == nullptr)
+			{
+				continue;
+			}
+
+			UID uid;
+			Serializer::Deserialize(uid, *prefabInstanceNode->GetChild("UID"));
+			auto it = _prefabRequests.find(uid);
+			if (it == _prefabRequests.end())
+			{
+				_prefabRequests.emplace(uid, ResourceManager::GetInstance()->Request(PrefabResource::GetReflectionDescriptor(), uid, ResourceRequest::Priority::Needed));
+			}
 		}
 	}
 
@@ -374,7 +400,7 @@ namespace hod::inline game
 		UID uid;
 		Serializer::Deserialize(uid, *prefabInstanceNode->GetChild("UID"));
 
-		ResourceHandle<PrefabResource> prefabResource = ResourceManager::GetInstance()->GetResource<PrefabResource>(uid);
+		ResourceHandle<PrefabResource> prefabResource = ResourceHandle<PrefabResource>::StaticCast(_prefabRequests[uid].Wait()); // See RequestPrefabs
 		if (prefabResource == nullptr)
 		{
 			OUTPUT_ERROR("SceneSerializer: the prefab {} of an instance can't be loaded", uid.ToString());

@@ -37,9 +37,10 @@ namespace hod
 		bool Initialize(const ResourceContainer& /*resourceContainer*/) override
 		{
 			++_loadedCount;
-			if (_onInitialize != nullptr)
+			const std::function<void(TestResource&)> onInitialize = _onInitialize; // It may reset it
+			if (onInitialize != nullptr)
 			{
-				_onInitialize(*this);
+				onInitialize(*this);
 			}
 			return true;
 		}
