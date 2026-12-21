@@ -1,6 +1,8 @@
 #include "HodEngine/Core/Pch.hpp"
 #include "HodEngine/Core/Thread/Thread.hpp"
 
+#include <cstring>
+#include <pthread.h>
 #include <unistd.h>
 
 namespace hod::inline core
@@ -26,7 +28,7 @@ namespace hod::inline core
 	{
 		Thread::Function _function;
 		void*            _parameter;
-		char			_name[64];
+		char             _name[64] = {}; // Terminated, however long the name; empty: not named
 	};
 
 	/// @brief
@@ -34,17 +36,19 @@ namespace hod::inline core
 	/// @return
 	void* ThreadFunctionInternal(void* param)
 	{
-		Descriptor*      descriptor = static_cast<Descriptor*>(param);
+		Descriptor* descriptor = static_cast<Descriptor*>(param);
 
-		pthread_setname_np(descriptor->_name);
+		if (descriptor->_name[0] != '\0')
+		{
+			pthread_setname_np(descriptor->_name);
+		}
 
 		Thread::Function function = descriptor->_function;
 		void*            parameter = descriptor->_parameter;
 		DefaultAllocator::GetInstance().Delete(descriptor);
 
-		int exitCode = function(parameter);
-
-		pthread_exit(&exitCode);
+		function(parameter);
+		return nullptr; // Its exit code isn't read (see Join)
 	}
 
 	/// @brief
@@ -52,12 +56,15 @@ namespace hod::inline core
 	/// @param parameter
 	/// @param priority
 	/// @param name
-	void Thread::Start(const Function& function, void* parameter, Priority priority, const char* name)
+	void Thread::Start(const Function& function, void* parameter, Priority /*priority*/, const char* name)
 	{
 		Descriptor* descriptor = DefaultAllocator::GetInstance().New<Descriptor>();
 		descriptor->_function = function;
 		descriptor->_parameter = parameter;
-		std::strncpy(descriptor->_name, name, 63);
+		if (name != nullptr)
+		{
+			std::strncpy(descriptor->_name, name, sizeof(descriptor->_name) - 1);
+		}
 
 		pthread_attr_t attributes;
 		if (pthread_attr_init(&attributes) != 0)
@@ -67,7 +74,6 @@ namespace hod::inline core
 		}
 
 		// todo set attributes
-		(void)priority;
 
 		if (pthread_create(&_id, &attributes, ThreadFunctionInternal, descriptor) != 0)
 		{
@@ -104,10 +110,17 @@ namespace hod::inline core
 		usleep(millisecond * 1000);
 	}
 
+	/// @brief
+	/// @param name
 	void ThisThread::SetName(const char* name)
 	{
-		char croppedName[64];
-		std::strncpy(croppedName, name, 63);
+		if (name == nullptr)
+		{
+			return;
+		}
+
+		char croppedName[64] = {}; // Terminated, however long the name
+		std::strncpy(croppedName, name, sizeof(croppedName) - 1);
 		pthread_setname_np(croppedName);
 	}
 }
