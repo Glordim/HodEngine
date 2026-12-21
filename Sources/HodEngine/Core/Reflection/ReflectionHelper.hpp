@@ -46,24 +46,30 @@ namespace hod::inline core
 	class ReflectedClass
 	{
 	public:
+		/// @brief Described by the first one asking for it, from any thread (the loading ones too), the others waiting for it
 		static ReflectionDescriptor& GetReflectionDescriptor()
 		{
-			static ReflectionDescriptor reflectionDescriptor;
-			static bool                 init = false;
-			if (init == false)
+			static DescribedClass describedClass;
+			return describedClass._reflectionDescriptor;
+		}
+
+	private:
+		struct DescribedClass
+		{
+			DescribedClass()
 			{
-				if constexpr (requires { _Class_::FillReflectionDescriptor(reflectionDescriptor); })
+				if constexpr (requires { _Class_::FillReflectionDescriptor(_reflectionDescriptor); })
 				{
-					_Class_::FillReflectionDescriptor(reflectionDescriptor);
+					_Class_::FillReflectionDescriptor(_reflectionDescriptor);
 				}
 				else
 				{
-					DescribeClass(reflectionDescriptor, (const _Class_*)nullptr); // ADL
+					DescribeClass(_reflectionDescriptor, (const _Class_*)nullptr); // ADL
 				}
-				init = true;
 			}
-			return reflectionDescriptor;
-		}
+
+			ReflectionDescriptor _reflectionDescriptor;
+		};
 	};
 
 	// std::function<void(T::*)(const MemberType&)> setFunction = nullptr
