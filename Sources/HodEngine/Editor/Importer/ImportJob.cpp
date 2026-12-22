@@ -19,7 +19,7 @@ namespace hod::inline editor
 		_taskId = taskTracker.CreateTask(String::Format("Import %s", _sourceFilePath.Filename().CStr()).CStr(), _sourceFilePath.CStr());
 	}
 
-	void ImportJob::Execution()
+	void ImportJob::Execute()
 	{
 		TaskTracker& taskTracker = Editor::GetInstance()->GetTaskTracker();
 		taskTracker.UpdateTaskProgress(_taskId, -1.0f);

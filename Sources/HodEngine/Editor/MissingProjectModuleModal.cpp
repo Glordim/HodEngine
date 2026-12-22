@@ -8,7 +8,7 @@
 #include <HodEngine/ImGui/Font/IconsMaterialDesignIcons.h>
 #include <HodEngine/ImGui/ImGuiManager.hpp>
 
-#include "HodEngine/GameSystems/Job/JobScheduler.hpp"
+#include "HodEngine/GameSystems/Job/BackgroundScheduler.hpp"
 #include "HodEngine/Core/Output/OutputService.hpp"
 #include "HodEngine/Window/Desktop/DesktopWindow.hpp"
 
@@ -21,11 +21,26 @@ namespace hod::inline editor
 	/// @brief
 	MissingProjectModuleModal::MissingProjectModuleModal()
 	: _pluginsDisabledSinceLastBuild(Project::GetInstance()->GetPluginsDisabledSinceLastBuild()) // The plugins change with a restart only: a new modal
-	, _generationJob(this, &MissingProjectModuleModal::GenerationJob)
+	, _generationJob(*this)
 	{
 		DesktopWindow* mainWindow = static_cast<DesktopWindow*>(ImGuiManager::GetInstance()->GetMainWindow());
 		mainWindow->SetSize(800, 600);
 		mainWindow->CenterToScreen();
+	}
+
+	/// @brief
+	MissingProjectModuleModal::~MissingProjectModuleModal()
+	{
+		if (BackgroundScheduler::GetInstance()->Cancel(_generationJob) == false)
+		{
+			BackgroundScheduler::GetInstance()->Wait(_generationJob); // It may still be returning, the build over
+		}
+	}
+
+	/// @brief
+	void MissingProjectModuleModal::GenerationJob::Execute()
+	{
+		_modal.Generate();
 	}
 
 	/// @brief
@@ -53,11 +68,11 @@ namespace hod::inline editor
 	/// @brief
 	void MissingProjectModuleModal::DrawContent()
 	{
-		// Started from the first Draw and not the constructor: the modal can be opened during Editor::Init, before the JobScheduler is initialized
+		// Started once the modal is drawn: the editor shows what it does from the start
 		if (_generationStarted == false)
 		{
 			_generationStarted = true;
-			JobScheduler::GetInstance()->PushBackground(&_generationJob);
+			BackgroundScheduler::GetInstance()->Push(_generationJob, BackgroundJob::Priority::Normal);
 		}
 
 		ImGui::AlignTextToFramePadding();
@@ -77,8 +92,8 @@ namespace hod::inline editor
 			ImGui::SameLine();
 			if (ImGui::Button("Retry"))
 			{
-				_generationJob.Wait(); // The job may still be returning after flagging the failure
-				JobScheduler::GetInstance()->PushBackground(&_generationJob);
+				BackgroundScheduler::GetInstance()->Wait(_generationJob); // The job may still be returning after flagging the failure
+				BackgroundScheduler::GetInstance()->Push(_generationJob, BackgroundJob::Priority::Normal);
 			}
 		}
 
@@ -138,7 +153,7 @@ namespace hod::inline editor
 	}
 
 	/// @brief
-	void MissingProjectModuleModal::GenerationJob()
+	void MissingProjectModuleModal::Generate()
 	{
 		_outputBucket.Clear();
 		ScopedEnableOutputBucket scopedEnableOutputBucket(_outputBucket);

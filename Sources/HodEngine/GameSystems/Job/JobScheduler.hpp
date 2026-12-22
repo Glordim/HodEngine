@@ -15,7 +15,8 @@ namespace hod::inline gamesystems
 {
 	class Job;
 
-	/// @brief
+	/// @brief The work of a frame, spread over the cores (enkiTS): pushed then waited for in the frame, waiting running other jobs meanwhile. What may
+	/// last or wait (a load, an import, a build) is a BackgroundJob, the BackgroundScheduler's
 	class HOD_GAME_SYSTEMS_API JobScheduler : public Singleton<JobScheduler>
 	{
 		friend class Singleton<JobScheduler>;
@@ -26,9 +27,6 @@ namespace hod::inline gamesystems
 
 		void Push(Job* job);
 		void Wait();
-		
-		void PushBackground(Job* job);
-		void WaitBackground();
 
 		void MarkForCleanup(Job* job);
 		void CleanupCompleted();
@@ -39,7 +37,6 @@ namespace hod::inline gamesystems
 
 	private:
 		enki::TaskScheduler* _frameScheduler = nullptr;
-		enki::TaskScheduler* _backgroundScheduler = nullptr;
 
 		std::atomic<Job*> _completedHead = nullptr;
 	};

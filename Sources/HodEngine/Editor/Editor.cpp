@@ -9,7 +9,7 @@
 
 #include "HodEngine/Editor/Project.hpp"
 
-#include "HodEngine/GameSystems/Job/JobScheduler.hpp"
+#include "HodEngine/GameSystems/Job/BackgroundScheduler.hpp"
 #include "HodEngine/GameSystems/Resource/ResourceManager.hpp"
 #include "HodEngine/ImGui/DearImGui/imgui.h"
 #include "TaskTracker/TaskTracker.hpp"
@@ -1328,7 +1328,7 @@ namespace hod::inline editor
 	{
 		ImportJob* importJob = DefaultAllocator::GetInstance().New<ImportJob>(sourceFilePath, destinationDirPath);
 		importJob->SetAutoDelete(true);
-		JobScheduler::GetInstance()->PushBackground(importJob);
+		BackgroundScheduler::GetInstance()->Push(*importJob, BackgroundJob::Priority::Normal);
 	}
 
 	void Editor::Import(const Vector<Path>& sourceFilePaths, const Path& destinationDirPath)
@@ -1344,6 +1344,6 @@ namespace hod::inline editor
 		CookJob* cookJob =
 			DefaultAllocator::GetInstance().New<CookJob>(asset, std::to_underlying(GetEditorPlatform()), std::to_underlying(Config::Debug), std::to_underlying(ResourceVariant::Language::All));
 		cookJob->SetAutoDelete(true);
-		JobScheduler::GetInstance()->PushBackground(cookJob);
+		BackgroundScheduler::GetInstance()->Push(*cookJob, BackgroundJob::Priority::Normal);
 	}
 }

@@ -4,7 +4,10 @@
 
 #include <HodEngine/Core/ArgumentParser.hpp>
 #include <HodEngine/Core/FileSystem/Path.hpp>
+#include <HodEngine/Core/Math.hpp>
 #include <HodEngine/Core/Output/OutputService.hpp>
+#include <HodEngine/Core/SystemInfo.hpp>
+#include <HodEngine/GameSystems/Job/BackgroundScheduler.hpp>
 
 #include <filesystem> // todo remove
 
@@ -18,6 +21,10 @@ namespace hod
 
 		if (!initGuard.Push([this]{ return InitCore(); },        [this]{ TerminateCore(); }))        return false;
 		if (!initGuard.Push([this]{ return InitGameSystems(); }, [this]{ TerminateGameSystems(); })) return false;
+
+		// Its imports, cooks and builds too: as many threads as the frames leave (of a low priority), before the first job starts them
+		BackgroundScheduler::GetInstance()->SetThreadCount(Max(SystemInfo::GetLogicalCoreCount(), 2u) - 1);
+
 		if (!initGuard.Push([this]{ return InitWindow(); },      [this]{ TerminateWindow(); }))      return false;
 		if (!initGuard.Push([this]{ return InitInput(); },       [this]{ TerminateInput(); }))       return false;
 		if (!initGuard.Push([this]{ return InitRenderer(); },    [this]{ TerminateRenderer(); }))    return false;

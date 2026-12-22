@@ -4,7 +4,9 @@
 #include <HodEngine/ImGui/Window/Modal.hpp>
 #include <HodEngine/Editor/Project.hpp>
 #include <HodEngine/Core/Output/OutputBucket.hpp>
-#include <HodEngine/GameSystems/Job/MemberFunctionJob.hpp>
+#include <HodEngine/GameSystems/Job/BackgroundJob.hpp>
+
+#include <atomic>
 
 namespace hod::inline editor
 {
@@ -25,10 +27,27 @@ namespace hod::inline editor
 			Count
 		};
 
+		/// @brief Builds the project's modules on a thread of the BackgroundScheduler
+		class GenerationJob : public BackgroundJob
+		{
+		public:
+			explicit GenerationJob(MissingProjectModuleModal& modal)
+			: _modal(modal)
+			{
+			}
+
+		protected:
+			void Execute() override;
+
+		private:
+			MissingProjectModuleModal& _modal;
+		};
+
 	public:
 
 					MissingProjectModuleModal();
-					~MissingProjectModuleModal() override = default;
+					/// @brief Once its job is over: not started, canceled; started, waited for
+					~MissingProjectModuleModal() override;
 
 	public:
 
@@ -40,20 +59,21 @@ namespace hod::inline editor
 		void		DrawStep(const char* step, StepStatus stepStatus);
 		void		DrawOutputs() const;
 
-		void		GenerationJob();
+		void		Generate();
 
 	private:
 
 		bool		_generationStarted = false;
 
-		StepStatus	_prepareResult = StepStatus::Pending;
-		StepStatus	_configureResult = StepStatus::Pending;
-		StepStatus	_buildResult = StepStatus::Pending;
+		// Written by the job, read by the main thread
+		std::atomic<StepStatus>	_prepareResult = StepStatus::Pending;
+		std::atomic<StepStatus>	_configureResult = StepStatus::Pending;
+		std::atomic<StepStatus>	_buildResult = StepStatus::Pending;
 
 		OutputBucket _outputBucket;
 
 		Vector<String> _pluginsDisabledSinceLastBuild; // Shown if the build fails (see Project::GetPluginsDisabledSinceLastBuild)
 
-		MemberFunctionJob<MissingProjectModuleModal> _generationJob;
+		GenerationJob _generationJob;
 	};
 }

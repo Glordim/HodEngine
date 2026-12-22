@@ -12,7 +12,6 @@ namespace hod::inline gamesystems
 	JobScheduler::JobScheduler()
 	{
 		_frameScheduler = DefaultAllocator::GetInstance().New<enki::TaskScheduler>();
-		_backgroundScheduler = DefaultAllocator::GetInstance().New<enki::TaskScheduler>();
 
 		/*
 		for (uint32_t index = 0; index < static_cast<uint32_t>(JobQueue::Queue::COUNT); ++index)
@@ -25,13 +24,11 @@ namespace hod::inline gamesystems
 	JobScheduler::~JobScheduler()
 	{
 		DefaultAllocator::GetInstance().Delete(_frameScheduler);
-		DefaultAllocator::GetInstance().Delete(_backgroundScheduler);
 	}
 
 	bool JobScheduler::Init()
 	{
 		_frameScheduler->Initialize();
-		_backgroundScheduler->Initialize();
 		return true;
 	}
 
@@ -50,27 +47,9 @@ namespace hod::inline gamesystems
 		}
 	}
 
-	void JobScheduler::PushBackground(Job* job)
-	{
-		job->_taskScheduler = _backgroundScheduler;
-		if (job->_pinnedThreadId == 0xFFFFFFFF)
-		{
-			_backgroundScheduler->AddTaskSetToPipe(static_cast<enki::ITaskSet*>(job->_completable));
-		}
-		else
-		{
-			_backgroundScheduler->AddPinnedTask(static_cast<enki::IPinnedTask*>(job->_completable));
-		}
-	}
-
 	void JobScheduler::Wait()
 	{
 		_frameScheduler->WaitforAll();
-	}
-
-	void JobScheduler::WaitBackground()
-	{
-		_backgroundScheduler->WaitforAll();
 	}
 
 	void JobScheduler::MarkForCleanup(Job* job)

@@ -39,7 +39,7 @@ namespace hod::inline editor
 		_taskId = taskTracker.CreateTask(String::Format("Cook %s", _assetPath.Filename().CStr()).CStr(), _assetPath.CStr());
 	}
 
-	void CookJob::Execution()
+	void CookJob::Execute()
 	{
 		TaskTracker& taskTracker = Editor::GetInstance()->GetTaskTracker();
 		taskTracker.UpdateTaskProgress(_taskId, -1.0f);
@@ -62,7 +62,7 @@ namespace hod::inline editor
 		}
 		else
 		{
-			OUTPUT_ERROR("CookJob::Execution: asset {} not found", _assetPath);
+			OUTPUT_ERROR("CookJob::Execute: asset {} not found", _assetPath);
 			taskTracker.UpdateTaskDescription(_taskId, "Hasn't extension");
 			taskTracker.UpdateTaskStatus(_taskId, TaskStatus::Failed);
 		}
