@@ -28,6 +28,8 @@ namespace hod::inline game
 		bool			Initialize(const ResourceContainer& resourceContainer) override;
 
 		Scene*			CreateScene();
+		/// @brief Out of a world, its mandatory references given, not loaded (see Scene::DeserializeFromDocument): from any thread
+		Scene*			CreateScene(Vector<const ResourceRefBase*>& mandatoryReferences);
 
 	private:
 

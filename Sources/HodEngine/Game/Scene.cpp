@@ -14,6 +14,7 @@
 #include "HodEngine/Game/WeakComponent.hpp"
 
 #include "HodEngine/Math/Color.hpp"
+#include "HodEngine/Core/Assert.hpp"
 #include "HodEngine/Core/Output/OutputService.hpp"
 #include "HodEngine/Core/Reflection/ReflectionHelper.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitCustomSerialization.hpp"
@@ -214,6 +215,25 @@ namespace hod::inline game
 	/// @param documentNode
 	bool Scene::DeserializeFromDocument(const DocumentNode& documentNode)
 	{
+		return Deserialize(documentNode, nullptr);
+	}
+
+	/// @brief
+	/// @param documentNode
+	/// @param mandatoryReferences
+	/// @return
+	bool Scene::DeserializeFromDocument(const DocumentNode& documentNode, Vector<const ResourceRefBase*>& mandatoryReferences)
+	{
+		Assert(_world == nullptr); // Its components would be constructed before their references are loaded
+		return Deserialize(documentNode, &mandatoryReferences);
+	}
+
+	/// @brief
+	/// @param documentNode
+	/// @param mandatoryReferences
+	/// @return
+	bool Scene::Deserialize(const DocumentNode& documentNode, Vector<const ResourceRefBase*>* mandatoryReferences)
+	{
 		const DocumentNode* nameNode = documentNode.GetChild("Name");
 		if (nameNode != nullptr)
 		{
@@ -232,7 +252,14 @@ namespace hod::inline game
 		{
 			return false;
 		}
-		sceneSerializer.LoadMandatoryReferences();
+		if (mandatoryReferences != nullptr)
+		{
+			sceneSerializer.CollectMandatoryReferences(*mandatoryReferences);
+		}
+		else
+		{
+			sceneSerializer.LoadMandatoryReferences();
+		}
 
 		Vector<Entity*> unorderedRoots;
 		for (Entity* entity : sceneSerializer.GetEntities())

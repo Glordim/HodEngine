@@ -96,29 +96,50 @@ namespace hod::inline gamesystems
 
 	/// @brief
 	/// @param references
-	void ResourceRefBase::LoadMandatory(const Vector<const ResourceRefBase*>& references)
+	/// @param priority
+	/// @param doneCount
+	void ResourceRefBase::LoadMandatory(const Vector<const ResourceRefBase*>& references, ResourceRequest::Priority priority, std::atomic<uint32_t>* doneCount)
 	{
+		if (references.Empty())
+		{
+			return;
+		}
+
 		// All asked for but the first one, which this thread loads
 		for (uint32_t index = 1; index < references.Size(); ++index)
 		{
-			references[index]->Request(ResourceRequest::Priority::Needed);
+			references[index]->Request(priority);
 		}
-		if (references.Empty() == false)
+		references[0]->GetResource();
+
+		Vector<bool> done;
+		done.Resize(references.Size(), false);
+		auto setDone = [&done, doneCount](uint32_t index)
 		{
-			references[0]->GetResource();
-		}
+			done[index] = true;
+			if (doneCount != nullptr)
+			{
+				doneCount->fetch_add(1, std::memory_order_relaxed);
+			}
+		};
+		setDone(0);
 
 		// What no thread has started, by this one, then what the others are loading
-		for (const ResourceRefBase* reference : references)
+		for (uint32_t index = 1; index < references.Size(); ++index)
 		{
-			if (reference->_request.IsQueued())
+			if (references[index]->_request.IsQueued())
 			{
-				reference->WaitForRequest();
+				references[index]->WaitForRequest();
+				setDone(index);
 			}
 		}
-		for (const ResourceRefBase* reference : references)
+		for (uint32_t index = 1; index < references.Size(); ++index)
 		{
-			reference->WaitForRequest();
+			if (done[index] == false)
+			{
+				references[index]->WaitForRequest();
+				setDone(index);
+			}
 		}
 	}
 

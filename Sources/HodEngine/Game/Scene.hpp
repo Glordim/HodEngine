@@ -40,6 +40,9 @@ namespace hod::inline game
 		bool SerializeInDocument(DocumentNode& documentNode);
 		/// @brief The mandatory references (ResourceRef) of its components loaded, before they are activated (in a world)
 		bool DeserializeFromDocument(const DocumentNode& documentNode);
+		/// @brief Out of a world: its mandatory references given, not loaded, for the caller to load them before it is added to one (ResourceRefBase::
+		/// LoadMandatory, ScenePreload). From any thread, nothing constructed
+		bool DeserializeFromDocument(const DocumentNode& documentNode, Vector<const ResourceRefBase*>& mandatoryReferences);
 
 		/// @brief Activated at once in a world, only added to it otherwise (see World::AddScene)
 		Entity* CreateEntity(const std::string_view& name = "");
@@ -99,6 +102,8 @@ namespace hod::inline game
 		friend class World;  // Adds and removes it (SetWorld, ProcessActivation, EndEntitiesLife)
 
 		void SetWorld(World* world);
+		/// @param mandatoryReferences nullptr: loaded
+		bool Deserialize(const DocumentNode& documentNode, Vector<const ResourceRefBase*>* mandatoryReferences);
 		/// @brief Its entities not constructed yet constructed, then in effect, then in play awaked, enabled, started: each step for all
 		/// of them before the next. In a world only
 		void ProcessActivation();

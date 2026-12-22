@@ -9,6 +9,11 @@
 #include <map>
 #include <memory>
 
+namespace hod::inline gamesystems
+{
+	class ResourceRefBase;
+}
+
 namespace hod::inline game
 {
 	class Entity;
@@ -24,6 +29,8 @@ namespace hod::inline game
 		/// @brief Loads the mandatory references (ResourceRef) of the components deserialized, all together, what is inactive included: before they live,
 		/// nothing left to load when they are used
 		void	LoadMandatoryReferences();
+		/// @brief The same references, loaded by the caller (ResourceRefBase::LoadMandatory) before they live: a scene prepared ahead (ScenePreload)
+		void	CollectMandatoryReferences(Vector<const ResourceRefBase*>& references) const;
 
 		const Vector<Entity*>&		GetEntities() const;
 		const Vector<Component*>&	GetComponents() const;

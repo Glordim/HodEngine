@@ -46,4 +46,18 @@ namespace hod::inline game
 		}
 		return scene;
 	}
+
+	/// @brief
+	/// @param mandatoryReferences
+	/// @return
+	Scene* SceneResource::CreateScene(Vector<const ResourceRefBase*>& mandatoryReferences)
+	{
+		Scene* scene = DefaultAllocator::GetInstance().New<Scene>();
+		if (scene->DeserializeFromDocument(_document.GetRootNode(), mandatoryReferences) == false)
+		{
+			DefaultAllocator::GetInstance().Delete(scene);
+			return nullptr;
+		}
+		return scene;
+	}
 }

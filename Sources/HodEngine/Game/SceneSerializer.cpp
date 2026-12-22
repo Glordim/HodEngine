@@ -277,11 +277,18 @@ namespace hod::inline game
 	void SceneSerializer::LoadMandatoryReferences()
 	{
 		Vector<const ResourceRefBase*> references;
+		CollectMandatoryReferences(references);
+		ResourceRefBase::LoadMandatory(references);
+	}
+
+	/// @brief
+	/// @param references
+	void SceneSerializer::CollectMandatoryReferences(Vector<const ResourceRefBase*>& references) const
+	{
 		for (Component* component : _totalComponent)
 		{
 			ResourceRefBase::CollectMandatory(component->GetReflectionDescriptorV(), component, references);
 		}
-		ResourceRefBase::LoadMandatory(references);
 	}
 
 	/// @brief
