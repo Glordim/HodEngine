@@ -3,6 +3,7 @@
 
 #include <HodEngine/Core/FileSystem/FileSystem.hpp>
 #include <HodEngine/Core/UID.hpp>
+#include <HodEngine/GameSystems/Job/BackgroundScheduler.hpp>
 #include <HodEngine/GameSystems/Resource/ResourceContainer.hpp>
 #include <HodEngine/GameSystems/Resource/ResourceHandle.hpp>
 #include <HodEngine/GameSystems/Resource/ResourceManager.hpp>
@@ -12,8 +13,8 @@
 
 namespace hod
 {
-	/// @brief Resources cooked in a directory of their own, loaded by a ResourceManager as an application's: a member of a test's fixture, before
-	/// what references them (destroyed after it)
+	/// @brief Resources cooked in a directory of their own, loaded by a ResourceManager as an application's (on the threads of a BackgroundScheduler): a
+	/// member of a test's fixture, before what references them (destroyed after it)
 	class CookedResources
 	{
 	public:
@@ -26,12 +27,21 @@ namespace hod
 			}
 			_directory = FileSystem::GetTemporaryPath() / ("HodCookedResources_" + UID::GenerateUID().ToString()); // Tests run at the same time have theirs
 			EXPECT_TRUE(FileSystem::GetInstance()->CreateDirectories(_directory / ResourceVariant::UnlocalizedName));
+			_ownsBackgroundScheduler = BackgroundScheduler::GetInstance() == nullptr;
+			if (_ownsBackgroundScheduler)
+			{
+				BackgroundScheduler::CreateInstance();
+			}
 			ResourceManager::CreateInstance()->SetResourceDirectory(_directory);
 		}
 
 		~CookedResources()
 		{
 			ResourceManager::DestroyInstance();
+			if (_ownsBackgroundScheduler)
+			{
+				BackgroundScheduler::DestroyInstance();
+			}
 			std::filesystem::remove_all(_directory.GetString().CStr());
 			if (_ownsFileSystem)
 			{
@@ -76,5 +86,6 @@ namespace hod
 
 		Path _directory;
 		bool _ownsFileSystem = false;
+		bool _ownsBackgroundScheduler = false;
 	};
 }

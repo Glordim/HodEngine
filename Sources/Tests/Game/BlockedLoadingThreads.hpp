@@ -3,6 +3,7 @@
 
 #include <HodEngine/Core/Reflection/ReflectionMacros.hpp>
 #include <HodEngine/Core/Vector.hpp>
+#include <HodEngine/GameSystems/Job/BackgroundScheduler.hpp>
 #include <HodEngine/GameSystems/Resource/Resource.hpp>
 #include <HodEngine/GameSystems/Resource/ResourceManager.hpp>
 #include <HodEngine/GameSystems/Resource/SoftResourceRef.hpp>
@@ -15,7 +16,7 @@
 
 namespace hod
 {
-	/// @brief Keeps the loading threads of the ResourceManager busy, each with a resource whose loading doesn't end: what is asked for meanwhile stays in the
+	/// @brief Keeps the threads of the BackgroundScheduler busy, each loading a resource whose loading doesn't end: what is asked for meanwhile stays in the
 	/// queue, loaded by the threads waiting for it only, or in its order once some of them are let go
 	class BlockedLoadingThreads
 	{
@@ -25,7 +26,7 @@ namespace hod
 		{
 			_openCount = 0;
 			_startedCount = 0;
-			_blockers.Resize(ResourceManager::GetLoadingThreadCount() - alreadyBusyCount);
+			_blockers.Resize(BackgroundScheduler::GetInstance()->GetThreadCount() - alreadyBusyCount);
 			for (SoftResourceRef<Blocker>& blocker : _blockers)
 			{
 				ResourceContainer container;

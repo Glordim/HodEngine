@@ -15,10 +15,10 @@ namespace hod::inline gamesystems
 
 	/// @brief What an asset is cooked into, loaded by the ResourceManager and shared by who references it (ResourceHandle, ResourceRef, SoftResourceRef).
 	///
-	/// Its constructor only builds it, empty (under the manager's lock): Initialize reads what it is made of, on the thread wanting it or on a loading one,
-	/// several resources at once, while the game runs. So it only touches what the resource owns and what is made for several threads (the RHI's creation,
-	/// the manager), never what another thread uses: another resource is read, not changed. The same goes for what it builds: the constructors and
-	/// property setters of a data struct, of a component (see Component)...
+	/// Its constructor only builds it, empty (under the manager's lock): Initialize reads what it is made of, on the thread wanting it or on one of the
+	/// BackgroundScheduler's, several resources at once, while the game runs. So it only touches what the resource owns and what is made for several
+	/// threads (the RHI's creation, the manager), never what another thread uses: another resource is read, not changed. The same goes for what it
+	/// builds: the constructors and property setters of a data struct, of a component (see Component)...
 	///
 	/// Its destructor runs some time after its last reference is gone (see ResourceManager), on the main thread, with other resources in an
 	/// order not to count on. So it:
@@ -66,7 +66,7 @@ namespace hod::inline gamesystems
 	private:
 		enum class State : uint8_t
 		{
-			Queued,   // asked for, its loading not started: by a loading thread, or by the first one waiting for it
+			Queued,   // asked for, its loading not started: by a thread of the BackgroundScheduler, or by the first one waiting for it
 			Loading,  // by _loadingThread, the others wanting it wait
 			Loaded,   // referenced by a handle
 			Released, // no handle anymore: to delete, unless it is wanted again before (see ResourceManager::SetReleaseDelay)

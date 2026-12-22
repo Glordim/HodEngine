@@ -5,6 +5,7 @@
 #include "HodEngine/Core/FileSystem/FileSystem.hpp"
 
 #include <HodEngine/GameSystems/Frame/FrameSequencer.hpp>
+#include <HodEngine/GameSystems/Job/BackgroundScheduler.hpp>
 #include <HodEngine/GameSystems/Job/JobScheduler.hpp>
 #include <HodEngine/GameSystems/ProjectSettings/ProjectSettingsManager.hpp>
 
@@ -62,6 +63,7 @@ namespace hod::inline application
 	bool Application::InitGameSystems()
 	{
 		JobScheduler::CreateInstance();
+		BackgroundScheduler::CreateInstance(); // Before the ResourceManager, which loads on its threads
 		FrameSequencer::CreateInstance();
 		ResourceManager::CreateInstance();
 		ProjectSettingsManager::CreateInstance();
@@ -73,6 +75,7 @@ namespace hod::inline application
 		ProjectSettingsManager::DestroyInstance();
 		ResourceManager::DestroyInstance();
 		FrameSequencer::DestroyInstance();
+		BackgroundScheduler::DestroyInstance();
 		JobScheduler::DestroyInstance();
 		return true;
 	}

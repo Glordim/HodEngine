@@ -4,6 +4,7 @@
 #include <Tests/Game/CookedResources.hpp>
 
 #include <HodEngine/Core/Document/Document.hpp>
+#include <HodEngine/Core/Memory/DefaultAllocator.hpp>
 #include <HodEngine/Core/Reflection/ReflectionMacros.hpp>
 #include <HodEngine/Core/Serialization/Serializer.hpp>
 #include <HodEngine/Core/Thread/Thread.hpp>
@@ -318,7 +319,7 @@ namespace hod::background_loading_tests
 				{
 					std::this_thread::sleep_for(std::chrono::milliseconds(50));
 					gate.Open();
-					blocked.Open(ResourceManager::GetLoadingThreadCount());
+					blocked.Open(BackgroundScheduler::GetInstance()->GetThreadCount());
 				});
 			ResourceManager::GetInstance()->CancelLoads();
 			EXPECT_TRUE(loading.IsLoaded()); // Nothing loading anymore
@@ -332,6 +333,30 @@ namespace hod::background_loading_tests
 		queued.Release();
 		queued.Preload(); // The loading threads still there
 		EXPECT_TRUE(RunFramesUntil([&]() { return queued.IsLoaded(); }));
+	}
+
+	// What is needed (something waits for it, or is about to) isn't canceled: loaded before CancelLoads returns, what is preloaded canceled
+	TEST_F(BackgroundLoadingTest, CanceledButWhatIsNeeded)
+	{
+		const UID   needed = Cook();
+		const UID   preloaded = Cook();
+		std::thread opener;
+		{
+			BlockedLoadingThreads blocked(_resources);
+			ResourceRequest       neededRequest = ResourceManager::GetInstance()->Request(LoadedResource::GetReflectionDescriptor(), needed, ResourceRequest::Priority::Needed);
+			ResourceRequest preloadedRequest = ResourceManager::GetInstance()->Request(LoadedResource::GetReflectionDescriptor(), preloaded, ResourceRequest::Priority::Preloaded);
+			opener = std::thread(
+				[&blocked]()
+				{
+					std::this_thread::sleep_for(std::chrono::milliseconds(50));
+					blocked.Open(BackgroundScheduler::GetInstance()->GetThreadCount());
+				});
+			ResourceManager::GetInstance()->CancelLoads();
+			EXPECT_TRUE(neededRequest.IsLoaded());
+			EXPECT_TRUE(preloadedRequest.HasFailed());
+			opener.join();
+		}
+		EXPECT_EQ(LoadedResource::_loadedCount, 1);
 	}
 
 	// What something waits for before what is for later, preloaded before or not; in each, the first one asked for first
@@ -359,6 +384,41 @@ namespace hod::background_loading_tests
 		EXPECT_EQ(LoadedResource::_order[1], preloadedThenNeeded);
 		EXPECT_EQ(LoadedResource::_order[2], preloaded);
 		EXPECT_EQ(LoadedResource::_order[3], lastPreloaded);
+	}
+
+	// Among the other jobs of the BackgroundScheduler (an import, a cook): what is needed before them, what is preloaded after them
+	TEST_F(BackgroundLoadingTest, AmongTheOtherJobs)
+	{
+		class OtherJob : public BackgroundJob
+		{
+		public:
+			const UID _uid = UID::GenerateUID();
+
+		protected:
+			void Execute() override
+			{
+				std::scoped_lock lock(LoadedResource::_orderMutex);
+				LoadedResource::_order.PushBack(_uid);
+			}
+		};
+
+		const UID preloaded = Cook();
+		const UID needed = Cook();
+		OtherJob  other;
+		{
+			Vector<ResourceRequest> requests;
+			BlockedLoadingThreads   blocked(_resources);
+			requests.PushBack(ResourceManager::GetInstance()->Request(LoadedResource::GetReflectionDescriptor(), preloaded, ResourceRequest::Priority::Preloaded));
+			BackgroundScheduler::GetInstance()->Push(other, BackgroundJob::Priority::Normal);
+			requests.PushBack(ResourceManager::GetInstance()->Request(LoadedResource::GetReflectionDescriptor(), needed, ResourceRequest::Priority::Needed));
+			blocked.Open(1); // One thread: one after the other
+			ASSERT_TRUE(RunFramesUntil([]() { return LoadedResource::_loadedCount == 2; }));
+		}
+		BackgroundScheduler::GetInstance()->Wait(other);
+		ASSERT_EQ(LoadedResource::_order.Size(), 3u);
+		EXPECT_EQ(LoadedResource::_order[0], needed);
+		EXPECT_EQ(LoadedResource::_order[1], other._uid);
+		EXPECT_EQ(LoadedResource::_order[2], preloaded);
 	}
 
 	// Asked for all at once: two of them loaded at the same time, at least
@@ -501,13 +561,80 @@ namespace hod::background_loading_tests
 				{
 					std::this_thread::sleep_for(std::chrono::milliseconds(50));
 					gate.Open();
-					blocked.Open(ResourceManager::GetLoadingThreadCount());
+					blocked.Open(BackgroundScheduler::GetInstance()->GetThreadCount());
 				});
 			ResourceManager::DestroyInstance();
 			opener.join();
 		}
 		EXPECT_EQ(LoadedResource::_loadedCount, 2);
 		EXPECT_TRUE(loading.IsLoaded());
+		for (const SoftResourceRef<LoadedResource>& reference : queued)
+		{
+			EXPECT_FALSE(reference.IsLoading());
+			EXPECT_FALSE(reference.IsLoaded());
+		}
+	}
+
+	// Destroyed while its jobs wait behind the scheduler's other jobs (imports, cooks): canceled, not waited for
+	TEST_F(BackgroundLoadingTest, ManagerDestroyedWithItsJobsQueued)
+	{
+		class OtherJob : public BackgroundJob
+		{
+		public:
+			OtherJob(Gate& gate, std::atomic<uint32_t>& startedCount)
+			: _gate(gate)
+			, _startedCount(startedCount)
+			{
+			}
+
+		protected:
+			void Execute() override
+			{
+				++_startedCount;
+				_gate.Wait();
+			}
+
+		private:
+			Gate&                  _gate;
+			std::atomic<uint32_t>& _startedCount;
+		};
+
+		const uint32_t         threadCount = BackgroundScheduler::GetInstance()->GetThreadCount();
+		Gate                   gate;
+		std::atomic<uint32_t>  startedCount = 0;
+		std::vector<OtherJob*> others;
+		for (uint32_t index = 0; index < threadCount; ++index)
+		{
+			others.push_back(DefaultAllocator::GetInstance().New<OtherJob>(gate, startedCount));
+			BackgroundScheduler::GetInstance()->Push(*others.back(), BackgroundJob::Priority::Normal);
+		}
+		ASSERT_TRUE(RunFramesUntil([&]() { return startedCount == threadCount; })); // All the threads taken
+
+		Vector<SoftResourceRef<LoadedResource>> queued;
+		for (uint32_t index = 0; index < 3; ++index)
+		{
+			queued.PushBack(CookSoft());
+			queued.Back().Preload();
+		}
+
+		std::atomic<bool> opened = false;
+		std::thread       opener(
+			[&]()
+			{
+				std::this_thread::sleep_for(std::chrono::seconds(2)); // Long after the manager is gone, unless it waits for its jobs
+				opened = true;
+				gate.Open();
+			});
+		ResourceManager::DestroyInstance();
+		EXPECT_FALSE(opened); // Its jobs canceled: not waited for behind the others
+		opener.join();
+
+		for (OtherJob* other : others)
+		{
+			BackgroundScheduler::GetInstance()->Wait(*other);
+			DefaultAllocator::GetInstance().Delete(other);
+		}
+		EXPECT_EQ(LoadedResource::_loadedCount, 0);
 		for (const SoftResourceRef<LoadedResource>& reference : queued)
 		{
 			EXPECT_FALSE(reference.IsLoading());

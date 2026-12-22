@@ -2,7 +2,6 @@
 #include "HodEngine/GameSystems/Export.hpp"
 
 #include "HodEngine/Core/Reflection/ReflectionMacros.hpp"
-#include "HodEngine/Core/StaticArray.hpp"
 #include "HodEngine/Core/Thread/Thread.hpp"
 #include "HodEngine/Core/UID.hpp"
 #include "HodEngine/Core/Vector.hpp"
@@ -37,8 +36,9 @@ namespace hod::inline gamesystems
 	/// what its destructor can count on.
 	///
 	/// Wanted from any thread: loaded once, by the first one wanting it, the others waiting for it. Or asked for (Request: what SoftResourceRef::Preload
-	/// does), without waiting: loaded by the loading threads of the manager, a few, of a low priority, started by the first request. One asked for then wanted
-	/// before they get to it is loaded by the thread wanting it. Resources wanting each other are refused, whatever the threads loading them
+	/// does), without waiting: queued, the needed ones first, loaded by the threads of the BackgroundScheduler (created before the manager, destroyed
+	/// after it; without it, by the first one wanting it). One asked for then wanted before they get to it is loaded by the thread wanting it. Resources
+	/// wanting each other are refused, whatever the threads loading them
 	class HOD_GAME_SYSTEMS_API ResourceManager : public Singleton<ResourceManager>
 	{
 		friend class Singleton<ResourceManager>;
@@ -49,9 +49,6 @@ namespace hod::inline gamesystems
 	public:
 		/// @brief The frames a resource released stays loaded after the one it is released in, by default
 		static constexpr uint32_t DefaultReleaseDelay = 3;
-
-		/// @brief As many resources read and built in memory at once
-		static constexpr uint32_t MaxLoadingThreadCount = 4;
 
 	public:
 		// Before anything is loaded: read by the threads loading the resources, which call the callbacks, several at once
@@ -71,16 +68,14 @@ namespace hod::inline gamesystems
 
 		/// @brief As GetResource, what a reference keeps of it: its failure too
 		ResourceRequest Load(const ReflectionDescriptor& reflectionDescriptor, const UID& uid);
-		/// @brief Asked for, without waiting: loaded by a loading thread, or by the first one waiting for it (ResourceRequest::Wait, GetResource)
+		/// @brief Asked for, without waiting: loaded by a thread of the BackgroundScheduler, or by the first one waiting for it (ResourceRequest::Wait,
+		/// GetResource)
 		ResourceRequest Request(const ReflectionDescriptor& reflectionDescriptor, const UID& uid, ResourceRequest::Priority priority);
 
 		/// @brief Cancels what is preloaded, its loading not started (its requests failed), and waits for what is being loaded: no code of a resource
 		/// runs on another thread anymore. Before unloading a module, with DestroyReleasedResources; done once the frames are over
 		/// (StopDeferringDeletions). On the thread of the manager
 		void CancelLoads();
-
-		/// @brief Of any manager on this machine: half of its cores, MaxLoadingThreadCount at most
-		static uint32_t GetLoadingThreadCount();
 
 		/// @brief What is loaded of it is outdated: its file changed (an asset saved, imported again, pulled...), or it was changed in memory
 		/// without being saved (an editor tab closed). Loads nothing, cooks nothing: one not loaded is left as it is (read, cooked if needed, when
@@ -136,9 +131,11 @@ namespace hod::inline gamesystems
 		void Enqueue(Resource& resource, ResourceRequest::Priority priority);
 		void Dequeue(const Resource& resource);
 
-		void       StartLoadingThreads();
-		void       StopLoadingThreads();
-		static int RunLoadingThread(void* resourceManager);
+		/// @brief Loads the first one queued, on a thread of the BackgroundScheduler: one pushed for each one queued (see Enqueue), of its priority. Points
+		/// to no resource: nothing to load once it starts (loaded by who waited for it, canceled), it does nothing
+		class LoadNextJob;
+		/// @brief On the thread of a LoadNextJob
+		void RunLoadNextJob(LoadNextJob& job);
 
 		/// @brief One more handle of its resource. Locked
 		static ResourceHandle<Resource> MakeHandle(Resource& resource);
@@ -168,14 +165,12 @@ namespace hod::inline gamesystems
 		bool                     _deferringDeletions = false;
 		uint32_t                 _releaseDelay = DefaultReleaseDelay;
 
-		StaticArray<Thread, MaxLoadingThreadCount> _loadingThreads;
-		uint32_t                                   _loadingThreadCount = 0; // Started
-		bool                                       _stopLoadingThreads = false;
-		std::condition_variable                    _queueCondition;  // Something to load, or to stop
-		Vector<Resource*>                          _queue;           // Queued: the needed ones, then the preloaded ones
-		uint32_t                                   _neededCount = 0; // In the queue
-		uint32_t                                   _loadingCount = 0; // Loading, by any thread
-		Vector<WaitingThread>                      _waitingThreads;
+		Vector<Resource*>     _queue;           // Queued: the needed ones, then the preloaded ones
+		uint32_t              _neededCount = 0; // In the queue
+		uint32_t              _loadingCount = 0; // Loading, by any thread
+		Vector<WaitingThread> _waitingThreads;
+		Vector<LoadNextJob*>  _pendingJobs;         // Pushed, not started: canceled when the manager goes, never reaching it once it is gone
+		uint32_t              _runningJobCount = 0; // Started, not over
 
 		std::function<bool(const UID&)> _fileNotFoundCallback = nullptr;
 		std::function<bool(const UID&, const ResourceContainer&)> _checkUpToDateCallback = nullptr;

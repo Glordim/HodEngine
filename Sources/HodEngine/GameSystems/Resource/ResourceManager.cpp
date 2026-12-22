@@ -6,8 +6,9 @@
 
 #include "HodEngine/Core/Assert.hpp"
 #include "HodEngine/Core/Math.hpp"
+#include "HodEngine/Core/Memory/DefaultAllocator.hpp"
 #include "HodEngine/Core/Profiler.hpp"
-#include "HodEngine/Core/SystemInfo.hpp"
+#include "HodEngine/GameSystems/Job/BackgroundScheduler.hpp"
 #include "HodEngine/GameSystems/Resource/Resource.hpp"
 #include "HodEngine/GameSystems/Resource/ResourceVariant.hpp"
 
@@ -17,10 +18,50 @@
 
 namespace hod::inline gamesystems
 {
+	/// @brief
+	class ResourceManager::LoadNextJob : public BackgroundJob
+	{
+	public:
+		explicit LoadNextJob(ResourceManager& resourceManager)
+		: _resourceManager(resourceManager)
+		{
+		}
+
+	protected:
+		void Execute() override
+		{
+			_resourceManager.RunLoadNextJob(*this);
+		}
+
+	private:
+		ResourceManager& _resourceManager;
+	};
+
 	/// @brief The resources released deleted; those still referenced are deleted once released, at once (see Release)
 	ResourceManager::~ResourceManager()
 	{
-		StopLoadingThreads();
+		CancelLoads();
+		{
+			// The jobs left (what they were pushed for loaded meanwhile) canceled, those taken by a thread waited for
+			std::unique_lock     lock(_mutex);
+			BackgroundScheduler* scheduler = BackgroundScheduler::GetInstance();
+			if (scheduler == nullptr)
+			{
+				_pendingJobs.Clear(); // Gone with it: destroyed before the manager
+			}
+			for (uint32_t index = 0; index < _pendingJobs.Size();)
+			{
+				if (scheduler->Cancel(*_pendingJobs[index])) // Deleted by it
+				{
+					_pendingJobs.Erase(index);
+				}
+				else
+				{
+					++index; // Taken by a thread, waiting for the lock: removed by it (see RunLoadNextJob)
+				}
+			}
+			_loadedCondition.wait(lock, [this]() { return _pendingJobs.Empty() && _runningJobCount == 0; });
+		}
 		DestroyReleasedResources();
 	}
 
@@ -294,8 +335,16 @@ namespace hod::inline gamesystems
 		{
 			_queue.PushBack(&resource);
 		}
-		StartLoadingThreads();
-		_queueCondition.notify_one();
+
+		BackgroundScheduler* scheduler = BackgroundScheduler::GetInstance();
+		if (scheduler == nullptr)
+		{
+			return; // Loaded by the first one wanting it
+		}
+		LoadNextJob* job = DefaultAllocator::GetInstance().New<LoadNextJob>(*this);
+		job->SetAutoDelete(true);
+		_pendingJobs.PushBack(job); // Before it starts: it needs the lock, held
+		scheduler->Push(*job, (priority == ResourceRequest::Priority::Needed) ? BackgroundJob::Priority::High : BackgroundJob::Priority::Low);
 	}
 
 	/// @brief
@@ -317,60 +366,28 @@ namespace hod::inline gamesystems
 	}
 
 	/// @brief
-	/// @return
-	uint32_t ResourceManager::GetLoadingThreadCount()
+	/// @param job
+	void ResourceManager::RunLoadNextJob(LoadNextJob& job)
 	{
-		return Clamp(SystemInfo::GetLogicalCoreCount() / 2, 1u, MaxLoadingThreadCount);
-	}
-
-	/// @brief
-	void ResourceManager::StartLoadingThreads()
-	{
-		if (_loadingThreadCount != 0)
+		std::unique_lock lock(_mutex);
+		for (uint32_t index = 0; index < _pendingJobs.Size(); ++index)
 		{
-			return;
-		}
-		_loadingThreadCount = GetLoadingThreadCount();
-		for (uint32_t index = 0; index < _loadingThreadCount; ++index)
-		{
-			_loadingThreads[index].Start(&ResourceManager::RunLoadingThread, this, Thread::Priority::Low, "ResourceLoading");
-		}
-	}
-
-	/// @brief
-	void ResourceManager::StopLoadingThreads()
-	{
-		CancelLoads();
-		{
-			std::scoped_lock lock(_mutex);
-			_stopLoadingThreads = true;
-		}
-		_queueCondition.notify_all();
-		for (uint32_t index = 0; index < _loadingThreadCount; ++index)
-		{
-			_loadingThreads[index].Join();
-		}
-		_loadingThreadCount = 0;
-	}
-
-	/// @brief
-	/// @param resourceManager
-	/// @return
-	int ResourceManager::RunLoadingThread(void* resourceManager)
-	{
-		ResourceManager& self = *static_cast<ResourceManager*>(resourceManager);
-		std::unique_lock lock(self._mutex);
-		while (true)
-		{
-			self._queueCondition.wait(lock, [&self]() { return self._stopLoadingThreads || self._queue.Empty() == false; });
-			if (self._stopLoadingThreads)
+			if (_pendingJobs[index] == &job)
 			{
-				return 0;
+				_pendingJobs.Erase(index);
+				break;
 			}
-			Resource& resource = *self._queue.Front();
-			self.Dequeue(resource);
-			self.LoadOnThisThread(resource, lock);
 		}
+
+		if (_queue.Empty() == false) // Otherwise loaded by who waited for it, or canceled
+		{
+			++_runningJobCount;
+			Resource& resource = *_queue.Front();
+			Dequeue(resource);
+			LoadOnThisThread(resource, lock);
+			--_runningJobCount;
+		}
+		_loadedCondition.notify_all(); // The manager's destruction waits for its jobs. Nothing of it touched once the lock is released
 	}
 
 	/// @brief
@@ -379,13 +396,15 @@ namespace hod::inline gamesystems
 		Assert(Thread::GetCurrentThreadId() == _threadId);
 
 		std::unique_lock lock(_mutex);
-		while (_queue.Size() > _neededCount)
+		const uint32_t   keptCount = (BackgroundScheduler::GetInstance() != nullptr) ? _neededCount : 0; // Without it, nothing would load them
+		while (_queue.Size() > keptCount)
 		{
 			Resource& resource = *_queue.Back();
 			_queue.PopBack();
+			_neededCount = Min(_neededCount, _queue.Size());
 			SetFailed(resource);
 		}
-		// What is needed is left to what waits for it: what is being loaded is loaded whole
+		// What is needed is left to what waits for it, or to the scheduler's threads: what is being loaded is loaded whole
 		_loadedCondition.wait(lock, [this]() { return _loadingCount == 0 && _queue.Empty(); });
 	}
 
