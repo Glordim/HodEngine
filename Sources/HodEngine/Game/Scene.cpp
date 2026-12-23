@@ -84,7 +84,10 @@ namespace hod::inline game
 	/// @brief
 	void Scene::DestroyEntities()
 	{
-		DestructEntities();
+		if (_world != nullptr)
+		{
+			DestructEntities(); // Out of a world nothing is constructed (see World::RemoveScene), the references may be invalidated already
+		}
 
 		_rootEntities.Clear(); // Not kept up to date while deleted (their parents may be deleted first)
 		for (const auto& entityPair : _entities)
@@ -92,6 +95,20 @@ namespace hod::inline game
 			DefaultAllocator::GetInstance().Delete(entityPair.second);
 		}
 		_entities.clear();
+	}
+
+	/// @brief
+	void Scene::InvalidateWeakReferences()
+	{
+		Assert(_world == nullptr);
+		for (const std::pair<const uint64_t, Entity*>& entityPair : _entities)
+		{
+			for (Component* component : entityPair.second->GetComponents())
+			{
+				component->InvalidateWeakReferences();
+			}
+			entityPair.second->InvalidateWeakReferences();
+		}
 	}
 
 	/// @brief

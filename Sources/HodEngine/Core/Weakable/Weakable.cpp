@@ -24,6 +24,11 @@ namespace hod::inline core
 		_aliveController->MarkAsDead();
 	}
 
+	void Weakable::InvalidateWeakReferences()
+	{
+		_aliveController->MarkAsDead();
+	}
+
 	std::shared_ptr<WeakableAliveController> Weakable::GetAliveController() const
 	{
 		return _aliveController;

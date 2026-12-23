@@ -20,6 +20,10 @@ namespace hod::inline core
 
 		std::shared_ptr<WeakableAliveController> GetAliveController() const;
 
+		/// @brief The references to it null from now, before its deletion: by another thread than the ones reading them (see
+		/// World::DestroyScene)
+		void InvalidateWeakReferences();
+
 	private:
 		std::shared_ptr<WeakableAliveController> _aliveController = nullptr;
 	};

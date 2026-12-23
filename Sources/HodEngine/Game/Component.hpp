@@ -68,6 +68,8 @@ namespace hod::inline game
 
 		// Before OnConstruct, a component is only data, read by a loading thread maybe (its prefab preloaded): its constructor, its destructor and the set
 		// methods of its properties (see IsConstructed) only touch itself then, nothing of the game, of a service or of a resource: left to OnConstruct.
+		// Its destructor may be run by another thread too, after its OnDestruct (its scene destroyed, deleted in the background: World::DestroyScene),
+		// the references to its entity and its components null already (GetOwner() too): it only touches itself.
 
 		/// @brief Once, first, in the editor and in play, only in a world (its scene added to one): its properties loaded, its
 		/// RequiredComponent members filled. Creates its own resources. The other components of the batch may not be constructed yet

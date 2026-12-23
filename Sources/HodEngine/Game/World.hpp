@@ -43,6 +43,7 @@ namespace hod::inline game
 									~World();
 
 		bool						Init();
+		/// @brief Its scenes deleted, the ones destroyed in the background waited for first (see DestroyScene)
 		void						Clear();
 
 		/// @brief Drawn each frame on the main window by what renders the worlds (the Renderer's module, see RendererWorldSystem), the
@@ -72,7 +73,10 @@ namespace hod::inline game
 
 		/// @brief An empty scene, added to it
 		Scene*						CreateScene();
-		/// @brief Removed (see RemoveScene) and deleted. From an update (its own scene's included): deleted at the end of the frame
+		/// @brief Removed (see RemoveScene): its entities' lives ended at once, the references to them null at once
+		/// (Scene::InvalidateWeakReferences), then deleted in the background (a Low job of the BackgroundScheduler, what was the scene being
+		/// data; at once without a scheduler), waited for by the world's destruction. From an update (its own scene's included): handed over
+		/// at the end of the frame
 		void						DestroyScene(Scene* scene);
 
 		/// @brief Its entities constructed and activated at once (in play: awaked, enabled, started), as one batch, then updated each
@@ -139,6 +143,13 @@ namespace hod::inline game
 		/// @brief Drops what all its readers have read
 		void						TrimChangeLog();
 
+		/// @brief Deletes a scene destroyed, on a thread of the BackgroundScheduler (see DestroyScene)
+		class DeleteSceneJob;
+		/// @brief Out of the world: the references to it invalidated, then deleted in the background (see DestroyScene)
+		void						DeleteInBackground(Scene* scene);
+		/// @brief Until the scenes destroyed are deleted (a job not started run by this thread)
+		void						WaitForSceneDeletions();
+
 		void						AddSystem(const WorldSystemType& type);
 		void						RemoveSystem(const WorldSystemType& type);
 
@@ -164,6 +175,7 @@ namespace hod::inline game
 		bool						_jobInserted = false;
 		bool						_updating = false;
 		Vector<Scene*>				_scenesToDelete; // Destroyed during an update
+		Vector<DeleteSceneJob*>		_sceneDeletions; // Pushed (see DeleteInBackground), deleted once over
 
 		WorldTime					_time;
 		uint64_t					_changeTick = 1;

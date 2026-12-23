@@ -13,6 +13,7 @@
 
 #include "HodEngine/Core/Serialization/Serializer.hpp"
 #include <HodEngine/GameSystems/Frame/FrameSequencer.hpp>
+#include <HodEngine/GameSystems/Job/BackgroundScheduler.hpp>
 
 #include "HodEngine/Game/WorldSystem.hpp"
 
@@ -98,6 +99,32 @@ namespace hod::inline game
 	}
 
 	/// @brief
+	class World::DeleteSceneJob : public BackgroundJob
+	{
+	public:
+		explicit DeleteSceneJob(Scene* scene)
+		: _scene(scene)
+		{
+		}
+
+		/// @brief By its thread, or by the world's when the scheduler canceled it (destroyed before it ran)
+		void DeleteScene()
+		{
+			DefaultAllocator::GetInstance().Delete(_scene);
+			_scene = nullptr;
+		}
+
+	protected:
+		void Execute() override
+		{
+			DeleteScene();
+		}
+
+	private:
+		Scene* _scene = nullptr;
+	};
+
+	/// @brief
 	World::~World()
 	{
 		if (_jobInserted)
@@ -154,6 +181,8 @@ namespace hod::inline game
 	/// @brief
 	void World::Clear()
 	{
+		WaitForSceneDeletions(); // Before its systems and the modules' code go
+
 		for (Scene* scene : _scenes)
 		{
 			DefaultAllocator::GetInstance().Delete(scene); // Its entities destructed and deleted
@@ -210,8 +239,45 @@ namespace hod::inline game
 		}
 		else
 		{
-			DefaultAllocator::GetInstance().Delete(scene);
+			DeleteInBackground(scene);
 		}
+	}
+
+	/// @brief
+	/// @param scene
+	void World::DeleteInBackground(Scene* scene)
+	{
+		// By this thread, from now: nothing reaches its entities and components through a reference anymore
+		scene->InvalidateWeakReferences();
+
+		BackgroundScheduler* scheduler = BackgroundScheduler::GetInstance();
+		if (scheduler == nullptr)
+		{
+			DefaultAllocator::GetInstance().Delete(scene);
+			return;
+		}
+		DeleteSceneJob* job = DefaultAllocator::GetInstance().New<DeleteSceneJob>(scene);
+		_sceneDeletions.PushBack(job);
+		scheduler->Push(*job, BackgroundJob::Priority::Low);
+	}
+
+	/// @brief
+	void World::WaitForSceneDeletions()
+	{
+		BackgroundScheduler* scheduler = BackgroundScheduler::GetInstance();
+		for (DeleteSceneJob* job : _sceneDeletions)
+		{
+			if (scheduler != nullptr)
+			{
+				scheduler->Wait(*job); // Still queued: run by this thread
+			}
+			if (job->GetState() != BackgroundJob::State::Done)
+			{
+				job->DeleteScene(); // Canceled by the scheduler's destruction: never run
+			}
+			DefaultAllocator::GetInstance().Delete(job);
+		}
+		_sceneDeletions.Clear();
 	}
 
 	/// @brief
@@ -281,9 +347,24 @@ namespace hod::inline game
 
 		for (Scene* scene : _scenesToDelete)
 		{
-			DefaultAllocator::GetInstance().Delete(scene);
+			DeleteInBackground(scene);
 		}
 		_scenesToDelete.Clear();
+
+		// The deletions over: the scheduler doesn't touch their jobs anymore
+		uint32_t index = 0;
+		while (index < _sceneDeletions.Size())
+		{
+			if (_sceneDeletions[index]->GetState() == BackgroundJob::State::Done)
+			{
+				DefaultAllocator::GetInstance().Delete(_sceneDeletions[index]);
+				_sceneDeletions.Erase(index);
+			}
+			else
+			{
+				++index;
+			}
+		}
 
 		TrimChangeLog();
 	}

@@ -52,8 +52,12 @@ namespace hod::inline game
 
 		/// @brief A copy of its entities, in no world
 		Scene* Clone();
-		/// @brief Destructs and deletes all its entities (as its destruction does), the scene left empty
+		/// @brief Destructs (in a world: nothing is constructed out of one) and deletes all its entities (as its destruction does), the scene left
+		/// empty
 		void   DestroyEntities();
+		/// @brief Its entities and their components dead for the references to them (WeakPtr, WeakEntity, WeakComponent, the world's change
+		/// log), before its deletion by another thread (see World::DestroyScene). Out of a world
+		void   InvalidateWeakReferences();
 
 		/// @brief A copy of the prefab's entities (an entity and its children) added to the scene and activated
 		/// @param parent Its parent from the start, before it is activated: its components see it in their OnAwake, an inactive parent leaves

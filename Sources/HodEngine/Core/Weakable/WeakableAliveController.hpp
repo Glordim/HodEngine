@@ -1,8 +1,12 @@
 #pragma once
 #include "HodEngine/Core/Export.hpp"
 
+#include <atomic>
+
 namespace hod::inline core
 {
+	/// @brief Whether its object is there, for the references to it (WeakPtr): told dead by one thread, seen by the others (its object
+	/// deleted by another thread than the ones reading them, see Weakable::InvalidateWeakReferences)
 	class HOD_CORE_API WeakableAliveController
 	{
 	public:
@@ -10,6 +14,6 @@ namespace hod::inline core
 		bool IsAlive() const;
 
 	private:
-		bool _alive = true;
+		std::atomic<bool> _alive = true;
 	};
 }
