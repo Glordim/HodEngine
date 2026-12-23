@@ -21,8 +21,9 @@ namespace hod::inline editor
 
 	public:
 
-		// Forgets every step: state is the only one left, as saved
-		void			Reset(String state);
+		// Forgets every step: state is the only one left, as saved (the tab opened from its asset) or not (opened again with
+		// its changes, see EditorTab::Reopen)
+		void			Reset(String state, bool saved = true);
 
 		// Makes state, the result of the edit label names, the current step. Nothing is done if it is the current step's state
 		// (an edit undone by hand, a value set back to what it was).

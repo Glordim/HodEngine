@@ -32,6 +32,11 @@ namespace hod::inline rhi
 	class Texture;
 }
 
+namespace hod::inline gamesystems
+{
+	class BackgroundJob;
+}
+
 namespace hod::inline editor
 {
 	class MainBar;
@@ -89,7 +94,7 @@ namespace hod::inline editor
 		_EditorTabType_* OpenEditorTab();
 
 		/// @brief By the editor modules when they unload: closes the tabs of the assets of this type (AssetType::CreateEditorTab), their
-		/// code goes with the module (unsaved changes are lost)
+		/// code goes with the module (unsaved changes are lost; a reload of the modules closed the ones with undo first, see ReloadModules)
 		void CloseEditorTabsOf(uint64_t assetType);
 
 		void PingAsset(std::shared_ptr<Asset> asset);
@@ -192,8 +197,26 @@ namespace hod::inline editor
 		bool LoadProjectPlugin();
 		/// @brief Its editor module, then its runtime module, while the engine's stay
 		void UnloadProjectPlugin();
-		/// @brief Unloaded, loaded again, then Project's OnModulesReloaded
-		bool ReloadProjectPlugin();
+
+		/// @brief The project's plugin unloaded then loaded again, then Project's OnModulesReloaded. What uses their code first: the
+		/// imports and cooks done (see WaitForJobs), the asset tabs that may hold it (with undo: the game's data) deleted, opened again
+		/// once it is back with their changes not saved (see EditorTab::PrepareReopen), the loads canceled and the released resources
+		/// deleted (see UnloadProjectPlugin)
+		/// @param editorModules The engine's editor modules too (Hot Reload): every asset tab then, their types go with them. Not while
+		/// one has changes it can't keep (see FindTabsLosingChangesOnHotReload): they would be lost
+		/// @return false (with an error) if the project's runtime module couldn't be loaded or started
+		bool ReloadModules(bool editorModules);
+		/// @brief The reload asked for (Hot Reload, the project's modules rebuilt), at the start of a frame: what the previous one drew is
+		/// rendered, nothing of this one drawn yet with what goes
+		void ProcessReloadRequests();
+		/// @brief The asset tabs with changes not saved and no undo (see EditorTab::HasUndo): Hot Reload would lose them
+		Vector<EditorTab*> FindTabsLosingChangesOnHotReload();
+
+		/// @brief Until the imports and cooks are over: their code is the modules' (importers, cookers), they use the database
+		/// @param cancelQueued Those not started canceled (the editor closes), otherwise run now by this thread (a reload)
+		void WaitForJobs(bool cancelQueued);
+		/// @brief Each frame, those done deleted
+		void DeleteDoneJobs();
 
 		/// @brief Where the plugin's module is (see PluginManifest::_modulesDirectory), as ModuleHost::Load takes it
 		static Path GetModulePath(const PluginManifest& manifest, const String& module);
@@ -212,6 +235,14 @@ namespace hod::inline editor
 		// The project's plugin's modules, last of their host while loaded (see LoadProjectPlugin)
 		uint32_t _projectRuntimeModuleCount = 0;
 		uint32_t _projectEditorModuleCount = 0;
+
+		// Done at the start of the next frame (see ProcessReloadRequests)
+		bool _hotReloadRequested = false;
+		bool _projectReloadRequested = false;
+		bool _tabsReopened = false; // By a reload, appearing this frame: not selected as new tabs are
+
+		// The imports and cooks pushed (see Import, Cook), deleted once done (see DeleteDoneJobs, WaitForJobs)
+		Vector<BackgroundJob*> _jobs;
 
 		bool _restartRequested = false;
 		Path _restartProjectPath;

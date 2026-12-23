@@ -5,13 +5,14 @@ namespace hod::inline editor
 {
 	/// @brief
 	/// @param state
-	void UndoHistory::Reset(String state)
+	/// @param saved
+	void UndoHistory::Reset(String state, bool saved)
 	{
 		_steps.Clear();
 		Step& step = _steps.EmplaceBack();
 		step._state = std::move(state);
 		_current = 0;
-		_saved = 0;
+		_saved = saved ? 0 : -1;
 	}
 
 	/// @brief

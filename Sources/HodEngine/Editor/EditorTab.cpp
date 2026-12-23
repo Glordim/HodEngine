@@ -624,8 +624,8 @@ namespace hod::inline editor
 		}
 	}
 
-	/// @brief The first step: the state the tab was opened with. Lazily, on the first frame drawn: the virtual CaptureUndoState can't
-	/// be called from the constructor.
+	/// @brief The first step: the state the tab was opened with. Lazily, on the first frame drawn (or by HasUndo): the virtual
+	/// CaptureUndoState can't be called from the constructor. Changed already (marked before), it isn't what is saved.
 	void EditorTab::InitUndoHistory()
 	{
 		if (_undoInitialized)
@@ -639,7 +639,7 @@ namespace hod::inline editor
 		_undoEnabled = CaptureUndoState(document) && WriteUndoState(document, state);
 		if (_undoEnabled)
 		{
-			_undoHistory.Reset(std::move(state));
+			_undoHistory.Reset(std::move(state), _dirty == false);
 		}
 	}
 
@@ -743,6 +743,73 @@ namespace hod::inline editor
 		_undoCommitPending = false;
 		_pendingUndoLabel.Clear();
 		_dirty = (_undoHistory.IsAtSavedStep() == false);
+		return true;
+	}
+
+	/// @brief
+	/// @return
+	bool EditorTab::HasUndo()
+	{
+		InitUndoHistory(); // Not drawn yet: as on its first frame
+		return _undoEnabled;
+	}
+
+	/// @brief
+	/// @param reopenState
+	/// @return
+	bool EditorTab::PrepareReopen(ReopenState& reopenState)
+	{
+		reopenState = ReopenState();
+		reopenState._asset = _asset;
+		reopenState._selected = _selected;
+		if (_dirty == false)
+		{
+			return true; // Opened again from its asset
+		}
+
+		// The edit in progress, if any, is in it: the state it holds now
+		Document document;
+		if (HasUndo() == false || CaptureUndoState(document) == false || WriteUndoState(document, reopenState._undoState) == false)
+		{
+			reopenState._undoState.Clear();
+			return false;
+		}
+		reopenState._dirty = true;
+		reopenState._editPrepared = _editPrepared;
+		_editPrepared = false; // The new tab's: not released when this one is deleted
+		return true;
+	}
+
+	/// @brief
+	/// @param reopenState
+	/// @return
+	bool EditorTab::Reopen(const ReopenState& reopenState)
+	{
+		if (reopenState._selected)
+		{
+			Focus();
+		}
+		if (reopenState._dirty == false)
+		{
+			return true;
+		}
+
+		_dirty = true; // First: what the restoration marks takes no checkout (see MarkAsDirty)
+		_editPrepared = reopenState._editPrepared;
+
+		Document           document;
+		DocumentReaderJson documentReader;
+		if (documentReader.Read(document, reopenState._undoState.CStr(), reopenState._undoState.Length()) == false || RestoreUndoState(document) == false)
+		{
+			return false;
+		}
+
+		// What the restoration marked isn't an edit: its changes are the first step, not the saved one
+		_undoCommitPending = false;
+		_pendingUndoLabel.Clear();
+		_undoInitialized = true;
+		_undoEnabled = true;
+		_undoHistory.Reset(reopenState._undoState, false);
 		return true;
 	}
 

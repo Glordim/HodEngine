@@ -88,6 +88,8 @@ namespace hod::inline editor
 	/// @brief
 	Editor::~Editor()
 	{
+		WaitForJobs(true); // First: they use the database, the task tracker and the editor modules' code
+
 		for (EditorTab* editorTab : _editorTabs)
 		{
 			DefaultAllocator::GetInstance().Delete(editorTab);
@@ -149,7 +151,7 @@ namespace hod::inline editor
 
 		Project::CreateInstance();
 		_projectListener.Listen(Project::GetInstance()->GetOnModulesReloadedEvent(), []() { AssetBrowserWindow::PopulateContextualMenuActions(); });
-		_projectListener.Listen(Project::GetInstance()->GetOnModulesRebuiltEvent(), [this]() { ReloadProjectPlugin(); });
+		_projectListener.Listen(Project::GetInstance()->GetOnModulesRebuiltEvent(), [this]() { _projectReloadRequested = true; });
 
 		WindowFactory::CreateInstance();
 		AssetDatabase::CreateInstance(); // Before the editor modules (loaded with the project, see LoadEditor): they register their asset types into it
@@ -373,16 +375,152 @@ namespace hod::inline editor
 	}
 
 	/// @brief
+	/// @param editorModules
 	/// @return
-	bool Editor::ReloadProjectPlugin()
+	bool Editor::ReloadModules(bool editorModules)
 	{
-		UnloadProjectPlugin();
-		if (LoadProjectPlugin() == false)
+		WaitForJobs(false);
+
+		// The tabs that may hold the code: deleted before it goes, opened again once it is back
+		Vector<EditorTab::ReopenState> reopenStates;
+		uint32_t                       index = 0;
+		while (index < _editorTabs.Size())
 		{
-			return false;
+			EditorTab* editorTab = _editorTabs[index];
+			if (editorTab->GetAsset() == nullptr || (editorModules == false && editorTab->HasUndo() == false))
+			{
+				++index;
+				continue;
+			}
+			if (editorTab->PrepareReopen(reopenStates.EmplaceBack()) == false)
+			{
+				OUTPUT_ERROR("{}: closed for the reload of the modules, its changes couldn't be kept", editorTab->GetAsset()->GetName());
+			}
+			DefaultAllocator::GetInstance().Delete(editorTab);
+			_editorTabs.Erase(index);
 		}
-		Project::GetInstance()->GetOnModulesReloadedEvent().Emit();
-		return true;
+
+		UnloadProjectPlugin(); // Before the engine's editor modules: loaded after them
+		if (editorModules)
+		{
+			UnloadEditorModules();
+			LoadEditorModules();
+		}
+		const bool loaded = LoadProjectPlugin();
+		if (loaded)
+		{
+			Project::GetInstance()->GetOnModulesReloadedEvent().Emit();
+		}
+
+		// Not new for the user: the one selected (kept open, or opened again, see EditorTab::Reopen) stays selected
+		_tabsReopened = reopenStates.Empty() == false;
+		const bool showFloatingAssetBrowser = _showFloatingAssetBrowser; // Hidden by OpenAsset
+		for (const EditorTab::ReopenState& reopenState : reopenStates)
+		{
+			EditorTab* editorTab = OpenAsset(reopenState._asset); // Its type gone (its plugin failed): a warning
+			if (editorTab == nullptr)
+			{
+				if (reopenState._dirty)
+				{
+					OUTPUT_ERROR("{}: not opened again after the reload of the modules, its changes are lost", reopenState._asset->GetName());
+				}
+				continue;
+			}
+			if (editorTab->Reopen(reopenState) == false)
+			{
+				// It may hold part of them: opened again as saved
+				OUTPUT_ERROR("{}: its changes couldn't be restored after the reload of the modules, they are lost", reopenState._asset->GetName());
+				for (uint32_t tabIndex = 0; tabIndex < _editorTabs.Size(); ++tabIndex)
+				{
+					if (_editorTabs[tabIndex] == editorTab)
+					{
+						_editorTabs.Erase(tabIndex);
+						break;
+					}
+				}
+				DefaultAllocator::GetInstance().Delete(editorTab);
+				editorTab = OpenAsset(reopenState._asset);
+				if (editorTab != nullptr && reopenState._selected)
+				{
+					editorTab->Focus();
+				}
+			}
+		}
+		_showFloatingAssetBrowser = showFloatingAssetBrowser;
+		return loaded;
+	}
+
+	/// @brief
+	void Editor::ProcessReloadRequests()
+	{
+		bool       editorModules = _hotReloadRequested;
+		const bool projectRebuilt = _projectReloadRequested;
+		_hotReloadRequested = false;
+		_projectReloadRequested = false;
+
+		// Changed since it was asked for
+		if (editorModules && FindTabsLosingChangesOnHotReload().Empty() == false)
+		{
+			OUTPUT_ERROR("Hot Reload not done: tabs have changes it can't keep, to save or close first");
+			editorModules = false;
+			if (projectRebuilt == false)
+			{
+				return;
+			}
+		}
+		if (editorModules || projectRebuilt)
+		{
+			ReloadModules(editorModules);
+		}
+	}
+
+	/// @brief
+	/// @return
+	Vector<EditorTab*> Editor::FindTabsLosingChangesOnHotReload()
+	{
+		Vector<EditorTab*> editorTabs;
+		for (EditorTab* editorTab : _editorTabs)
+		{
+			if (editorTab->GetAsset() != nullptr && editorTab->IsDirty() && editorTab->HasUndo() == false)
+			{
+				editorTabs.PushBack(editorTab);
+			}
+		}
+		return editorTabs;
+	}
+
+	/// @brief
+	/// @param cancelQueued
+	void Editor::WaitForJobs(bool cancelQueued)
+	{
+		for (BackgroundJob* job : _jobs)
+		{
+			if (cancelQueued == false || BackgroundScheduler::GetInstance()->Cancel(*job) == false)
+			{
+				BackgroundScheduler::GetInstance()->Wait(*job);
+			}
+			DefaultAllocator::GetInstance().Delete(job);
+		}
+		_jobs.Clear();
+	}
+
+	/// @brief
+	void Editor::DeleteDoneJobs()
+	{
+		uint32_t index = 0;
+		while (index < _jobs.Size())
+		{
+			const BackgroundJob::State state = _jobs[index]->GetState();
+			if (state == BackgroundJob::State::Done || state == BackgroundJob::State::Canceled) // The scheduler doesn't touch it anymore
+			{
+				DefaultAllocator::GetInstance().Delete(_jobs[index]);
+				_jobs.Erase(index);
+			}
+			else
+			{
+				++index;
+			}
+		}
 	}
 
 	/// @brief
@@ -527,7 +665,7 @@ namespace hod::inline editor
 		}
 
 		// Its own plugin last (loaded again if it was already: rebuilt from the missing project module modal)
-		if (ReloadProjectPlugin() == false)
+		if (ReloadModules(false) == false)
 		{
 			return false;
 		}
@@ -540,6 +678,9 @@ namespace hod::inline editor
 		ImGuiManager::GetInstance()->SetDrawCallback(
 			[this]()
 			{
+				ProcessReloadRequests();
+				DeleteDoneJobs();
+
 				VersionControl::GetInstance()->Update(static_cast<DesktopWindow*>(ImGuiManager::GetInstance()->GetMainWindow())->IsFocused());
 
 				static bool ImguiDemo = false;
@@ -656,14 +797,23 @@ namespace hod::inline editor
 
 						ImGui::EndMenu();
 					}
-					if (ImGui::MenuItem("Hot Reload") == true)
+					// Not while a tab has changes it can't keep (see ReloadModules)
+					Vector<EditorTab*> tabsLosingChanges = FindTabsLosingChangesOnHotReload();
+					if (ImGui::MenuItem("Hot Reload", nullptr, false, tabsLosingChanges.Empty()) == true)
 					{
-						UnloadProjectPlugin(); // Before the engine's editor modules: loaded after them
-						UnloadEditorModules();
-						LoadEditorModules();
-						ReloadProjectPlugin();
+						_hotReloadRequested = true; // At the start of the next frame (see ProcessReloadRequests)
 					}
 					float menusEndX = ImGui::GetItemRectMax().x;
+					if (tabsLosingChanges.Empty() == false && ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_AllowWhenDisabled))
+					{
+						String names;
+						for (const EditorTab* editorTab : tabsLosingChanges)
+						{
+							names += "\n";
+							names += editorTab->GetAsset()->GetName();
+						}
+						ImGui::SetTooltip("Save or close first, their changes can't be kept through a reload:%s", names.CStr());
+					}
 
 					ImVec2 titleBarPos = ImGui::GetWindowPos();
 					ImVec2 titleBarSize = ImGui::GetWindowSize();
@@ -723,8 +873,13 @@ namespace hod::inline editor
 					{
 						ImGui::SetCursorScreenPos(ImGui::GetCursorScreenPos() + ImVec2(64.0f, 2.0f));
 						ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8, 8));
-						bool visible =
-							ImGui::BeginTabBar("EditorTabBar", ImGuiTabBarFlags_Reorderable | ImGuiTabBarFlags_AutoSelectNewTabs | ImGuiTabBarFlags_DrawSelectedOverline);
+						// The tabs opened again by a reload appear without being selected (see ReloadModules)
+						ImGuiTabBarFlags tabBarFlags = ImGuiTabBarFlags_Reorderable | ImGuiTabBarFlags_DrawSelectedOverline;
+						if (_tabsReopened == false)
+						{
+							tabBarFlags |= ImGuiTabBarFlags_AutoSelectNewTabs;
+						}
+						bool visible = ImGui::BeginTabBar("EditorTabBar", tabBarFlags);
 						ImGui::PopStyleVar();
 						if (visible)
 						{
@@ -756,6 +911,7 @@ namespace hod::inline editor
 					}
 				}
 				ImGui::End();
+				_tabsReopened = false; // Appeared, or nothing drawn
 
 				ImGuiWindowFlags window_flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
 			                                    ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoDocking;
@@ -1327,8 +1483,8 @@ namespace hod::inline editor
 	void Editor::Import(const Path& sourceFilePath, const Path& destinationDirPath)
 	{
 		ImportJob* importJob = DefaultAllocator::GetInstance().New<ImportJob>(sourceFilePath, destinationDirPath);
-		importJob->SetAutoDelete(true);
 		BackgroundScheduler::GetInstance()->Push(*importJob, BackgroundJob::Priority::Normal);
+		_jobs.PushBack(importJob); // Deleted once done (see DeleteDoneJobs)
 	}
 
 	void Editor::Import(const Vector<Path>& sourceFilePaths, const Path& destinationDirPath)
@@ -1343,7 +1499,7 @@ namespace hod::inline editor
 	{
 		CookJob* cookJob =
 			DefaultAllocator::GetInstance().New<CookJob>(asset, std::to_underlying(GetEditorPlatform()), std::to_underlying(Config::Debug), std::to_underlying(ResourceVariant::Language::All));
-		cookJob->SetAutoDelete(true);
 		BackgroundScheduler::GetInstance()->Push(*cookJob, BackgroundJob::Priority::Normal);
+		_jobs.PushBack(cookJob); // Deleted once done (see DeleteDoneJobs)
 	}
 }

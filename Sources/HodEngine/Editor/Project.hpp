@@ -105,10 +105,11 @@ namespace hod::inline editor
 
 		bool CreateMinimalSourceForModule(const Path& directory);
 
-		/// @brief Its runtime module or its editor module was rebuilt (their libraries changed): the editor reloads them
+		/// @brief Its runtime module or its editor module was rebuilt (their libraries changed): the editor reloads them. Not emitted
+		/// yet: its watchers aren't updated
 		Event<>& GetOnModulesRebuiltEvent() { return _onModulesRebuiltEvent; }
 
-		/// @brief Its plugin's modules were (re)loaded by the editor (see Editor::ReloadProjectPlugin), what they register is there
+		/// @brief Its plugin's modules were (re)loaded by the editor (see Editor::ReloadModules), what they register is there
 		Event<>& GetOnModulesReloadedEvent() { return _onModulesReloadedEvent; }
 
 	private:
