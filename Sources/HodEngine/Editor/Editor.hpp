@@ -15,6 +15,7 @@
 #include "HodEngine/Editor/AssetDatabase.hpp"
 #include "HodEngine/Editor/FpsCounter.hpp"
 #include "HodEngine/Editor/Project.hpp"
+#include "HodEngine/Editor/ProjectModulesBuild.hpp"
 
 namespace hod::inline core
 {
@@ -211,6 +212,11 @@ namespace hod::inline editor
 		void ProcessReloadRequests();
 		/// @brief The asset tabs with changes not saved and no undo (see EditorTab::HasUndo): Hot Reload would lose them
 		Vector<EditorTab*> FindTabsLosingChangesOnHotReload();
+		/// @brief Hot Reload: the project's modules built first, in the background (ProjectModulesBuild, a task of the TaskTracker), then reloaded with
+		/// the editor modules once they are (see ProcessReloadRequests); not built, nothing reloaded, the build's output shown (see DrawHotReloadBuild)
+		void               StartHotReload();
+		/// @brief The window of Hot Reload's build once it failed: its output, Retry; closed once it builds
+		void               DrawHotReloadBuild();
 
 		/// @brief Until the imports and cooks are over: their code is the modules' (importers, cookers), they use the database
 		/// @param cancelQueued Those not started canceled (the editor closes), otherwise run now by this thread (a reload)
@@ -240,6 +246,12 @@ namespace hod::inline editor
 		bool _hotReloadRequested = false;
 		bool _projectReloadRequested = false;
 		bool _tabsReopened = false; // By a reload, appearing this frame: not selected as new tabs are
+
+		// Hot Reload's build (see StartHotReload)
+		ProjectModulesBuild _hotReloadBuild;
+		bool                _hotReloadBuilding = false; // Pushed, its end not seen yet (see ProcessReloadRequests)
+		bool                _hotReloadBuildShown = false; // Its window (see DrawHotReloadBuild)
+		uint64_t            _hotReloadTask = 0;
 
 		// The imports and cooks pushed (see Import, Cook), deleted once done (see DeleteDoneJobs, WaitForJobs)
 		Vector<BackgroundJob*> _jobs;

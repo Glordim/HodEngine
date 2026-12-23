@@ -453,6 +453,30 @@ namespace hod::inline editor
 	/// @brief
 	void Editor::ProcessReloadRequests()
 	{
+		// Hot Reload once the project's modules are built (see StartHotReload). Meanwhile nothing is reloaded: their libraries are being written
+		if (_hotReloadBuilding)
+		{
+			const BackgroundJob::State state = _hotReloadBuild.GetState();
+			if (state == BackgroundJob::State::Queued || state == BackgroundJob::State::Running)
+			{
+				return;
+			}
+			_hotReloadBuilding = false;
+
+			const bool built = _hotReloadBuild.HasSucceeded();
+			GetTaskTracker().UpdateTaskStatus(_hotReloadTask, built ? TaskStatus::Succeeded : TaskStatus::Failed);
+			_hotReloadBuildShown = (built == false); // Closed once it builds
+			if (built)
+			{
+				_hotReloadRequested = true;
+			}
+			else
+			{
+				GetTaskTracker().UpdateTaskDescription(_hotReloadTask, "The project's modules don't build: nothing reloaded");
+				OUTPUT_ERROR("Hot Reload: the project's modules don't build, nothing reloaded");
+			}
+		}
+
 		bool       editorModules = _hotReloadRequested;
 		const bool projectRebuilt = _projectReloadRequested;
 		_hotReloadRequested = false;
@@ -490,9 +514,65 @@ namespace hod::inline editor
 	}
 
 	/// @brief
+	void Editor::StartHotReload()
+	{
+		_hotReloadBuild.Start();
+		_hotReloadBuilding = true;
+
+		TaskTracker& taskTracker = GetTaskTracker();
+		_hotReloadTask = taskTracker.CreateTask("Hot Reload", "Building the project's modules");
+		taskTracker.UpdateTaskStatus(_hotReloadTask, TaskStatus::Running);
+		taskTracker.UpdateTaskProgress(_hotReloadTask, -1.0f);
+	}
+
+	/// @brief
+	void Editor::DrawHotReloadBuild()
+	{
+		if (_hotReloadBuildShown == false)
+		{
+			return;
+		}
+
+		ImGui::SetNextWindowSize(ImVec2(900.0f, 500.0f), ImGuiCond_Appearing);
+		ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+		if (ImGui::Begin("Hot Reload###HotReloadBuild", &_hotReloadBuildShown, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoDocking))
+		{
+			ImGui::AlignTextToFramePadding();
+			if (_hotReloadBuilding)
+			{
+				ImGui::TextUnformatted(ICON_MDI_TIMER_SAND " Building the project's modules...");
+			}
+			else
+			{
+				ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), ICON_MDI_CLOSE_CIRCLE " The project's modules don't build: nothing was reloaded");
+				ImGui::SameLine();
+				ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize("Retry").x - ImGui::GetStyle().FramePadding.x * 2.0f);
+				ImGui::BeginDisabled(FindTabsLosingChangesOnHotReload().Empty() == false); // As the menu
+				if (ImGui::Button("Retry"))
+				{
+					StartHotReload();
+				}
+				ImGui::EndDisabled();
+			}
+			_hotReloadBuild.DrawSteps();
+			if (ImGui::BeginChild("Output", ImVec2(0.0f, -1.0f), ImGuiChildFlags_FrameStyle))
+			{
+				_hotReloadBuild.DrawOutput();
+			}
+			ImGui::EndChild();
+		}
+		ImGui::End();
+	}
+
+	/// @brief
 	/// @param cancelQueued
 	void Editor::WaitForJobs(bool cancelQueued)
 	{
+		if (cancelQueued == false || BackgroundScheduler::GetInstance()->Cancel(_hotReloadBuild) == false)
+		{
+			BackgroundScheduler::GetInstance()->Wait(_hotReloadBuild); // It uses the project
+		}
+
 		for (BackgroundJob* job : _jobs)
 		{
 			if (cancelQueued == false || BackgroundScheduler::GetInstance()->Cancel(*job) == false)
@@ -797,14 +877,19 @@ namespace hod::inline editor
 
 						ImGui::EndMenu();
 					}
-					// Not while a tab has changes it can't keep (see ReloadModules)
+					// The project's modules built first (see StartHotReload). Not while a tab has changes it can't keep (see ReloadModules)
 					Vector<EditorTab*> tabsLosingChanges = FindTabsLosingChangesOnHotReload();
-					if (ImGui::MenuItem("Hot Reload", nullptr, false, tabsLosingChanges.Empty()) == true)
+					const char*        hotReloadLabel = _hotReloadBuilding ? ICON_MDI_TIMER_SAND " Building...###HotReload" : "Hot Reload###HotReload";
+					if (ImGui::MenuItem(hotReloadLabel, nullptr, false, tabsLosingChanges.Empty() && _hotReloadBuilding == false) == true)
 					{
-						_hotReloadRequested = true; // At the start of the next frame (see ProcessReloadRequests)
+						StartHotReload();
 					}
 					float menusEndX = ImGui::GetItemRectMax().x;
-					if (tabsLosingChanges.Empty() == false && ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_AllowWhenDisabled))
+					if (_hotReloadBuilding && ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_AllowWhenDisabled))
+					{
+						ImGui::SetTooltip("Building the project's modules: reloaded once they are built");
+					}
+					else if (tabsLosingChanges.Empty() == false && ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_AllowWhenDisabled))
 					{
 						String names;
 						for (const EditorTab* editorTab : tabsLosingChanges)
@@ -1005,6 +1090,8 @@ namespace hod::inline editor
 					}
 					_floatingTaskTrackerWindow->Draw();
 				}
+
+				DrawHotReloadBuild();
 			});
 
 		// OpenEditorTab<SceneEditorTab>();
