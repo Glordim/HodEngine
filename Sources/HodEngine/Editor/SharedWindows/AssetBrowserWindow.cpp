@@ -276,6 +276,7 @@ namespace hod::inline editor
 	bool AssetBrowserWindow::Draw()
 	{
 		bool open = true;
+		ResetHoverAndFocus();
 		if (_floating)
 		{
 			ImGui::SetNextWindowViewport(ImGui::GetMainViewport()->ID);
@@ -287,6 +288,7 @@ namespace hod::inline editor
 		PushDockTabStyle();
 		bool visible = ImGui::Begin(GetIdentifier(), _floating ? nullptr : &open, GetFlags());
 		PopDockTabStyle();
+		TrackHoverAndFocus();
 		if (visible)
 		{
 			DrawDockTabContextMenu();
@@ -395,6 +397,7 @@ namespace hod::inline editor
 		PushDockTabStyle();
 		bool visible = ImGui::Begin(GetPanelIdentifier(panel).CStr(), nullptr, ImGuiWindowFlags_NoCollapse);
 		PopDockTabStyle();
+		TrackHoverAndFocus(); // Its own window, even taken out of its dockspace
 		if (ImGui::GetWindowDockID() != 0)
 		{
 			_panelDockIds[static_cast<int>(panel)] = ImGui::GetWindowDockID();

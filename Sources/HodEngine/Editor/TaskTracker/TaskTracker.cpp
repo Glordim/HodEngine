@@ -124,6 +124,7 @@ namespace hod::inline editor
 		const Task* lastFinished = nullptr;
 
 		std::scoped_lock lock(_taskLock);
+		summary._taskCount = _tasks.Size();
 		for (const Task* task : _tasks)
 		{
 			if (task->status == TaskStatus::Failed)

@@ -108,13 +108,44 @@ namespace hod::inline imgui
 
 	/// @brief
 	/// @return
+	bool Window::IsHovered() const
+	{
+		return _hovered;
+	}
+
+	/// @brief
+	/// @return
+	bool Window::IsFocused() const
+	{
+		return _focused;
+	}
+
+	/// @brief
+	void Window::ResetHoverAndFocus()
+	{
+		_hovered = false;
+		_focused = false;
+	}
+
+	/// @brief
+	void Window::TrackHoverAndFocus()
+	{
+		_hovered |= ImGui::IsWindowHovered(ImGuiHoveredFlags_RootAndChildWindows | ImGuiHoveredFlags_DockHierarchy | ImGuiHoveredFlags_AllowWhenBlockedByPopup |
+		                                   ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
+		_focused |= ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows | ImGuiFocusedFlags_DockHierarchy);
+	}
+
+	/// @brief
+	/// @return
 	bool Window::Draw()
 	{
 		bool open = true;
+		ResetHoverAndFocus();
 		SetNextWindowPlacement();
 		PushDockTabStyle();
 		bool visible = ImGui::Begin(GetIdentifier(), &open, _flags);
 		PopDockTabStyle();
+		TrackHoverAndFocus();
 		if (visible)
 		{
 			DrawDockTabContextMenu();

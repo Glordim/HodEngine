@@ -30,6 +30,11 @@ namespace hod::inline imgui
 		bool IsClosed() const;
 		void Close();
 
+		/// @brief The mouse was over it, it had the focus, at its last Draw: its child windows, the windows docked into it and the popups it
+		/// opened included (a window that closes when clicked elsewhere, as a popup)
+		bool IsHovered() const;
+		bool IsFocused() const;
+
 		const char* GetIdentifier();
 
 		void     SetId(uint64_t id);
@@ -73,10 +78,17 @@ namespace hod::inline imgui
 
 		void DrawDockTabContextMenu();
 
+		/// @brief In a Draw override: ResetHoverAndFocus first, then TrackHoverAndFocus right after each ImGui::Begin, its own and the ones of
+		/// the windows of its own drawn after (AssetBrowserWindow's panels)
+		void ResetHoverAndFocus();
+		void TrackHoverAndFocus();
+
 		static void ExtendClipRectToWindowLeftEdge();
 
 	private:
 		bool _closed = false;
+		bool _hovered = false; // See IsHovered
+		bool _focused = false;
 
 		String   _title;
 		String   _identifier;

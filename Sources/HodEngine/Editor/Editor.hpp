@@ -215,6 +215,13 @@ namespace hod::inline editor
 		/// @brief Hot Reload: the project's modules built first, in the background (ProjectModulesBuild, a task of the TaskTracker), then reloaded with
 		/// the editor modules once they are (see ProcessReloadRequests); not built, nothing reloaded, the build's output shown (see DrawHotReloadBuild)
 		void               StartHotReload();
+		/// @brief The floating windows of the bottom bar, one at a time: shown and focused, the other one hidden (without editor tab, the
+		/// asset browser stays drawn: it is all there is to show)
+		void ShowFloatingAssetBrowser();
+		void ShowFloatingTaskTracker();
+		/// @brief Once they are drawn, as popups: a mouse button pressed elsewhere than on them or on their button (it toggles them), Escape
+		/// while they have the focus. Not while a popup is open: the press is its. The tasks panel also once it has no task left
+		void CloseFloatingWindows(bool assetBrowserButtonHovered, bool tasksButtonHovered);
 		/// @brief The window of Hot Reload's build once it failed: its output, Retry; closed once it builds
 		void               DrawHotReloadBuild();
 

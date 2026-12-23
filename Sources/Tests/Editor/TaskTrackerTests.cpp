@@ -57,6 +57,7 @@ namespace hod
 	{
 		TaskTracker taskTracker;
 		TaskTracker::Summary summary = taskTracker.GetSummary();
+		EXPECT_EQ(summary._taskCount, 0u);
 		EXPECT_EQ(summary._remainingCount, 0u);
 		EXPECT_EQ(summary._failedCount, 0u);
 		EXPECT_TRUE(summary._currentName.Empty());
@@ -69,6 +70,7 @@ namespace hod
 		uint64_t alsoRunning = CreateTask(taskTracker, "Also running", TaskStatus::Running);
 
 		summary = taskTracker.GetSummary();
+		EXPECT_EQ(summary._taskCount, 5u); // The finished ones included
 		EXPECT_EQ(summary._remainingCount, 3u);
 		EXPECT_EQ(summary._failedCount, 1u);
 		EXPECT_STREQ(summary._currentName.CStr(), "Running");
@@ -79,6 +81,7 @@ namespace hod
 
 		taskTracker.RemoveFinishedTasks();
 		summary = taskTracker.GetSummary();
+		EXPECT_EQ(summary._taskCount, 2u);
 		EXPECT_EQ(summary._remainingCount, 2u);
 		EXPECT_EQ(summary._failedCount, 0u); // Removed
 

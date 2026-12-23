@@ -24,7 +24,7 @@ namespace hod::inline editor
 		/// as its content, its most stable parts at its right, its text going left (the bottom bar's rule, see CLAUDE.md)
 		/// @return Its width this frame, maxWidth at most (before DrawSummaryButton, which draws it so)
 		float LayoutSummaryButton(float maxWidth);
-		/// @return It was clicked
+		/// @return It was clicked. Never without any task: nothing to open, inactive
 		bool  DrawSummaryButton(float height);
 
 	private:

@@ -514,6 +514,60 @@ namespace hod::inline editor
 	}
 
 	/// @brief
+	void Editor::ShowFloatingAssetBrowser()
+	{
+		_showFloatingAssetBrowser = true;
+		_focusFloatingAssetBrowserWindow = true;
+		_showFloatingTaskTracker = false;
+	}
+
+	/// @brief
+	void Editor::ShowFloatingTaskTracker()
+	{
+		_showFloatingTaskTracker = true;
+		_focusFloatingTaskTrackerWindow = true;
+		// Without editor tab, the asset browser is all there is to show: it stays, under it (hidden, it would be shown again at once)
+		if (_editorTabs.Empty() == false)
+		{
+			_showFloatingAssetBrowser = false;
+		}
+	}
+
+	/// @brief
+	/// @param assetBrowserButtonHovered
+	/// @param tasksButtonHovered
+	void Editor::CloseFloatingWindows(bool assetBrowserButtonHovered, bool tasksButtonHovered)
+	{
+		// The tasks panel never stays without any task: the last one removed (Clear inactive, its delete button), it closes
+		if (_showFloatingTaskTracker && GetTaskTracker().GetSummary()._taskCount == 0)
+		{
+			_showFloatingTaskTracker = false;
+		}
+
+		if (ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopup))
+		{
+			return;
+		}
+
+		const bool pressed = ImGui::IsMouseClicked(ImGuiMouseButton_Left) || ImGui::IsMouseClicked(ImGuiMouseButton_Right) || ImGui::IsMouseClicked(ImGuiMouseButton_Middle);
+		const bool escaped = ImGui::IsKeyPressed(ImGuiKey_Escape, false) && ImGui::GetIO().WantTextInput == false && ImGui::IsAnyItemActive() == false;
+		auto       closes = [pressed, escaped](const imgui::Window& window, bool buttonHovered)
+		{
+			return (pressed && window.IsHovered() == false && buttonHovered == false) || (escaped && window.IsFocused());
+		};
+
+		if (_showFloatingTaskTracker && closes(*_floatingTaskTrackerWindow, tasksButtonHovered))
+		{
+			_showFloatingTaskTracker = false;
+		}
+		// Without editor tab, it is all there is to show: it stays
+		if (_showFloatingAssetBrowser && _editorTabs.Empty() == false && closes(*_floatingAssetBrowserWindow, assetBrowserButtonHovered))
+		{
+			_showFloatingAssetBrowser = false;
+		}
+	}
+
+	/// @brief
 	void Editor::StartHotReload()
 	{
 		_hotReloadBuild.Start();
@@ -992,8 +1046,7 @@ namespace hod::inline editor
 					{
 						if (_showFloatingAssetBrowser == false)
 						{
-							_showFloatingAssetBrowser = true;
-							_focusFloatingAssetBrowserWindow = true;
+							ShowFloatingAssetBrowser();
 						}
 					}
 				}
@@ -1010,6 +1063,8 @@ namespace hod::inline editor
 				ImGui::SetNextWindowViewport(mainViewport->ID);
 				bool draw = ImGui::Begin("Bottom Menu Bar", nullptr, window_flags);
 				ImGui::PopStyleVar(2);
+				bool assetBrowserButtonHovered = false; // Their buttons toggle them (see CloseFloatingWindows)
+				bool tasksButtonHovered = false;
 				if (draw)
 				{
 					ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.0f, 0.0f, 0.0f, 0.0f));
@@ -1020,12 +1075,16 @@ namespace hod::inline editor
 					if (ImGui::Button(ICON_MDI_FOLDER_SEARCH " Asset Browser", ImVec2(0.0f, statusBarHeight)))
 					{
 						// Without editor tab, it is all there is to show: stays open (refocused)
-						_showFloatingAssetBrowser = _showFloatingAssetBrowser == false || _editorTabs.Empty();
-						if (_showFloatingAssetBrowser)
+						if (_showFloatingAssetBrowser == false || _editorTabs.Empty())
 						{
-							_focusFloatingAssetBrowserWindow = true;
+							ShowFloatingAssetBrowser();
+						}
+						else
+						{
+							_showFloatingAssetBrowser = false;
 						}
 					}
+					assetBrowserButtonHovered = ImGui::IsItemHovered();
 					ImGui::SameLine();
 					ImGui::SeparatorEx(ImGuiSeparatorFlags_Vertical, 2.0f);
 					ImGui::SameLine();
@@ -1042,12 +1101,16 @@ namespace hod::inline editor
 					ImGui::SameLine();
 					if (_floatingTaskTrackerWindow->DrawSummaryButton(statusBarHeight))
 					{
-						_showFloatingTaskTracker = !_showFloatingTaskTracker;
 						if (_showFloatingTaskTracker)
 						{
-							_focusFloatingTaskTrackerWindow = true;
+							_showFloatingTaskTracker = false;
+						}
+						else
+						{
+							ShowFloatingTaskTracker();
 						}
 					}
+					tasksButtonHovered = ImGui::IsItemHovered();
 					ImGui::PopStyleVar(3);
 					ImGui::PopStyleColor();
 				}
@@ -1096,12 +1159,12 @@ namespace hod::inline editor
 					_floatingTaskTrackerWindow->Draw();
 				}
 
+				CloseFloatingWindows(assetBrowserButtonHovered, tasksButtonHovered);
 				DrawHotReloadBuild();
 			});
 
 		// OpenEditorTab<SceneEditorTab>();
-		_showFloatingAssetBrowser = true;
-		_focusFloatingAssetBrowserWindow = true;
+		ShowFloatingAssetBrowser();
 
 		DesktopWindow* mainWindow = static_cast<DesktopWindow*>(ImGuiManager::GetInstance()->GetMainWindow());
 		mainWindow->Maximize();
@@ -1282,8 +1345,7 @@ namespace hod::inline editor
 	/// @param asset
 	void Editor::PingAsset(std::shared_ptr<Asset> asset)
 	{
-		_showFloatingAssetBrowser = true;
-		_focusFloatingAssetBrowserWindow = true;
+		ShowFloatingAssetBrowser();
 		_floatingAssetBrowserWindow->PingAsset(*asset.get());
 	}
 

@@ -47,6 +47,7 @@ namespace hod::inline editor
 		/// @brief What the editor's bottom bar shows of them (see GetSummary)
 		struct Summary
 		{
+			uint32_t _taskCount = 0;      // All of them, the finished ones included
 			uint32_t _remainingCount = 0; // Pending or running
 			uint32_t _failedCount = 0;
 			String   _currentName;        // The first running one, the first pending one if none runs; empty without

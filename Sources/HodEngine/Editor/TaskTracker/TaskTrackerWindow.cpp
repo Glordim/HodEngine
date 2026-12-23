@@ -56,9 +56,11 @@ namespace hod::inline editor
 	/// @return
 	bool TaskTrackerWindow::Draw()
 	{
+		ResetHoverAndFocus();
 		PushDockTabStyle();
 		bool visible = ImGui::Begin(GetIdentifier(), nullptr, GetFlags());
 		PopDockTabStyle();
+		TrackHoverAndFocus();
 		if (visible)
 		{
 			DrawDockTabContextMenu();
@@ -218,8 +220,17 @@ namespace hod::inline editor
 		const float  width = _summaryWidth;
 		const ImVec2 min = ImGui::GetCursorScreenPos();
 		const ImVec2 max(min.x + width, min.y + height);
-		const bool   clicked = ImGui::Button("##Tasks", ImVec2(width, height));
-		const bool   hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip);
+		// Without any task, nothing to open (see Editor::CloseFloatingWindows): its place only, no hover, no click
+		bool clicked = false;
+		if (_summary._taskCount == 0)
+		{
+			ImGui::Dummy(ImVec2(width, height));
+		}
+		else
+		{
+			clicked = ImGui::Button("##Tasks", ImVec2(width, height));
+		}
+		const bool hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip);
 
 		// Drawn over it, not as widgets: nothing laid out after it. From its right, the most stable first, its text going left
 		ImDrawList*       drawList = ImGui::GetWindowDrawList();
