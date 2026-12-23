@@ -131,6 +131,9 @@ namespace hod::inline editor
 		bool CaptureUndoState(Document& document) override;
 		bool RestoreUndoState(const Document& document) override;
 		bool IsUndoAvailable() const override;
+		// The selection, by its local ids from its root (kept through a reload of the modules)
+		bool CaptureViewState(Document& document) override;
+		void RestoreViewState(const Document& document) override;
 		
 	protected:
 

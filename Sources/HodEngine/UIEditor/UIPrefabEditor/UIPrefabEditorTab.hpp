@@ -261,6 +261,9 @@ namespace hod::inline editor
 		bool	RestoreUndoState(const Document& document) override;
 		// Not while playing: editing is suspended
 		bool	IsUndoAvailable() const override;
+		// The selection, by the nodes' ids, or the canvas (kept through a reload of the modules)
+		bool	CaptureViewState(Document& document) override;
+		void	RestoreViewState(const Document& document) override;
 
 	private:
 

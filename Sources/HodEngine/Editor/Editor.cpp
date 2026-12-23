@@ -412,8 +412,6 @@ namespace hod::inline editor
 			Project::GetInstance()->GetOnModulesReloadedEvent().Emit();
 		}
 
-		// Not new for the user: the one selected (kept open, or opened again, see EditorTab::Reopen) stays selected
-		_tabsReopened = reopenStates.Empty() == false;
 		const bool showFloatingAssetBrowser = _showFloatingAssetBrowser; // Hidden by OpenAsset
 		for (const EditorTab::ReopenState& reopenState : reopenStates)
 		{
@@ -440,9 +438,13 @@ namespace hod::inline editor
 				}
 				DefaultAllocator::GetInstance().Delete(editorTab);
 				editorTab = OpenAsset(reopenState._asset);
-				if (editorTab != nullptr && reopenState._selected)
+				if (editorTab != nullptr)
 				{
-					editorTab->Focus();
+					EditorTab::ReopenState asSaved = reopenState; // Its identity and view state, not its changes
+					asSaved._dirty = false;
+					asSaved._undoState.Clear();
+					asSaved._editPrepared = false;
+					editorTab->Reopen(asSaved);
 				}
 			}
 		}
@@ -1014,13 +1016,8 @@ namespace hod::inline editor
 					{
 						ImGui::SetCursorScreenPos(ImGui::GetCursorScreenPos() + ImVec2(64.0f, 2.0f));
 						ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(8, 8));
-						// The tabs opened again by a reload appear without being selected (see ReloadModules)
-						ImGuiTabBarFlags tabBarFlags = ImGuiTabBarFlags_Reorderable | ImGuiTabBarFlags_DrawSelectedOverline;
-						if (_tabsReopened == false)
-						{
-							tabBarFlags |= ImGuiTabBarFlags_AutoSelectNewTabs;
-						}
-						bool visible = ImGui::BeginTabBar("EditorTabBar", tabBarFlags);
+						// The tabs opened again by a reload have the previous ones' ids (see EditorTab::Reopen): not new, their place and selection kept
+						bool visible = ImGui::BeginTabBar("EditorTabBar", ImGuiTabBarFlags_Reorderable | ImGuiTabBarFlags_AutoSelectNewTabs | ImGuiTabBarFlags_DrawSelectedOverline);
 						ImGui::PopStyleVar();
 						if (visible)
 						{
@@ -1051,7 +1048,6 @@ namespace hod::inline editor
 					}
 				}
 				ImGui::End();
-				_tabsReopened = false; // Appeared, or nothing drawn
 
 				ImGuiWindowFlags window_flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
 			                                    ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoDocking;

@@ -252,7 +252,6 @@ namespace hod::inline editor
 		// Done at the start of the next frame (see ProcessReloadRequests)
 		bool _hotReloadRequested = false;
 		bool _projectReloadRequested = false;
-		bool _tabsReopened = false; // By a reload, appearing this frame: not selected as new tabs are
 
 		// Hot Reload's build (see StartHotReload)
 		ProjectModulesBuild _hotReloadBuild;

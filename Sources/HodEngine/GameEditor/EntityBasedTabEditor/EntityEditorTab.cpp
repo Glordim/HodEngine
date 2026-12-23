@@ -968,6 +968,45 @@ namespace hod::inline editor
 	}
 
 	/// @brief
+	/// @param document
+	/// @return
+	bool EntityEditorTab::CaptureViewState(Document& document)
+	{
+		DocumentNode& selection = document.GetRootNode().AddChild("Selection");
+		for (Entity* entity : GetSelectedEntities())
+		{
+			DocumentNode& path = selection.AddChild("");
+			for (uint64_t localId : GetLocalIdPath(entity))
+			{
+				path.AddChild("").SetUInt64(localId);
+			}
+		}
+		return true;
+	}
+
+	/// @brief
+	/// @param document
+	void EntityEditorTab::RestoreViewState(const Document& document)
+	{
+		const DocumentNode* selection = document.GetRootNode().GetChild("Selection");
+		if (selection == nullptr)
+		{
+			return;
+		}
+
+		_selection.Clear();
+		for (const DocumentNode* path = selection->GetFirstChild(); path != nullptr; path = path->GetNextSibling())
+		{
+			Vector<uint64_t> localIds;
+			for (const DocumentNode* localId = path->GetFirstChild(); localId != nullptr; localId = localId->GetNextSibling())
+			{
+				localIds.PushBack(localId->GetUInt64());
+			}
+			SetEntitySelected(FindByLocalIdPath(*_scene, localIds), true); // Gone meanwhile: nothing
+		}
+	}
+
+	/// @brief
 	void EntityEditorTab::RequestFrameSelection()
 	{
 		_frameSelectionRequested = true;

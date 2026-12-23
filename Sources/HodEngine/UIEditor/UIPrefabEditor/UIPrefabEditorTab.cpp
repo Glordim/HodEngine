@@ -2326,6 +2326,59 @@ namespace hod::inline editor
 	}
 
 	/// @brief
+	/// @param document
+	/// @return
+	bool UIPrefabEditorTab::CaptureViewState(Document& document)
+	{
+		DocumentNode& root = document.GetRootNode();
+		root.AddChild("CanvasSelected").SetValue(_canvasSelected);
+		DocumentNode& selection = root.AddChild("Selection");
+		for (const ui::Node* node : _selectedNodes)
+		{
+			Vector<uint64_t> scopedLocalIds = GetScopedLocalIds(node);
+			if (scopedLocalIds.Empty())
+			{
+				continue;
+			}
+			DocumentNode& ids = selection.AddChild("");
+			for (uint64_t scopedLocalId : scopedLocalIds)
+			{
+				ids.AddChild("").SetUInt64(scopedLocalId);
+			}
+		}
+		return true;
+	}
+
+	/// @brief
+	/// @param document
+	void UIPrefabEditorTab::RestoreViewState(const Document& document)
+	{
+		const DocumentNode* selection = document.GetRootNode().GetChild("Selection");
+		if (selection == nullptr)
+		{
+			return;
+		}
+
+		Vector<ui::Node*> nodes;
+		for (const DocumentNode* ids = selection->GetFirstChild(); ids != nullptr; ids = ids->GetNextSibling())
+		{
+			Vector<uint64_t> scopedLocalIds;
+			for (const DocumentNode* scopedLocalId = ids->GetFirstChild(); scopedLocalId != nullptr; scopedLocalId = scopedLocalId->GetNextSibling())
+			{
+				scopedLocalIds.PushBack(scopedLocalId->GetUInt64());
+			}
+			if (ui::Node* node = FindByScopedLocalIds(scopedLocalIds)) // Gone meanwhile: nothing
+			{
+				nodes.PushBack(node);
+			}
+		}
+		SetSelectedNodes(nodes);
+
+		const DocumentNode* canvasSelected = document.GetRootNode().GetChild("CanvasSelected");
+		_canvasSelected = canvasSelected != nullptr && canvasSelected->GetBool();
+	}
+
+	/// @brief
 	/// @param node
 	/// @return
 	Vector<uint64_t> UIPrefabEditorTab::GetScopedLocalIds(const ui::Node* node)

@@ -12,7 +12,7 @@ namespace hod::inline editor
     : Window()
     , _owner(owner)
     {
-        SetId(reinterpret_cast<uint64_t>(owner));
+        SetId(owner->GetLayoutId()); // Its name: its tab's own, the tab opened again for a reload gets new ones (see EditorTab::CreateLayout)
     }
 
     /// @brief 

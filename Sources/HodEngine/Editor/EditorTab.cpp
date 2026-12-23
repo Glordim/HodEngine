@@ -13,6 +13,7 @@
 #include <HodEngine/Core/Document/Document.hpp>
 #include <HodEngine/Core/Document/DocumentReaderJson.hpp>
 #include <HodEngine/Core/Document/DocumentWriterJson.hpp>
+#include <HodEngine/Core/ScopedGuard.hpp>
 
 #include <HodEngine/ImGui/DearImGui/imgui.h>
 #include <HodEngine/ImGui/DearImGui/imgui_internal.h>
@@ -20,6 +21,17 @@
 
 namespace hod::inline editor
 {
+	namespace
+	{
+		uint64_t NextTabId = 1; // The tabs are made by the main thread
+
+		/// @brief Its dockspace's, whatever ImGui's id stack is where the tab is made
+		ImGuiID GetDockSpaceId(uint64_t layoutId)
+		{
+			return ImHashData(&layoutId, sizeof(layoutId), ImHashStr("EditorTabDockSpace"));
+		}
+	}
+
 	/// @brief
 	/// @param asset
 	EditorTab::EditorTab(std::shared_ptr<Asset> asset, const char* icon)
@@ -37,7 +49,9 @@ namespace hod::inline editor
 			_title = fmt::format("{}   {}", icon, _asset->GetName());
 		}
 
-		_dockSpaceId = ImGui::GetID(this);
+		_id = NextTabId++;
+		_layoutId = _id;
+		_dockSpaceId = GetDockSpaceId(_layoutId);
 	}
 
 	/// @brief
@@ -52,6 +66,19 @@ namespace hod::inline editor
 		for (EditorTabWindow* window : _windows)
 		{
 			DefaultAllocator::GetInstance().Delete(window);
+		}
+
+		// Its dock nodes: ImGui would keep them (and its ini), unless the tab opened again copies them (see CreateLayout)
+		if (ImGui::GetCurrentContext() != nullptr)
+		{
+			if (_layoutHandedOver == false)
+			{
+				ImGui::DockBuilderRemoveNode(_dockSpaceId);
+				if (_keptDockSpaceId != 0)
+				{
+					ImGui::DockBuilderRemoveNode(_keptDockSpaceId);
+				}
+			}
 		}
 
 		// Closed with changes not saved: what it changed in memory (a texture's settings, live) isn't what the file says
@@ -94,7 +121,7 @@ namespace hod::inline editor
 			tabItemFlags |= ImGuiTabItemFlags_SetSelected;
 		}
 		// "###": the tab keeps its id when its title changes (see SaveAs)
-		const String label(fmt::format("{}###EditorTab{}", _title, static_cast<const void*>(this)));
+		const String label(fmt::format("{}###EditorTab{}", _title, _id));
 		bool         draw = ImGui::BeginTabItem(label.CStr(), &open, tabItemFlags);
 		ImGui::PopStyleVar();
 		if (open == false && IsDirty())
@@ -154,7 +181,7 @@ namespace hod::inline editor
 
 			if (_initialLayoutCreated == false)
 			{
-				CreateDefaultLayout();
+				CreateLayout();
 				_initialLayoutCreated = true;
 			}
 			imgui::Window::PushDockTabStyle();
@@ -198,6 +225,40 @@ namespace hod::inline editor
 			DrawSaveAs();
 		}
 		return open;
+	}
+
+	/// @brief
+	void EditorTab::CreateLayout()
+	{
+		CreateDefaultLayout();
+		if (_keptDockSpaceId == 0)
+		{
+			return;
+		}
+
+		// Opened again (see Reopen): the previous tab's dock nodes copied into its dockspace, each of its windows put where the previous one of
+		// its type was (ImGui's DockBuilderCopyDockSpace: windows of other names, the previous ones still in their nodes), then the previous
+		// nodes removed
+		if (ImGui::DockBuilderGetNode(_keptDockSpaceId) != nullptr)
+		{
+			ImVector<const char*> windowPairs;
+			for (EditorTabWindow* window : _windows)
+			{
+				for (const ReopenState::KeptWindow& keptWindow : _keptWindows)
+				{
+					if (keptWindow._typeName == window->GetReflectionDescriptorV().GetTypeName())
+					{
+						windowPairs.push_back(keptWindow._identifier.CStr());
+						windowPairs.push_back(window->GetIdentifier());
+						break;
+					}
+				}
+			}
+			ImGui::DockBuilderCopyDockSpace(_keptDockSpaceId, _dockSpaceId, &windowPairs);
+			ImGui::DockBuilderRemoveNode(_keptDockSpaceId);
+		}
+		_keptDockSpaceId = 0;
+		_keptWindows.Clear();
 	}
 
 	/// @brief The modal asking what to do with the unsaved changes of the tab being closed
@@ -614,6 +675,36 @@ namespace hod::inline editor
 		return true;
 	}
 
+	/// @brief
+	/// @param document
+	/// @return
+	bool EditorTab::CaptureViewState(Document& document)
+	{
+		(void)document;
+		return false;
+	}
+
+	/// @brief
+	/// @param document
+	void EditorTab::RestoreViewState(const Document& document)
+	{
+		(void)document;
+	}
+
+	/// @brief
+	/// @return
+	uint64_t EditorTab::GetId() const
+	{
+		return _id;
+	}
+
+	/// @brief
+	/// @return
+	uint64_t EditorTab::GetLayoutId() const
+	{
+		return _layoutId;
+	}
+
 	namespace
 	{
 		/// @brief The state document holds, as an undo step keeps it
@@ -762,6 +853,33 @@ namespace hod::inline editor
 		reopenState = ReopenState();
 		reopenState._asset = _asset;
 		reopenState._selected = _selected;
+		reopenState._id = _id;
+		if (_keptDockSpaceId != 0)
+		{
+			// Opened again and not drawn since: the previous tab's layout, not copied yet
+			reopenState._dockSpaceId = _keptDockSpaceId;
+			reopenState._windows = _keptWindows;
+		}
+		else if (_windows.Empty() == false)
+		{
+			reopenState._dockSpaceId = _dockSpaceId;
+			for (EditorTabWindow* window : _windows)
+			{
+				reopenState._windows.PushBack(ReopenState::KeptWindow {window->GetReflectionDescriptorV().GetTypeName(), window->GetIdentifier()});
+			}
+		}
+		_layoutHandedOver = (reopenState._dockSpaceId != 0); // Its dock nodes left to the new tab: not removed with it
+
+		// Captured after its edited state (below): what that may give to the content (the UI prefab's ids) is there
+		ScopedGuard captureViewState = [&]()
+		{
+			Document viewDocument;
+			if (CaptureViewState(viewDocument) == false || WriteUndoState(viewDocument, reopenState._viewState) == false)
+			{
+				reopenState._viewState.Clear();
+			}
+		};
+
 		if (_dirty == false)
 		{
 			return true; // Opened again from its asset
@@ -785,10 +903,26 @@ namespace hod::inline editor
 	/// @return
 	bool EditorTab::Reopen(const ReopenState& reopenState)
 	{
+		// The previous tab's identity: ImGui finds its tab item (its place, selected or not). Its layout copied into its own (see CreateLayout)
+		_id = reopenState._id;
+		_keptDockSpaceId = reopenState._dockSpaceId;
+		_keptWindows = reopenState._windows;
 		if (reopenState._selected)
 		{
 			Focus();
 		}
+
+		// What the user looked at, once the content is there
+		ScopedGuard restoreViewState = [&]()
+		{
+			Document           viewDocument;
+			DocumentReaderJson viewReader;
+			if (reopenState._viewState.Empty() == false && viewReader.Read(viewDocument, reopenState._viewState.CStr(), reopenState._viewState.Length()))
+			{
+				RestoreViewState(viewDocument);
+			}
+		};
+
 		if (reopenState._dirty == false)
 		{
 			return true;
@@ -801,6 +935,9 @@ namespace hod::inline editor
 		DocumentReaderJson documentReader;
 		if (documentReader.Read(document, reopenState._undoState.CStr(), reopenState._undoState.Length()) == false || RestoreUndoState(document) == false)
 		{
+			restoreViewState.Disable(); // What it holds may be part of its changes: deleted by the editor
+			_keptDockSpaceId = 0;      // The previous tab's layout left to the tab opened again as saved
+			_keptWindows.Clear();
 			return false;
 		}
 

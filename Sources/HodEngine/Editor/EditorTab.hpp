@@ -55,11 +55,22 @@ namespace hod::inline editor
 		/// structs, UI nodes...) is deleted before they go, and a new one of its asset opened once they are back, given what it had
 		struct ReopenState
 		{
+			/// @brief A window of the tab
+			struct KeptWindow
+			{
+				String _typeName;   // The new tab's window of this type is put where it was
+				String _identifier; // As ImGui knows it (see imgui::Window::GetIdentifier)
+			};
+
 			std::shared_ptr<Asset> _asset;
 			bool                   _dirty = false;
 			String                 _undoState;            // Its edited state when it is dirty (see CaptureUndoState), as an undo step keeps it
 			bool                   _editPrepared = false; // Its checkout (see MarkAsDirty), the new tab's: neither released nor made again
 			bool                   _selected = false;
+			uint64_t               _id = 0;               // Its identity in the tab bar (see GetId), the new tab's
+			ImGuiID                _dockSpaceId = 0;      // Its dock nodes, copied into the new tab's dockspace (see CreateLayout)
+			Vector<KeptWindow>     _windows;
+			String                 _viewState;            // What the user looked at in it (see CaptureViewState)
 		};
 
 		/// @brief CaptureUndoState is implemented: its edited state can be kept (undo, a reload of the modules). Found on its first frame
@@ -69,10 +80,18 @@ namespace hod::inline editor
 		/// checkout (not released when it is deleted)
 		/// @return false if its changes couldn't be kept (no undo, not captured): reopenState opens it as saved
 		bool PrepareReopen(ReopenState& reopenState);
-		/// @brief A new tab of the asset, not drawn yet, given what the deleted one had (see PrepareReopen): its changes, its undo
-		/// history starting from them (not as saved), its checkout
+		/// @brief A new tab of the asset, not drawn yet, given what the deleted one had (see PrepareReopen): its identity (its place in the
+		/// tab bar, its windows' docking), its changes, its undo history starting from them (not as saved), its checkout, what the user
+		/// looked at in it (see RestoreViewState)
 		/// @return false if its changes couldn't be restored: what it holds may be part of them
 		bool Reopen(const ReopenState& reopenState);
+
+		/// @brief Its identity in the tab bar, unique in the session (its tab item's ImGui id): kept by the tab opened again for a reload of
+		/// the modules (see Reopen), ImGui finds back its place and whether it is selected
+		uint64_t GetId() const;
+		/// @brief Its dockspace's and its windows' (see EditorTabWindow), its own, unique in the session: a tab opened again gets new ones,
+		/// the previous tab's layout copied into them (see CreateLayout)
+		uint64_t GetLayoutId() const;
 
 		// Whether the tab is the one shown in the tab bar (the last frame it was drawn)
 		bool IsSelected() const;
@@ -102,6 +121,12 @@ namespace hod::inline editor
 		/// @brief Whether undo and redo can be used now (e.g. not in a play mode where editing is suspended)
 		virtual bool IsUndoAvailable() const;
 
+		/// @brief What the user looks at in it, not an edit (its selection...), written to document: kept through a reload of the modules
+		/// (see PrepareReopen). Not overridden (returns false): nothing kept
+		virtual bool CaptureViewState(Document& document);
+		/// @brief Given back once its content is there (see Reopen). What document names may be gone (an entity removed meanwhile)
+		virtual void RestoreViewState(const Document& document);
+
 	protected:
 		String  _title;
 		ImGuiID _dockSpaceId;
@@ -117,8 +142,15 @@ namespace hod::inline editor
 		void HandleSaveShortcut();
 		bool DrawCloseConfirmation();
 		void DrawSaveAs();
+		/// @brief Its windows and their docking (on its first frame drawn): the default ones, or where the previous tab had them (see Reopen)
+		void CreateLayout();
 
 	private:
+		uint64_t                         _id = 0;              // See GetId
+		uint64_t                         _layoutId = 0;        // See GetLayoutId
+		ImGuiID                          _keptDockSpaceId = 0; // Opened again, not drawn yet: the previous tab's layout (see CreateLayout)
+		Vector<ReopenState::KeptWindow> _keptWindows;
+		bool                             _layoutHandedOver = false; // To the tab opened again (see PrepareReopen): its dock nodes not removed
 		bool _initialLayoutCreated = false;
 		bool _dirty = false;
 		bool _editPrepared = false; // VersionControl::PrepareEdit called, ReleaseEdit when closed

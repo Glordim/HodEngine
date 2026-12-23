@@ -45,6 +45,9 @@ namespace hod::inline editor
 		/// @brief Undo: its rows (as saved), not the selection (found back by its key)
 		bool	CaptureUndoState(Document& document) override;
 		bool	RestoreUndoState(const Document& document) override;
+		/// @brief The row selected, by its key (kept through a reload of the modules)
+		bool	CaptureViewState(Document& document) override;
+		void	RestoreViewState(const Document& document) override;
 
 	private:
 

@@ -237,6 +237,26 @@ namespace hod::inline editor
 	}
 
 	/// @brief
+	/// @param document
+	/// @return
+	bool DataTableEditorTab::CaptureViewState(Document& document)
+	{
+		document.GetRootNode().AddChild("Row").SetValue(_rowSelectionKey);
+		return true;
+	}
+
+	/// @brief
+	/// @param document
+	void DataTableEditorTab::RestoreViewState(const Document& document)
+	{
+		const DocumentNode* row = document.GetRootNode().GetChild("Row");
+		if (row != nullptr && FindRow(row->GetString()) != nullptr) // Gone meanwhile: nothing
+		{
+			SetRowSelection(row->GetString());
+		}
+	}
+
+	/// @brief
 	void DataTableEditorTab::DrawMenuBar()
 	{
 	}
