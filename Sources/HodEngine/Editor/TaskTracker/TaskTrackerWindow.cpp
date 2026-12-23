@@ -148,19 +148,6 @@ namespace hod::inline editor
 			}
 		}
 
-		const char* GetStatusName(TaskStatus status)
-		{
-			switch (status)
-			{
-				case TaskStatus::Succeeded:
-					return "succeeded";
-				case TaskStatus::Failed:
-					return "failed";
-				default:
-					return "canceled";
-			}
-		}
-
 		constexpr const char* FailedFormat = ICON_MDI_CLOSE_CIRCLE " %u";
 		constexpr const char* FailedReserved = ICON_MDI_CLOSE_CIRCLE " 00";
 		constexpr const char* RemainingFormat = ICON_MDI_TIMER_SAND " %u";
@@ -230,7 +217,6 @@ namespace hod::inline editor
 		{
 			clicked = ImGui::Button("##Tasks", ImVec2(width, height));
 		}
-		const bool hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip);
 
 		// Drawn over it, not as widgets: nothing laid out after it. From its right, the most stable first, its text going left
 		ImDrawList*       drawList = ImGui::GetWindowDrawList();
@@ -306,27 +292,7 @@ namespace hod::inline editor
 		{
 			drawList->AddText(ImVec2(left, textY), disabledColor, Idle); // Informative only, as the one finished last
 		}
-
-		// What may be cut, in full
-		if (hovered && (_summary._remainingCount > 0 || _summary._lastFinishedName.Empty() == false))
-		{
-			ImGui::BeginTooltip();
-			if (_summary._remainingCount > 0)
-			{
-				ImGui::Text("%u remaining, now: %s", _summary._remainingCount, _summary._currentName.CStr());
-			}
-			else
-			{
-				FormatAgo(_summary._lastFinishedSeconds, text, sizeof(text));
-				ImGui::Text("Last: %s, %s %s", _summary._lastFinishedName.CStr(), GetStatusName(_summary._lastFinishedStatus), text);
-			}
-			if (_summary._failedCount > 0)
-			{
-				ImGui::Text("%u failed", _summary._failedCount);
-			}
-			ImGui::EndTooltip();
-		}
-		return clicked;
+		return clicked; // Its details in the panel it opens
 	}
 
 	/// @brief
