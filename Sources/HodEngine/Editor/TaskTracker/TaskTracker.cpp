@@ -3,6 +3,15 @@
 
 namespace hod::inline editor
 {
+	/// @brief The tasks left (what did them is over)
+	TaskTracker::~TaskTracker()
+	{
+		for (Task* task : _tasks)
+		{
+			DefaultAllocator::GetInstance().Delete(task);
+		}
+	}
+
 	Task* TaskTracker::FindTask(uint64_t id) const
 	{
 		for (uint32_t i = 0; i < _tasks.Size(); ++i)
@@ -94,5 +103,23 @@ namespace hod::inline editor
 			}
 		}
 		return false;
+	}
+
+	void TaskTracker::RemoveFinishedTasks()
+	{
+		std::scoped_lock lock(_taskLock);
+		uint32_t index = 0;
+		while (index < _tasks.Size())
+		{
+			if (_tasks[index]->IsFinished())
+			{
+				DefaultAllocator::GetInstance().Delete(_tasks[index]);
+				_tasks.Erase(index);
+			}
+			else
+			{
+				++index;
+			}
+		}
 	}
 }

@@ -1,6 +1,9 @@
 #pragma once
 #include "HodEngine/Editor/Export.hpp"
 
+#include <HodEngine/Core/String.hpp>
+#include <HodEngine/Core/Vector.hpp>
+
 #include <atomic>
 #include <cstdint>
 #include <functional>
@@ -28,6 +31,12 @@ namespace hod::inline editor
 		float percent = -1.0f;
 		TaskStatus status = TaskStatus::Pending;
 		std::function<bool()> cancelCallback;
+
+		/// @brief Succeeded, failed or canceled: what does it is over
+		bool IsFinished() const
+		{
+			return status == TaskStatus::Succeeded || status == TaskStatus::Failed || status == TaskStatus::Canceled;
+		}
 	};
 
 	/// @brief
@@ -35,7 +44,7 @@ namespace hod::inline editor
 	{
 	public:
 		TaskTracker() = default;
-		~TaskTracker() = default;
+		~TaskTracker();
 
 	public:
 		[[nodiscard]] uint64_t CreateTask(std::string_view name, std::string_view description, const std::function<bool()>& cancelCallback = nullptr);
@@ -45,7 +54,10 @@ namespace hod::inline editor
 		bool	UpdateTaskProgress(uint64_t id, float percent, float remainingTime = -1.0f);
 		bool	UpdateTaskStatus(uint64_t id, TaskStatus status);
 
+		/// @brief What does it may still update it: done by its id, nothing once it is removed
 		bool	RemoveTask(uint64_t id);
+		/// @brief The finished ones (see Task::IsFinished)
+		void	RemoveFinishedTasks();
 
 		template<typename Func>
 		void ForEachTasks(Func&& func)

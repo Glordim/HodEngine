@@ -6,6 +6,7 @@
 #include "HodEngine/ImGui/DearImGui/imgui.h"
 #include "HodEngine/ImGui/Font/IconsMaterialDesignIcons.h"
 #include "HodEngine/ImGui/Helper.hpp"
+#include <HodEngine/Core/Math.hpp>
 #include <HodEngine/ImGui/DearImGui/imgui_internal.h>
 #include <cstdint>
 
@@ -74,25 +75,37 @@ namespace hod::inline editor
 
 		if (ImGui::Button("Clear inactive"))
 		{
-			// todo
+			taskTracker.RemoveFinishedTasks();
 		}
 		ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, 1.0f);
 
+		// Removed once drawn: they are drawn under the tracker's lock (see TaskTracker::ForEachTasks)
+		Vector<uint64_t> deletedTasks;
 		if (ImGui::BeginChild("Tasks", ImVec2(0.0f, 0.0f), 0, ImGuiWindowFlags_NoBackground))
 		{
-			taskTracker.ForEachTasks([&](const Task& task)
-			{
-				DrawTask(task);
-			});
+			taskTracker.ForEachTasks(
+				[&](const Task& task)
+				{
+					if (DrawTask(task))
+					{
+						deletedTasks.PushBack(task.id);
+					}
+				});
 		}
 		ImGui::EndChild();
+		for (uint64_t id : deletedTasks)
+		{
+			taskTracker.RemoveTask(id);
+		}
 	}
 
-	void TaskTrackerWindow::DrawTask(const Task& task) const
+	/// @brief
+	/// @param task
+	/// @return
+	bool TaskTrackerWindow::DrawTask(const Task& task) const
 	{
-		bool finished = (task.status == TaskStatus::Succeeded ||
-			task.status == TaskStatus::Failed ||
-			task.status == TaskStatus::Canceled);
+		bool deleted = false;
+		bool finished = task.IsFinished();
 
 		if (finished)
 		{
@@ -116,7 +129,7 @@ namespace hod::inline editor
 			if (finished)
 			{
 				ImGui::SameLine(progressBarPosX - ImGui::GetStyle().ItemSpacing.x - CalculateButtonSize(ICON_MDI_DELETE).x);
-				ImGui::Button(ICON_MDI_DELETE);
+				deleted = ImGui::Button(ICON_MDI_DELETE);
 			}
 			else if (task.cancelCallback)
 			{
@@ -130,7 +143,13 @@ namespace hod::inline editor
 				ImGui::BeginDisabled();
 			}
 			ImGui::AlignTextToFramePadding();
-			if (task.percent < 0.0f)
+			if (finished)
+			{
+				// Over: still. Full once succeeded, otherwise where it stopped (empty if its progress wasn't known)
+				const float percent = (task.status == TaskStatus::Succeeded) ? 1.0f : Max(task.percent, 0.0f);
+				ImGui::ProgressBar(percent, ImVec2(progressBarWidth, 0.0f));
+			}
+			else if (task.percent < 0.0f) // Not known: going back and forth
 			{
 				ImGui::ProgressBar(-1.0f * ImGui::GetTime(), ImVec2(progressBarWidth, 0.0f));
 			}
@@ -189,5 +208,6 @@ namespace hod::inline editor
 			ImGui::PopStyleVar();
 			ImGui::PopStyleColor();
 		}
+		return deleted;
 	}
 }

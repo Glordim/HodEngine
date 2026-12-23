@@ -21,6 +21,7 @@ namespace hod::inline editor
 		void DrawContent() override;
 
 	private:
-		void DrawTask(const Task& task) const;
+		/// @return Its delete button was clicked
+		bool DrawTask(const Task& task) const;
 	};
 }
