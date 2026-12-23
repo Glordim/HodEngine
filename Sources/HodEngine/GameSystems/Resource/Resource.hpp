@@ -20,9 +20,11 @@ namespace hod::inline gamesystems
 	/// threads (the RHI's creation, the manager), never what another thread uses: another resource is read, not changed. The same goes for what it
 	/// builds: the constructors and property setters of a data struct, of a component (see Component)...
 	///
-	/// Its destructor runs some time after its last reference is gone (see ResourceManager), on the main thread, with other resources in an
-	/// order not to count on. So it:
-	/// - only touches what the resource owns, never another resource but through the ResourceRef or ResourceHandle keeping it;
+	/// Its destructor runs some time after its last reference is gone (see ResourceManager): while the game runs, on a thread of the
+	/// BackgroundScheduler (out of the frames, on the main thread), with other resources, in an order not to count on. So, as Initialize, it:
+	/// - only touches what the resource owns and what is made for several threads (the RHI's release, the manager), never another resource
+	///   but through the ResourceRef or ResourceHandle keeping it; the same goes for what it deletes: the destructors of a data struct, of a
+	///   component never constructed;
 	/// - does nothing the game would see or wait for, and loads nothing;
 	/// - has no GPU to wait for: the RHI keeps what a frame in flight uses.
 	///

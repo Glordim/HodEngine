@@ -31,9 +31,10 @@ namespace hod::inline gamesystems
 	/// owns) and for its release delay after it; wanted again meanwhile, it is taken back as it is, nothing read again (unless Reload says its
 	/// file changed). Out of them (starting up,
 	/// shutting down), it is deleted at once: each step frees what it releases while what it needs is still there.
-	/// It is always deleted on the thread of the manager (the one that created it, the application's main thread), whoever released it: released
-	/// by another thread, it waits for the next EndFrame or DestroyReleasedResources (the manager's destruction at the latest). See Resource for
-	/// what its destructor can count on.
+	/// Once EndFrame finds its delay over, it is deleted by a job of the BackgroundScheduler (one for those of a frame, Low: the frame doesn't wait
+	/// for them; without a scheduler, by EndFrame itself); out of the frames, at once by the thread of the manager (the one that created it, the
+	/// application's main thread). Released by another thread then, it waits for the next EndFrame or DestroyReleasedResources (the manager's
+	/// destruction at the latest). See Resource for what its destructor can count on.
 	///
 	/// Wanted from any thread: loaded once, by the first one wanting it, the others waiting for it. Or asked for (Request: what SoftResourceRef::Preload
 	/// does), without waiting: queued, the needed ones first, loaded by the threads of the BackgroundScheduler (created before the manager, destroyed
@@ -89,11 +90,17 @@ namespace hod::inline gamesystems
 		/// of the manager
 		void StopDeferringDeletions();
 
-		/// @brief Once a frame is executed: deletes the resources released for longer than the release delay. On the thread of the manager
+		/// @brief Once a frame is executed: the resources released for longer than the release delay deleted, by a job of the BackgroundScheduler (by
+		/// EndFrame itself without one). On the thread of the manager
 		void EndFrame();
 
-		/// @brief Deletes the resources released, at once, whatever the delay: before unloading a module (their code may be needed to delete
-		/// them), before the renderer goes, to free a level left before the next one is loaded. On the thread of the manager
+		/// @brief Until what EndFrame gave to the BackgroundScheduler is deleted (a job not started run by this thread): their memory freed, their
+		/// modules' code not needed anymore. On the thread of the manager
+		void WaitForDeletions();
+
+		/// @brief Deletes the resources released, at once, whatever the delay, and waits for the deletions given to the BackgroundScheduler (see
+		/// WaitForDeletions): before unloading a module (their code may be needed to delete them), before the renderer goes, to free a level
+		/// left before the next one is loaded. On the thread of the manager
 		void DestroyReleasedResources();
 
 	protected:
@@ -137,6 +144,9 @@ namespace hod::inline gamesystems
 		/// @brief On the thread of a LoadNextJob
 		void RunLoadNextJob(LoadNextJob& job);
 
+		/// @brief Deletes the resources of a frame, on a thread of the BackgroundScheduler (see EndFrame)
+		class DeleteJob;
+
 		/// @brief One more handle of its resource. Locked
 		static ResourceHandle<Resource> MakeHandle(Resource& resource);
 		/// @brief Loaded, without any handle: kept to be taken back, or to delete. Locked
@@ -171,6 +181,7 @@ namespace hod::inline gamesystems
 		Vector<WaitingThread> _waitingThreads;
 		Vector<LoadNextJob*>  _pendingJobs;         // Pushed, not started: canceled when the manager goes, never reaching it once it is gone
 		uint32_t              _runningJobCount = 0; // Started, not over
+		Vector<DeleteJob*>    _deleteJobs;          // Pushed by EndFrame, the thread of the manager's only: deleted once over
 
 		std::function<bool(const UID&)> _fileNotFoundCallback = nullptr;
 		std::function<bool(const UID&, const ResourceContainer&)> _checkUpToDateCallback = nullptr;

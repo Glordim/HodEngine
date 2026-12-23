@@ -119,7 +119,8 @@ namespace hod
 		texture.Reset(); // Its last handle
 
 		Renderer::GetInstance()->Render();
-		ResourceManager::GetInstance()->EndFrame(); // Deleted there: the GPU may still draw with it, the RHI keeps what it uses
+		ResourceManager::GetInstance()->EndFrame(); // Deleted there (by a job): the GPU may still draw with it, the RHI keeps what it uses
+		ResourceManager::GetInstance()->WaitForDeletions();
 		RhiDevice::GetInstance()->WaitIdle();
 		EXPECT_TRUE(ColorNear(frameTexture->ReadPixel(Vector2(DefaultTargetSize * 0.5f, DefaultTargetSize * 0.5f)), Green));
 	}

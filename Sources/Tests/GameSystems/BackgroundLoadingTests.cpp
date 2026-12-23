@@ -129,7 +129,6 @@ namespace hod::background_loading_tests
 			}
 			LoadedResource::_onInitialize = nullptr;
 			EXPECT_EQ(LoadedResource::_deletedCount, LoadedResource::_createdCount);
-			EXPECT_EQ(LoadedResource::_deletedByAnotherThreadCount, 0);
 		}
 
 		UID Cook()
@@ -175,6 +174,7 @@ namespace hod::background_loading_tests
 		EXPECT_FALSE(reference.IsLoaded());
 		EXPECT_TRUE(reference.GetUid().IsValid());
 		ResourceManager::GetInstance()->EndFrame();
+		ResourceManager::GetInstance()->WaitForDeletions(); // Deleted by a job
 		EXPECT_EQ(LoadedResource::_deletedCount, 1);
 	}
 
@@ -235,6 +235,7 @@ namespace hod::background_loading_tests
 			kept.Release();
 			kept = copy;
 			ResourceManager::GetInstance()->EndFrame();
+			ResourceManager::GetInstance()->WaitForDeletions(); // Deleted by a job
 			EXPECT_EQ(LoadedResource::_deletedCount, 1);
 		}
 		ASSERT_TRUE(RunFramesUntil([&]() { return kept.IsLoading() == false; }));
@@ -709,6 +710,73 @@ namespace hod::background_loading_tests
 		}
 		EXPECT_EQ(failedCount, 0);
 		EXPECT_GT(LoadedResource::_loadedCount, 12);
-		// All deleted, on this thread: see TearDown
+		// All deleted: see TearDown
+	}
+	// While the frames are made: deleted by a job of the BackgroundScheduler, the frame not waiting for it
+	TEST_F(BackgroundLoadingTest, DeletedInTheBackground)
+	{
+		SoftResourceRef<LoadedResource> reference = CookSoft();
+		ASSERT_NE(reference.GetResource(), nullptr);
+		reference.Release();
+		ResourceManager::GetInstance()->EndFrame();
+
+		const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+		while (LoadedResource::_deletedCount == 0 && std::chrono::steady_clock::now() < end)
+		{
+			std::this_thread::sleep_for(std::chrono::milliseconds(1));
+		}
+		EXPECT_EQ(LoadedResource::_deletedCount, 1);
+		EXPECT_EQ(LoadedResource::_deletedByAnotherThreadCount, 1);
+	}
+
+	// Before a module goes (its code may be needed): what was given to the jobs is deleted, a job not started run by this thread
+	TEST_F(BackgroundLoadingTest, DeletionsWaitedFor)
+	{
+		SoftResourceRef<LoadedResource> reference = CookSoft();
+		ASSERT_NE(reference.GetResource(), nullptr);
+		BlockedLoadingThreads blocked(_resources);
+		reference.Release();
+		ResourceManager::GetInstance()->EndFrame(); // Its job queued: the threads are busy
+		EXPECT_EQ(LoadedResource::_deletedCount, 0);
+
+		ResourceManager::GetInstance()->DestroyReleasedResources();
+		EXPECT_EQ(LoadedResource::_deletedCount, 1);
+		EXPECT_EQ(LoadedResource::_deletedByAnotherThreadCount, 0); // By this thread
+	}
+
+	// Wanted again while its deletion waits: read again, another one, the previous one deleted all the same
+	TEST_F(BackgroundLoadingTest, WantedAgainWhileDeleted)
+	{
+		SoftResourceRef<LoadedResource> reference = CookSoft();
+		ASSERT_NE(reference.GetResource(), nullptr);
+		BlockedLoadingThreads blocked(_resources);
+		reference.Release();
+		ResourceManager::GetInstance()->EndFrame(); // Its job queued: the threads are busy
+
+		ResourceHandle<LoadedResource> again = reference.GetResource(); // Loaded by this thread
+		ASSERT_NE(again, nullptr);
+		EXPECT_EQ(LoadedResource::_loadedCount, 2);
+		EXPECT_EQ(LoadedResource::_deletedCount, 0);
+
+		ResourceManager::GetInstance()->WaitForDeletions();
+		EXPECT_EQ(LoadedResource::_deletedCount, 1);
+		EXPECT_EQ(LoadedResource::_createdCount, 2);
+		EXPECT_EQ(reference.GetResource(), again);
+	}
+
+	// Released by a resource deleted in the background, as by any thread: deleted at a next frame
+	TEST_F(BackgroundLoadingTest, ReleasedByAResourceDeletedInTheBackground)
+	{
+		SoftResourceRef<LoadedResource> referencing = CookSoft();
+		{
+			ResourceHandle<LoadedResource> resource = referencing.GetResource();
+			ASSERT_NE(resource, nullptr);
+			resource->_reference.SetUid(Cook()); // Loaded as soon as set
+		}
+		EXPECT_EQ(LoadedResource::_loadedCount, 2);
+
+		referencing.Release();
+		ASSERT_TRUE(RunFramesUntil([]() { return LoadedResource::_deletedCount == 2; }));
+		EXPECT_EQ(LoadedResource::_deletedByAnotherThreadCount, 2);
 	}
 }

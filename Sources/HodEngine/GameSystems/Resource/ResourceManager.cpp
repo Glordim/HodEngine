@@ -37,6 +37,36 @@ namespace hod::inline gamesystems
 		ResourceManager& _resourceManager;
 	};
 
+	/// @brief
+	class ResourceManager::DeleteJob : public BackgroundJob
+	{
+	public:
+		explicit DeleteJob(Vector<Resource*>&& resources)
+		: _resources(std::move(resources))
+		{
+		}
+
+		/// @brief By its thread, or by the thread of the manager when the scheduler canceled it (destroyed before it ran)
+		void DeleteResources()
+		{
+			PROFILER_SCOPED_EVENT("ResourceManager::Delete");
+			for (Resource* resource : _resources) // A resource deleted releases the ones it references: deleted at a next frame
+			{
+				Delete(resource);
+			}
+			_resources.Clear();
+		}
+
+	protected:
+		void Execute() override
+		{
+			DeleteResources();
+		}
+
+	private:
+		Vector<Resource*> _resources;
+	};
+
 	/// @brief The resources released deleted; those still referenced are deleted once released, at once (see Release)
 	ResourceManager::~ResourceManager()
 	{
@@ -613,25 +643,72 @@ namespace hod::inline gamesystems
 	{
 		Assert(Thread::GetCurrentThreadId() == _threadId);
 
+		// Those over: the scheduler doesn't touch them anymore
+		uint32_t index = 0;
+		while (index < _deleteJobs.Size())
+		{
+			if (_deleteJobs[index]->GetState() == BackgroundJob::State::Done)
+			{
+				DefaultAllocator::GetInstance().Delete(_deleteJobs[index]);
+				_deleteJobs.Erase(index);
+			}
+			else
+			{
+				++index;
+			}
+		}
+
 		Vector<Resource*> resourcesToDelete;
 		{
 			std::scoped_lock lock(_mutex);
 			CollectResourcesToDelete(false, resourcesToDelete);
 			++_frame;
 		}
-
-		// Out of the lock: a resource deleted releases the ones it references, deleted at a next frame
-		PROFILER_SCOPED_EVENT("ResourceManager::Delete");
-		for (Resource* resource : resourcesToDelete)
+		if (resourcesToDelete.Empty())
 		{
-			Delete(resource);
+			return;
 		}
+
+		// Out of the lock, the frame not waiting for them: a resource deleted releases the ones it references, deleted at a next frame
+		DeleteJob* job = DefaultAllocator::GetInstance().New<DeleteJob>(std::move(resourcesToDelete));
+		BackgroundScheduler* scheduler = BackgroundScheduler::GetInstance();
+		if (scheduler == nullptr)
+		{
+			job->DeleteResources();
+			DefaultAllocator::GetInstance().Delete(job);
+			return;
+		}
+		_deleteJobs.PushBack(job);
+		scheduler->Push(*job, BackgroundJob::Priority::Low);
+	}
+
+	/// @brief
+	void ResourceManager::WaitForDeletions()
+	{
+		Assert(Thread::GetCurrentThreadId() == _threadId);
+
+		BackgroundScheduler* scheduler = BackgroundScheduler::GetInstance();
+		for (DeleteJob* job : _deleteJobs)
+		{
+			if (scheduler != nullptr)
+			{
+				scheduler->Wait(*job); // Still queued: run by this thread
+			}
+			if (job->GetState() != BackgroundJob::State::Done)
+			{
+				job->DeleteResources(); // Canceled by the scheduler's destruction: never run
+			}
+			DefaultAllocator::GetInstance().Delete(job);
+		}
+		_deleteJobs.Clear();
 	}
 
 	/// @brief
 	void ResourceManager::DestroyReleasedResources()
 	{
 		Assert(Thread::GetCurrentThreadId() == _threadId);
+
+		WaitForDeletions(); // What they release is deleted below
 
 		PROFILER_SCOPED_EVENT("ResourceManager::Delete");
 		while (true)
