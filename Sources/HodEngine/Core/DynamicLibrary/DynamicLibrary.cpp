@@ -37,10 +37,8 @@ namespace hod::inline core
 		_copyPath = _path;
 		if (_copyForSupportReload == true)
 		{
-			Path newFilename = _copyPath.Stem();
-			newFilename += "-Copy";
-			newFilename += _copyPath.Extension();
-			_copyPath.ReplaceFilename(newFilename);
+			// Its name kept: a library linking it, loaded the same way, finds it loaded already instead of loading the file (which it would lock)
+			_copyPath = _path.ParentPath() / "Loaded" / _path.Filename();
 		}
 	}
 
@@ -65,6 +63,7 @@ namespace hod::inline core
 		{
 			try
 			{
+				FileSystem::GetInstance()->CreateDirectories(_copyPath.ParentPath());
 				FileSystem::GetInstance()->CopyFile(_path, _copyPath, true);
 			}
 			catch (std::exception& e)

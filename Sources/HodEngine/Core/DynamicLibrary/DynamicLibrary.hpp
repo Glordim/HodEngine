@@ -19,7 +19,8 @@ namespace hod::inline core
 		static Path GetFilePath(const Path& path);
 
 		/// @param path No prefix, no extension (see GetFilePath)
-		/// @param copyForSupportReload Loads a copy (<Name>-Copy), the file itself can be rebuilt meanwhile
+		/// @param copyForSupportReload Loads a copy, of the same name, in the folder Loaded next to it: the file itself can be rebuilt meanwhile, and a
+		/// library linking it, loaded the same way, finds the copy loaded already (by its name) instead of loading the file, which it would lock
 		void Init(const Path& path, bool copyForSupportReload);
 
 		bool Load();
