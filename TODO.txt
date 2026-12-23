@@ -77,6 +77,14 @@ So that what needs a module not loaded (disabled, or not loaded yet) can name it
 
 ---------
 
+# Editor: cancel a task from the Tasks window
+
+- Task::cancelCallback exists and the window draws a cancel button for a task that has one, but its click does nothing (no task gives one yet, so no button is shown)
+	- Wire the button: call cancelCallback once the list is drawn (it is drawn under the TaskTracker's lock), the task then marked Canceled by what does it
+	- Give one to the long tasks: Hot Reload's build (ProjectModulesBuild: canceled if still queued, a running CMake to stop), an import, a cook, a version control operation (Pull, Push)
+
+---------
+
 # Reflection: editor-only data out of the non-editor builds
 
 Display name, description, category and icon only serve the editor, but stay declared next to the class (game modules have no editor library)

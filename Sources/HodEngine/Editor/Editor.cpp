@@ -940,6 +940,8 @@ namespace hod::inline editor
 				ImGuiViewport* mainViewport = ImGui::GetMainViewport();
 
 				float statusBarHeight = 32;
+				constexpr float taskTrackerWidth = 350.0f; // The floating task tracker, at taskTrackerMargin from the right
+				constexpr float taskTrackerMargin = 20.0f;
 
 				ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
 				ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
@@ -1032,10 +1034,13 @@ namespace hod::inline editor
 					}
 					ImGui::SameLine();
 					ImGui::SeparatorEx(ImGuiSeparatorFlags_Vertical, 2.0f);
-					ImGui::SameLine(ImGui::GetIO().DisplaySize.x - CalculateButtonSize(ICON_MDI_CIRCLE_OFF_OUTLINE " Tasks").x - 2);
+					// The right group, from the corner leftwards, each element as wide as its content (see CLAUDE.md): the tasks only so far, at most as
+					// wide as the panel they open
+					const float tasksButtonWidth = _floatingTaskTrackerWindow->LayoutSummaryButton(taskTrackerWidth + taskTrackerMargin);
+					ImGui::SameLine(ImGui::GetIO().DisplaySize.x - tasksButtonWidth - 2);
 					ImGui::SeparatorEx(ImGuiSeparatorFlags_Vertical, 2.0f);
 					ImGui::SameLine();
-					if (ImGui::Button(ICON_MDI_CIRCLE_OFF_OUTLINE " Tasks", ImVec2(0.0f, statusBarHeight)))
+					if (_floatingTaskTrackerWindow->DrawSummaryButton(statusBarHeight))
 					{
 						_showFloatingTaskTracker = !_showFloatingTaskTracker;
 						if (_showFloatingTaskTracker)
@@ -1080,8 +1085,8 @@ namespace hod::inline editor
 				}
 				if (_floatingTaskTrackerWindowPos > 0.0f)
 				{
-					ImGui::SetNextWindowPos(mainViewport->Pos + ImVec2(mainViewport->Size.x - 350.0f - 20.0f, mainViewport->Size.y - statusBarHeight - _floatingTaskTrackerWindowPos));
-					ImGui::SetNextWindowSize(ImVec2(350.0f, 555.0f));
+					ImGui::SetNextWindowPos(mainViewport->Pos + ImVec2(mainViewport->Size.x - taskTrackerWidth - taskTrackerMargin, mainViewport->Size.y - statusBarHeight - _floatingTaskTrackerWindowPos));
+					ImGui::SetNextWindowSize(ImVec2(taskTrackerWidth, 555.0f));
 					ImGui::SetNextWindowViewport(mainViewport->ID);
 					if (_focusFloatingTaskTrackerWindow)
 					{

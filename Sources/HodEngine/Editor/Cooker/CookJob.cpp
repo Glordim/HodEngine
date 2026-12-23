@@ -42,6 +42,7 @@ namespace hod::inline editor
 	void CookJob::Execute()
 	{
 		TaskTracker& taskTracker = Editor::GetInstance()->GetTaskTracker();
+		taskTracker.UpdateTaskStatus(_taskId, TaskStatus::Running); // Pending while queued
 		taskTracker.UpdateTaskProgress(_taskId, -1.0f);
 
 		if (_asset != nullptr)

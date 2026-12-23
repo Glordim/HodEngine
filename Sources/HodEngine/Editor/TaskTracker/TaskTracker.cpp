@@ -1,6 +1,9 @@
 #include "HodEngine/Editor/Pch.hpp"
 #include "HodEngine/Editor/TaskTracker/TaskTracker.hpp"
 
+#include <HodEngine/Core/Math.hpp>
+#include <HodEngine/Core/Time/SystemTime.hpp>
+
 namespace hod::inline editor
 {
 	/// @brief The tasks left (what did them is over)
@@ -86,7 +89,16 @@ namespace hod::inline editor
 		{
 			return false;
 		}
+		const bool wasFinished = task->IsFinished();
 		task->status = status;
+		if (task->IsFinished() == false)
+		{
+			task->finishedTime = -1.0;
+		}
+		else if (wasFinished == false)
+		{
+			task->finishedTime = SystemTime::ToSeconds(SystemTime::Now());
+		}
 		return true;
 	}
 
@@ -103,6 +115,47 @@ namespace hod::inline editor
 			}
 		}
 		return false;
+	}
+
+	TaskTracker::Summary TaskTracker::GetSummary() const
+	{
+		Summary     summary;
+		const Task* current = nullptr;
+		const Task* lastFinished = nullptr;
+
+		std::scoped_lock lock(_taskLock);
+		for (const Task* task : _tasks)
+		{
+			if (task->status == TaskStatus::Failed)
+			{
+				++summary._failedCount;
+			}
+			if (task->IsFinished())
+			{
+				if (lastFinished == nullptr || task->finishedTime > lastFinished->finishedTime)
+				{
+					lastFinished = task;
+				}
+				continue;
+			}
+			++summary._remainingCount;
+			if (current == nullptr || (current->status != TaskStatus::Running && task->status == TaskStatus::Running))
+			{
+				current = task;
+			}
+		}
+		if (current != nullptr)
+		{
+			summary._currentName = current->name;
+			summary._currentPercent = current->percent;
+		}
+		if (lastFinished != nullptr)
+		{
+			summary._lastFinishedName = lastFinished->name;
+			summary._lastFinishedStatus = lastFinished->status;
+			summary._lastFinishedSeconds = Max(SystemTime::ToSeconds(SystemTime::Now()) - lastFinished->finishedTime, 0.0);
+		}
+		return summary;
 	}
 
 	void TaskTracker::RemoveFinishedTasks()

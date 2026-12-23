@@ -31,6 +31,7 @@ namespace hod::inline editor
 		float percent = -1.0f;
 		TaskStatus status = TaskStatus::Pending;
 		std::function<bool()> cancelCallback;
+		double finishedTime = -1.0; // When it finished (SystemTime::ToSeconds), -1 before
 
 		/// @brief Succeeded, failed or canceled: what does it is over
 		bool IsFinished() const
@@ -43,10 +44,25 @@ namespace hod::inline editor
 	class HOD_EDITOR_API TaskTracker
 	{
 	public:
+		/// @brief What the editor's bottom bar shows of them (see GetSummary)
+		struct Summary
+		{
+			uint32_t _remainingCount = 0; // Pending or running
+			uint32_t _failedCount = 0;
+			String   _currentName;        // The first running one, the first pending one if none runs; empty without
+			float    _currentPercent = -1.0f;
+
+			String     _lastFinishedName; // The one finished last, empty without
+			TaskStatus _lastFinishedStatus = TaskStatus::Succeeded;
+			double     _lastFinishedSeconds = 0.0; // Since it finished
+		};
+
+	public:
 		TaskTracker() = default;
 		~TaskTracker();
 
 	public:
+		/// @return Its id, never 0: 0 is no task (what updates it does nothing)
 		[[nodiscard]] uint64_t CreateTask(std::string_view name, std::string_view description, const std::function<bool()>& cancelCallback = nullptr);
 
 		bool	UpdateTaskName(uint64_t id, std::string_view name);
@@ -58,6 +74,8 @@ namespace hod::inline editor
 		bool	RemoveTask(uint64_t id);
 		/// @brief The finished ones (see Task::IsFinished)
 		void	RemoveFinishedTasks();
+
+		Summary GetSummary() const;
 
 		template<typename Func>
 		void ForEachTasks(Func&& func)
@@ -73,9 +91,9 @@ namespace hod::inline editor
 		[[nodiscard]] Task* FindTask(uint64_t id) const;
 
 	private:
-		std::atomic<uint64_t>	_nextTaskId = { 0 };
+		std::atomic<uint64_t>	_nextTaskId = { 1 }; // 0 is no task
 
-		std::mutex				_taskLock;
+		mutable std::mutex		_taskLock;
 		Vector<Task*>			_tasks;
 	};
 }
