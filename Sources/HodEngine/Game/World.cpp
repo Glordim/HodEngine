@@ -306,7 +306,8 @@ namespace hod::inline game
 			return;
 		}
 
-		// Those asked for while these are added (by their hooks) wait for the next frame
+		// Those asked for while these are added (by their hooks, by what their loads call) wait for the next frame. Each one kept by its handle
+		// in loads until the end: what its load calls may let the others go
 		Vector<PendingLoad> loads = std::move(_sceneLoads);
 		_sceneLoads.Clear();
 		Vector<PendingLoad> waiting;
@@ -331,6 +332,8 @@ namespace hod::inline game
 				state._status = SceneLoad::Status::Failed;
 				state._preload = nullptr;
 				DefaultAllocator::GetInstance().Delete(pending._preload);
+				state._onFailed.Emit(); // Over first: what it calls sees it failed
+				state.DisconnectAll();
 				continue;
 			}
 			if (pending._preload->IsReady() == false)
@@ -345,6 +348,8 @@ namespace hod::inline game
 			state._preload = nullptr;
 			state._scene = scene;
 			AddScene(scene);
+			state._onLoaded.Emit(*scene); // Its hooks done. Destroyed by what it calls: handed over at the end of the frame, as from an update
+			state.DisconnectAll();
 		}
 
 		for (const PendingLoad& asked : _sceneLoads)
@@ -364,8 +369,9 @@ namespace hod::inline game
 			SceneLoad::State& state = *pending._load._state;
 			if (state._status == SceneLoad::Status::Loading)
 			{
-				state._status = SceneLoad::Status::Canceled;
+				state._status = SceneLoad::Status::Canceled; // Nothing called
 				state._preload = nullptr;
+				state.DisconnectAll();
 			}
 			DefaultAllocator::GetInstance().Delete(pending._preload); // Canceled, its preparation waited for
 		}

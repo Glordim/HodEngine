@@ -784,6 +784,184 @@ namespace hod::scene_preload_tests
 		EXPECT_EQ(_world->GetScenes()[1], second.GetScene());
 	}
 
+	/// @brief What a load calls, by its methods
+	struct LoadListener
+	{
+		void OnLoaded(Scene& scene)
+		{
+			_loaded = &scene;
+			++_calls;
+		}
+
+		void OnFailed()
+		{
+			_failed = true;
+			++_calls;
+		}
+
+		Scene* _loaded = nullptr;
+		bool   _failed = false;
+		int    _calls = 0;
+	};
+
+	// Told once its scene is added, by the world's update: its hooks done, before the frame's updates, once; connected once added: called at once
+	TEST_F(SceneLoadTest, OnLoaded)
+	{
+		_world->Play();
+		SceneLoad       load = _world->LoadScene(CookScene({CookResource(), CookResource()}));
+		int             calls = 0;
+		Scene*          loadedScene = nullptr;
+		int             awakeCount = -1;
+		int             updateCount = -1;
+		bool            loadedWhenCalled = false;
+		EventConnection loaded = load.OnLoaded(
+			[&](Scene& scene)
+			{
+				++calls;
+				loadedScene = &scene;
+				awakeCount = PreloadedComponent::_awakeCount;
+				updateCount = PreloadedComponent::_updateCount;
+				loadedWhenCalled = load.IsLoaded();
+			});
+		LoadListener    listener;
+		EventConnection failed = load.OnFailed(&listener, &LoadListener::OnFailed);
+		EXPECT_TRUE(loaded.IsConnected());
+		EXPECT_TRUE(failed.IsConnected());
+
+		ASSERT_TRUE(UpdateUntil([&load]() { return load.IsLoaded(); }));
+		EXPECT_EQ(calls, 1);
+		EXPECT_EQ(loadedScene, load.GetScene());
+		EXPECT_EQ(awakeCount, 2);
+		EXPECT_EQ(updateCount, 0);
+		EXPECT_TRUE(loadedWhenCalled);
+		EXPECT_FALSE(loaded.IsConnected()); // Cut once over
+		EXPECT_FALSE(failed.IsConnected());
+		_world->Update();
+		EXPECT_EQ(calls, 1);
+		EXPECT_EQ(listener._calls, 0);
+
+		// Connected once added: called at once, nothing connected
+		LoadListener    late;
+		EventConnection lateLoaded = load.OnLoaded(&late, &LoadListener::OnLoaded);
+		EXPECT_EQ(late._loaded, load.GetScene());
+		EXPECT_FALSE(lateLoaded.IsConnected());
+		EXPECT_FALSE(load.OnFailed(&late, &LoadListener::OnFailed).IsConnected());
+		EXPECT_EQ(late._calls, 1);
+	}
+
+	// Told once its world finds it failed, by its update, once; connected once found: called at once. Without a scene, failed at once, told by
+	// the world's next update
+	TEST_F(SceneLoadTest, OnFailed)
+	{
+		SoftResourceRef<SceneResource> missing;
+		missing.SetUid(UID::GenerateUID());
+		SceneLoad       load = _world->LoadScene(missing);
+		LoadListener    listener;
+		EventConnection failed = load.OnFailed(&listener, &LoadListener::OnFailed);
+		EventConnection loaded = load.OnLoaded(&listener, &LoadListener::OnLoaded);
+		bool            failedWhenCalled = false;
+		EventConnection check = load.OnFailed([&load, &failedWhenCalled]() { failedWhenCalled = load.HasFailed() && load.IsLoading() == false; });
+		ASSERT_TRUE(UpdateUntil([&listener]() { return listener._calls > 0; }));
+		EXPECT_TRUE(listener._failed);
+		EXPECT_EQ(listener._loaded, nullptr);
+		EXPECT_TRUE(failedWhenCalled);
+		EXPECT_FALSE(failed.IsConnected()); // Cut once over
+		EXPECT_FALSE(loaded.IsConnected());
+		_world->Update();
+		EXPECT_EQ(listener._calls, 1);
+
+		// Connected once found: called at once
+		LoadListener    late;
+		EventConnection lateFailed = load.OnFailed(&late, &LoadListener::OnFailed);
+		EXPECT_TRUE(late._failed);
+		EXPECT_FALSE(lateFailed.IsConnected());
+		EXPECT_FALSE(load.OnLoaded(&late, &LoadListener::OnLoaded).IsConnected());
+		EXPECT_EQ(late._calls, 1);
+
+		// Without a scene
+		SceneLoad none = _world->LoadScene(SoftResourceRef<SceneResource>());
+		ASSERT_TRUE(none.HasFailed());
+		LoadListener    noneListener;
+		EventConnection noneFailed = none.OnFailed(&noneListener, &LoadListener::OnFailed);
+		EXPECT_FALSE(noneListener._failed); // Not found by its world yet
+		_world->Update();
+		EXPECT_TRUE(noneListener._failed);
+	}
+
+	// Canceled, by a handle or by its world's destruction, or without a load: nothing called, its connections cut
+	TEST_F(SceneLoadTest, NotToldOnceCanceled)
+	{
+		SoftResourceRef<SceneResource> firstScene = CookScene({CookResource()});
+		SoftResourceRef<SceneResource> secondScene = CookScene({CookResource()}); // Before the loads: it checks nothing is loaded
+		LoadListener                   listener;
+
+		SceneLoad none;
+		EXPECT_FALSE(none.OnLoaded(&listener, &LoadListener::OnLoaded).IsConnected());
+		EXPECT_FALSE(none.OnFailed(&listener, &LoadListener::OnFailed).IsConnected());
+
+		SceneLoad       load = _world->LoadScene(firstScene);
+		EventConnection loaded = load.OnLoaded(&listener, &LoadListener::OnLoaded);
+		EventConnection failed = load.OnFailed(&listener, &LoadListener::OnFailed);
+		load.Cancel();
+		EXPECT_FALSE(loaded.IsConnected());
+		EXPECT_FALSE(failed.IsConnected());
+		EXPECT_FALSE(load.OnLoaded(&listener, &LoadListener::OnLoaded).IsConnected());
+		EXPECT_FALSE(load.OnFailed(&listener, &LoadListener::OnFailed).IsConnected());
+		for (int frame = 0; frame < 10; ++frame)
+		{
+			_world->Update();
+			std::this_thread::sleep_for(std::chrono::milliseconds(2));
+		}
+
+		// Its world destroyed while it is loading
+		SceneLoad       other = _world->LoadScene(secondScene);
+		EventConnection otherLoaded = other.OnLoaded(&listener, &LoadListener::OnLoaded);
+		EventConnection otherFailed = other.OnFailed(&listener, &LoadListener::OnFailed);
+		DefaultAllocator::GetInstance().Delete(_world);
+		_world = DefaultAllocator::GetInstance().New<World>(); // For TearDown
+		EXPECT_FALSE(otherLoaded.IsConnected());
+		EXPECT_FALSE(otherFailed.IsConnected());
+		EXPECT_EQ(listener._calls, 0);
+	}
+
+	// What it calls may destroy the scene just added (deleted at the end of the frame), cancel another load of that frame, load another scene
+	// (added by a next update), let its own handles go
+	TEST_F(SceneLoadTest, WhatOnLoadedCalls)
+	{
+		SoftResourceRef<SceneResource> firstScene = CookScene({CookResource()});
+		SoftResourceRef<SceneResource> secondScene = CookScene({CookResource()});
+		SoftResourceRef<SceneResource> thirdScene = CookScene({CookResource()}); // Before the loads: it checks nothing is loaded
+		SceneLoad                      first = _world->LoadScene(firstScene);
+		SceneLoad                      second = _world->LoadScene(secondScene);
+		SceneLoad                      third;
+		ASSERT_TRUE(WaitUntilPrepared(first));
+		ASSERT_TRUE(WaitUntilPrepared(second));
+
+		int             calls = 0;
+		EventConnection loaded = first.OnLoaded(
+			[&](Scene& scene)
+			{
+				++calls;
+				_world->DestroyScene(&scene);
+				EXPECT_TRUE(_world->GetScenes().Empty());
+				second.Cancel();
+				third = _world->LoadScene(thirdScene);
+				first = SceneLoad(); // The world's handle left
+			});
+		_world->Update();
+		EXPECT_EQ(calls, 1);
+		EXPECT_FALSE(loaded.IsConnected());
+		EXPECT_TRUE(_world->GetScenes().Empty());
+		EXPECT_FALSE(second.IsLoaded());
+		EXPECT_FALSE(second.IsLoading());
+		EXPECT_TRUE(third.IsLoading());
+
+		ASSERT_TRUE(UpdateUntil([&third]() { return third.IsLoaded(); }));
+		ASSERT_EQ(_world->GetScenes().Size(), 1u);
+		EXPECT_EQ(_world->GetScenes()[0], third.GetScene());
+		EXPECT_EQ(calls, 1);
+	}
+
 	// The application's start (Application::InitWorld): the scene of its StartupSettings, read from their file without loading it, loaded by its world
 	TEST_F(SceneLoadTest, StartupScene)
 	{

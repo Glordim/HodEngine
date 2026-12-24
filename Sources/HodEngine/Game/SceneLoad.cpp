@@ -135,5 +135,6 @@ namespace hod::inline game
 		_state->_preload->Cancel(); // Never waits: its world deletes it once its preparation is over
 		_state->_preload = nullptr;
 		_state->_status = Status::Canceled;
+		_state->DisconnectAll();
 	}
 }

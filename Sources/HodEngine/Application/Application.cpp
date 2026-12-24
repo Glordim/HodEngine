@@ -104,7 +104,7 @@ namespace hod::inline application
 	}
 
 	/// @brief The world, playing, the resources read from Datas: its startup scene (StartupSettings) loaded in the background, added by the world's update
-	/// once ready (World::LoadScene), the loop going on meanwhile (the window responsive, its first frames empty)
+	/// once ready (World::LoadScene), the loop going on meanwhile (the window responsive, its first frames empty); failed, the application fails
 	/// @return false without a startup scene
 	bool Application::InitWorld()
 	{
@@ -130,7 +130,13 @@ namespace hod::inline application
 		_world = DefaultAllocator::GetInstance().New<World>();
 		_world->Init();
 		_world->Play(); // Before its scene: started as it is added
-		_startupScene = _world->LoadScene(startupSettings->_scene);
+		SceneLoad startupScene = _world->LoadScene(startupSettings->_scene);
+		_startupSceneFailed = startupScene.OnFailed( // By the world's update: nothing to run, the loop stops
+			[this]()
+			{
+				OUTPUT_ERROR("The startup scene couldn't be loaded: the application stops"); // After World::LoadScene's error, saying which
+				Fail();
+			});
 #endif
 		return true;
 	}
@@ -139,21 +145,9 @@ namespace hod::inline application
 	/// @return
 	bool Application::TerminateWorld()
 	{
+		_startupSceneFailed.Disconnect();
 		DefaultAllocator::GetInstance().Delete(_world);
 		_world = nullptr;
-		_startupScene = SceneLoad();
-		return true;
-	}
-
-	/// @brief
-	/// @return
-	bool Application::CheckStartupScene() const
-	{
-		if (_startupScene.HasFailed()) // World::LoadScene said why
-		{
-			OUTPUT_ERROR("The startup scene couldn't be loaded: the application stops");
-			return false;
-		}
 		return true;
 	}
 
@@ -174,19 +168,12 @@ namespace hod::inline application
 
 		ResourceManager::GetInstance()->StartDeferringDeletions(); // See GraphicApplication::RunGraphicLoop
 
-		bool                  result = true;
 		SystemTime::TimeStamp last = SystemTime::Now();
 		while (_shouldQuit == false)
 		{
 			JobScheduler::GetInstance()->CleanupCompleted();
 			frameSequencer->EnqueueAndWaitJobs();
 			ResourceManager::GetInstance()->EndFrame();
-
-			if (CheckStartupScene() == false)
-			{
-				result = false;
-				break;
-			}
 
 			SystemTime::TimeStamp now = SystemTime::Now();
 			double                elapsedTime = SystemTime::ElapsedTimeInMilliseconds(last, now);
@@ -201,12 +188,19 @@ namespace hod::inline application
 
 		ResourceManager::GetInstance()->StopDeferringDeletions();
 
-		return result;
+		return _failed == false;
 	}
 
 	/// @brief
 	void Application::Quit()
 	{
+		_shouldQuit = true;
+	}
+
+	/// @brief
+	void Application::Fail()
+	{
+		_failed = true; // Before: the loop sees it once it stops
 		_shouldQuit = true;
 	}
 }

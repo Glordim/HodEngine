@@ -86,7 +86,8 @@ namespace hod::inline game
 
 		/// @brief Prepared in the background (as by a ScenePreload, its own), then added by the world itself (see AddScene) at the start of its
 		/// next update once ready: before the updates (in play, its hooks then its first update in that frame), several ready in the order
-		/// asked. Each call is a load (the same scene twice: two scenes). The SceneLoad follows it, or is ignored. Its destruction cancels its
+		/// asked, each one's SceneLoad::OnLoaded called once it is added. Each call is a load (the same scene twice: two scenes). The SceneLoad
+		/// follows it (polled, or OnLoaded/OnFailed), or is ignored. Its destruction cancels its
 		/// loads and waits for their preparations; Clone doesn't copy them. A ScenePreload of one's own instead for what decides the moment
 		/// it is added (a loading screen waiting for a key)
 		SceneLoad					LoadScene(const SoftResourceRef<SceneResource>& scene);

@@ -1,7 +1,9 @@
 #pragma once
 #include "HodEngine/Application/Export.hpp"
 
-#include <HodEngine/Game/SceneLoad.hpp>
+#include <HodEngine/Core/Event.hpp>
+
+#include <atomic>
 
 #if defined(PLATFORM_ANDROID)
 struct AAssetManager;
@@ -27,8 +29,12 @@ namespace hod::inline application
 
 		bool CheckIfGameSharedLibraryExist() const;
 
+		/// @brief Its loop stops at the end of the frame, from any thread (the gameplay's: a menu's button)
 		void Quit();
-		
+		/// @brief Quit, the application failing (its Run returning false): what can't go on (its startup scene that couldn't be loaded). The
+		/// reason is the caller's to give
+		void Fail();
+
 		protected:
 		
 		virtual bool RunInternal();
@@ -57,15 +63,12 @@ namespace hod::inline application
 		bool InitWorld();
 		bool TerminateWorld();
 
-		/// @brief By the loop, each frame
-		/// @return false once the startup scene couldn't be loaded (an error given): nothing to run, the loop stops and the application fails
-		bool CheckStartupScene() const;
-
 	protected:
-		bool _shouldQuit = false;
+		std::atomic<bool> _shouldQuit = false; // Read by the loop
+		std::atomic<bool> _failed = false;     // See Fail
 
-		World*    _world = nullptr;
-		SceneLoad _startupScene; // See InitWorld
+		World*          _world = nullptr;
+		EventConnection _startupSceneFailed; // See InitWorld
 
 		ModuleHost*        _runtimeModuleHost = nullptr;
 	};

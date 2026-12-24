@@ -131,7 +131,6 @@ namespace hod::inline application
 		// While the frames are made, the resources released wait for the end of theirs: what it recorded points to what they own
 		ResourceManager::GetInstance()->StartDeferringDeletions();
 
-		bool result = true;
 		bool firstFrame = true;
 		while (_shouldQuit == false)
 		{
@@ -152,15 +151,10 @@ namespace hod::inline application
 			Renderer::GetInstance()->Render();
 			ResourceManager::GetInstance()->EndFrame(); // Once executed: what the frame recorded points to what the resources own
 
-			if (CheckStartupScene() == false) // Before the window is shown: failed in the first frame, never seen
-			{
-				result = false;
-				break;
-			}
-
 #if defined(PLATFORM_WINDOWS) || defined(PLATFORM_MACOS) || defined(PLATFORM_LINUX)
-			// The main window is created hidden, show it once it has content (if the app didn't already)
-			if (firstFrame)
+			// The main window is created hidden, show it once it has content (if the app didn't already); not when it stops (failed in the first
+			// frame: never seen)
+			if (firstFrame && _shouldQuit == false)
 			{
 				firstFrame = false;
 				static_cast<DesktopWindow*>(_window)->SetVisible(true);
@@ -175,6 +169,6 @@ namespace hod::inline application
 		// Shutting down: each step frees at once what it releases, what it needs still there (the renderer, the modules' services)
 		ResourceManager::GetInstance()->StopDeferringDeletions();
 
-		return result;
+		return _failed == false;
 	}
 }
