@@ -53,6 +53,9 @@ namespace hod::inline game
 		bool  HasFailed() const;
 		/// @brief 0 until its entities are read, then the part of what they reference mandatorily that is there (a prefab with its own), up to 1
 		float GetProgress() const;
+		/// @brief Its job queued or running: being prepared, or canceled while its job runs (dropping what it prepares). Deleting it meanwhile
+		/// waits for its job (World::LoadScene keeps one canceled until then)
+		bool  IsPreparing() const;
 
 		/// @brief Until it is ready or failed: what isn't started done by this thread (a hitch, never a deadlock)
 		void   Wait();

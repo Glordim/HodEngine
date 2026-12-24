@@ -2,6 +2,7 @@
 #include "HodEngine/Game/World.hpp"
 
 #include "HodEngine/Game/Scene.hpp"
+#include "HodEngine/Game/ScenePreload.hpp"
 
 #include "HodEngine/Game/Component.hpp"
 #include "HodEngine/Game/ComponentFactory.hpp"
@@ -181,7 +182,9 @@ namespace hod::inline game
 	/// @brief
 	void World::Clear()
 	{
-		WaitForSceneDeletions(); // Before its systems and the modules' code go
+		// Before its systems and the modules' code go: what runs on other threads waited for
+		CancelSceneLoads();
+		WaitForSceneDeletions();
 
 		for (Scene* scene : _scenes)
 		{
@@ -283,6 +286,94 @@ namespace hod::inline game
 	/// @brief
 	/// @param scene
 	/// @return
+	SceneLoad World::LoadScene(const SoftResourceRef<SceneResource>& scene)
+	{
+		PendingLoad pending;
+		pending._preload = DefaultAllocator::GetInstance().New<ScenePreload>();
+		pending._load = SceneLoad(DefaultAllocator::GetInstance().New<SceneLoad::State>());
+		pending._load._state->_preload = pending._preload;
+		pending._uid = scene.GetUid();
+		pending._preload->Start(scene); // At once without a scheduler
+		_sceneLoads.PushBack(pending);
+		return pending._load;
+	}
+
+	/// @brief
+	void World::AddLoadedScenes()
+	{
+		if (_sceneLoads.Empty())
+		{
+			return;
+		}
+
+		// Those asked for while these are added (by their hooks) wait for the next frame
+		Vector<PendingLoad> loads = std::move(_sceneLoads);
+		_sceneLoads.Clear();
+		Vector<PendingLoad> waiting;
+		for (PendingLoad& pending : loads)
+		{
+			SceneLoad::State& state = *pending._load._state;
+			if (state._status == SceneLoad::Status::Canceled) // By a handle
+			{
+				if (pending._preload->IsPreparing())
+				{
+					waiting.PushBack(pending); // Deleting it now would wait for its job
+				}
+				else
+				{
+					DefaultAllocator::GetInstance().Delete(pending._preload);
+				}
+				continue;
+			}
+			if (pending._preload->HasFailed())
+			{
+				OUTPUT_ERROR("World::LoadScene: the scene {} couldn't be loaded", pending._uid.ToString());
+				state._status = SceneLoad::Status::Failed;
+				state._preload = nullptr;
+				DefaultAllocator::GetInstance().Delete(pending._preload);
+				continue;
+			}
+			if (pending._preload->IsReady() == false)
+			{
+				waiting.PushBack(pending);
+				continue;
+			}
+
+			Scene* scene = pending._preload->TakeScene();
+			DefaultAllocator::GetInstance().Delete(pending._preload);
+			state._status = SceneLoad::Status::Loaded;
+			state._preload = nullptr;
+			state._scene = scene;
+			AddScene(scene);
+		}
+
+		for (const PendingLoad& asked : _sceneLoads)
+		{
+			waiting.PushBack(asked);
+		}
+		_sceneLoads = std::move(waiting);
+	}
+
+	/// @brief
+	void World::CancelSceneLoads()
+	{
+		Vector<PendingLoad> loads = std::move(_sceneLoads);
+		_sceneLoads.Clear();
+		for (PendingLoad& pending : loads)
+		{
+			SceneLoad::State& state = *pending._load._state;
+			if (state._status == SceneLoad::Status::Loading)
+			{
+				state._status = SceneLoad::Status::Canceled;
+				state._preload = nullptr;
+			}
+			DefaultAllocator::GetInstance().Delete(pending._preload); // Canceled, its preparation waited for
+		}
+	}
+
+	/// @brief
+	/// @param scene
+	/// @return
 	bool World::AddScene(Scene* scene)
 	{
 		if (scene->GetWorld() != nullptr)
@@ -326,6 +417,12 @@ namespace hod::inline game
 	/// @brief
 	void World::Update()
 	{
+		// Before the updates: in play, their hooks then their first update in this frame. A scene destroyed by their hooks is handed over at
+		// the end of the frame, as from an update
+		_updating = true;
+		AddLoadedScenes();
+		_updating = false;
+
 		// todo
 		SystemTime::TimeStamp now = SystemTime::Now();
 		if (_playing == false || (_paused && _stepFrame == false))

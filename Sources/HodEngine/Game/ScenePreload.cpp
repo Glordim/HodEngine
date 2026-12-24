@@ -123,6 +123,14 @@ namespace hod::inline game
 	}
 
 	/// @brief
+	/// @return
+	bool ScenePreload::IsPreparing() const
+	{
+		const State state = _state;
+		return state == State::Preparing || state == State::Canceled;
+	}
+
+	/// @brief
 	void ScenePreload::Wait()
 	{
 		const State state = _state;

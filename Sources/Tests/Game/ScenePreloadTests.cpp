@@ -13,6 +13,7 @@
 #include <HodEngine/Game/ComponentFactory.hpp>
 #include <HodEngine/Game/Entity.hpp>
 #include <HodEngine/Game/Scene.hpp>
+#include <HodEngine/Game/SceneLoad.hpp>
 #include <HodEngine/Game/ScenePreload.hpp>
 #include <HodEngine/Game/SceneResource.hpp>
 #include <HodEngine/Game/World.hpp>
@@ -116,12 +117,24 @@ namespace hod::scene_preload_tests
 			_loadedWhenConstructed = _mandatory.IsLoaded();
 		}
 
+		void OnAwake() override
+		{
+			++_awakeCount;
+		}
+
+		void OnUpdate(float /*deltaTime*/) override
+		{
+			++_updateCount;
+		}
+
 		ResourceRef<PreloadedResource>     _mandatory;
 		SoftResourceRef<PreloadedResource> _soft;
 		bool                               _loadedWhenConstructed = false;
 
 		static inline std::atomic<int>        _aliveCount = 0;
 		static inline std::atomic<int>        _constructedCount = 0;
+		static inline std::atomic<int>        _awakeCount = 0;
+		static inline std::atomic<int>        _updateCount = 0;
 		static inline std::atomic<Thread::Id> _readThread = Thread::InvalidId;
 		static inline std::atomic<Thread::Id> _deletedThread = Thread::InvalidId;
 		static inline std::function<void()>   _onCreated = nullptr; // As the scene is read
@@ -159,6 +172,8 @@ namespace hod::scene_preload_tests
 			PreloadedResource::_onInitialize = nullptr;
 			PreloadedComponent::_onCreated = nullptr;
 			PreloadedComponent::_constructedCount = 0;
+			PreloadedComponent::_awakeCount = 0;
+			PreloadedComponent::_updateCount = 0;
 			PreloadedComponent::_readThread = Thread::InvalidId;
 			PreloadedComponent::_deletedThread = Thread::InvalidId;
 		}
@@ -495,5 +510,274 @@ namespace hod::scene_preload_tests
 		ASSERT_TRUE(RunFramesUntil([&preload]() { return preload.IsReady(); }));
 		EXPECT_EQ(PreloadedResource::_loadedCount, 1);
 		Delete(preload.TakeScene());
+	}
+
+	/// @brief Calls what it is given in its update (in a scene made by the test, not loaded)
+	class UpdatingComponent : public Component
+	{
+		REFLECTED_CLASS(UpdatingComponent, Component)
+
+	public:
+		void OnUpdate(float /*deltaTime*/) override
+		{
+			if (_onUpdate)
+			{
+				_onUpdate();
+			}
+		}
+
+		std::function<void()> _onUpdate;
+	};
+
+	DESCRIBE_REFLECTED_CLASS(UpdatingComponent) {}
+
+	/// @brief Scenes loaded into a world (World::LoadScene), the world updated as by the application's loop
+	class SceneLoadTest : public ScenePreloadTest
+	{
+	protected:
+		void SetUp() override
+		{
+			ScenePreloadTest::SetUp();
+			_world = DefaultAllocator::GetInstance().New<World>();
+		}
+
+		void TearDown() override
+		{
+			DefaultAllocator::GetInstance().Delete(_world); // Before the counts are checked
+			_world = nullptr;
+			ScenePreloadTest::TearDown();
+		}
+
+		/// @brief The frames until it is true, the world updated in each
+		template<typename _Condition_>
+		bool UpdateUntil(_Condition_&& condition)
+		{
+			return RunFramesUntil(
+				[this, &condition]()
+				{
+					_world->Update();
+					return condition();
+				});
+		}
+
+		/// @brief Its progress at 1, its world not updated meanwhile, then a moment for its preparation to be over
+		static bool WaitUntilPrepared(const SceneLoad& load)
+		{
+			const bool prepared = RunFramesUntil([&load]() { return load.GetProgress() >= 1.0f; });
+			std::this_thread::sleep_for(std::chrono::milliseconds(50));
+			return prepared;
+		}
+
+		World* _world = nullptr;
+	};
+
+	// Prepared in the background, added by the world's next update once ready, not before: nothing left to load
+	TEST_F(SceneLoadTest, AddedByTheWorldOnceReady)
+	{
+		SceneLoad none;
+		EXPECT_FALSE(none.IsLoading());
+		EXPECT_FALSE(none.IsLoaded());
+		EXPECT_EQ(none.GetScene(), nullptr);
+
+		SceneLoad load = _world->LoadScene(CookScene({CookResource(), CookResource()}));
+		EXPECT_TRUE(load.IsLoading());
+		ASSERT_TRUE(WaitUntilPrepared(load));
+		EXPECT_TRUE(load.IsLoading()); // Ready, not added yet: by the world's update
+		EXPECT_FALSE(load.IsLoaded());
+		EXPECT_EQ(load.GetScene(), nullptr);
+		EXPECT_TRUE(_world->GetScenes().Empty());
+		EXPECT_NE(PreloadedComponent::_readThread.load(), Thread::GetCurrentThreadId());
+		EXPECT_EQ(PreloadedComponent::_constructedCount, 0);
+
+		ASSERT_TRUE(UpdateUntil([&load]() { return load.IsLoaded(); }));
+		EXPECT_FALSE(load.IsLoading());
+		EXPECT_FALSE(load.HasFailed());
+		EXPECT_FLOAT_EQ(load.GetProgress(), 1.0f);
+		ASSERT_EQ(_world->GetScenes().Size(), 1u);
+		EXPECT_EQ(load.GetScene(), _world->GetScenes()[0]);
+		EXPECT_EQ(PreloadedComponent::_constructedCount, 2);
+		for (const std::pair<const uint64_t, Entity*>& pair : load.GetScene()->GetEntities())
+		{
+			EXPECT_TRUE(pair.second->GetComponent<PreloadedComponent>()->_loadedWhenConstructed);
+		}
+		EXPECT_EQ(PreloadedResource::_loadedCount, 2); // Nothing loaded by its addition
+	}
+
+	// Its handle ignored: added all the same
+	TEST_F(SceneLoadTest, Ignored)
+	{
+		_world->LoadScene(CookScene({CookResource()}));
+		ASSERT_TRUE(UpdateUntil([this]() { return _world->GetScenes().Size() == 1; }));
+		EXPECT_EQ(PreloadedComponent::_constructedCount, 1);
+	}
+
+	// Added at the start of the world's update: in play, awaked then updated in the frame it is added
+	TEST_F(SceneLoadTest, AwakedAndUpdatedInTheFrameItIsAdded)
+	{
+		_world->Play();
+		SceneLoad load = _world->LoadScene(CookScene({CookResource(), CookResource()}));
+		ASSERT_TRUE(UpdateUntil([&load]() { return load.IsLoaded(); }));
+		EXPECT_EQ(PreloadedComponent::_awakeCount, 2);
+		EXPECT_EQ(PreloadedComponent::_updateCount, 2);
+	}
+
+	// Canceled before its preparation starts: never read, never added
+	TEST_F(SceneLoadTest, CanceledBeforeItStarts)
+	{
+		SoftResourceRef<SceneResource> scene = CookScene({CookResource()});
+		SceneLoad                      load;
+		{
+			BlockedLoadingThreads blocked(_resources);
+			load = _world->LoadScene(scene);
+			load.Cancel();
+			EXPECT_FALSE(load.IsLoading());
+			EXPECT_FALSE(load.HasFailed());
+			_world->Update();
+		}
+		for (int frame = 0; frame < 10; ++frame)
+		{
+			_world->Update();
+			std::this_thread::sleep_for(std::chrono::milliseconds(2));
+		}
+		EXPECT_TRUE(_world->GetScenes().Empty());
+		EXPECT_FALSE(load.IsLoaded());
+		EXPECT_EQ(PreloadedComponent::_readThread.load(), Thread::InvalidId);
+		EXPECT_EQ(PreloadedResource::_loadedCount, 0);
+	}
+
+	// Canceled while it is prepared: neither the cancel nor the world's updates wait for its preparation, dropped by its thread once done
+	TEST_F(SceneLoadTest, CanceledWhilePrepared)
+	{
+		Gate                           started;
+		Gate                           gate;
+		SoftResourceRef<SceneResource> scene = CookGatedScene(3, 0, started, gate);
+		SceneLoad                      load = _world->LoadScene(scene);
+		started.Wait();
+
+		std::atomic<bool> opened = false;
+		std::thread       opener(
+			[&opened, &gate]()
+			{
+				std::this_thread::sleep_for(std::chrono::milliseconds(500));
+				opened = true;
+				gate.Open();
+			});
+		load.Cancel();
+		_world->Update(); // Its preparation kept until it is over: deleting it would wait for it
+		_world->Update();
+		EXPECT_FALSE(opened); // Nothing waited
+		opener.join();
+
+		ASSERT_TRUE(UpdateUntil([]() { return PreloadedComponent::_aliveCount == 0 && PreloadedResource::_aliveCount == 0; }));
+		EXPECT_NE(PreloadedComponent::_deletedThread.load(), Thread::GetCurrentThreadId());
+		EXPECT_TRUE(_world->GetScenes().Empty());
+		EXPECT_FALSE(load.IsLoaded());
+	}
+
+	// A scene that can't be read: failed, never added, not stuck; without a scene, failed at once
+	TEST_F(SceneLoadTest, Failed)
+	{
+		SoftResourceRef<SceneResource> missing;
+		missing.SetUid(UID::GenerateUID());
+		SceneLoad load = _world->LoadScene(missing);
+		ASSERT_TRUE(UpdateUntil([&load]() { return load.HasFailed(); }));
+		EXPECT_FALSE(load.IsLoading());
+		_world->Update();
+		EXPECT_TRUE(load.HasFailed()); // Kept for its handles
+		EXPECT_FALSE(load.IsLoaded());
+		EXPECT_EQ(load.GetScene(), nullptr);
+		EXPECT_TRUE(_world->GetScenes().Empty());
+
+		SceneLoad none = _world->LoadScene(SoftResourceRef<SceneResource>());
+		EXPECT_TRUE(none.HasFailed());
+		EXPECT_FALSE(none.IsLoading());
+	}
+
+	// Its world destroyed while it is prepared: canceled, its preparation waited for, the handle still there
+	TEST_F(SceneLoadTest, WorldDestroyedWhilePrepared)
+	{
+		Gate                           started;
+		Gate                           gate;
+		SoftResourceRef<SceneResource> scene = CookGatedScene(3, 0, started, gate);
+		SceneLoad                      load = _world->LoadScene(scene);
+		started.Wait();
+		std::thread opener(
+			[&gate]()
+			{
+				std::this_thread::sleep_for(std::chrono::milliseconds(50));
+				gate.Open();
+			});
+		DefaultAllocator::GetInstance().Delete(_world);
+		_world = DefaultAllocator::GetInstance().New<World>(); // For TearDown
+		EXPECT_EQ(PreloadedComponent::_aliveCount, 0); // Dropped before the world's destructor returned
+		opener.join();
+		EXPECT_FALSE(load.IsLoading());
+		EXPECT_FALSE(load.IsLoaded());
+		EXPECT_FALSE(load.HasFailed());
+		EXPECT_EQ(load.GetScene(), nullptr);
+	}
+
+	// Each call is a load: the same scene twice, two scenes
+	TEST_F(SceneLoadTest, SameSceneTwice)
+	{
+		SoftResourceRef<SceneResource> scene = CookScene({CookResource()});
+		SceneLoad                      first = _world->LoadScene(scene);
+		SceneLoad                      second = _world->LoadScene(scene);
+		ASSERT_TRUE(UpdateUntil([&first, &second]() { return first.IsLoaded() && second.IsLoaded(); }));
+		EXPECT_NE(first.GetScene(), second.GetScene());
+		EXPECT_EQ(_world->GetScenes().Size(), 2u);
+	}
+
+	// Kept once added: its scene the world's as another one, Cancel doing nothing, destroyed as another one
+	TEST_F(SceneLoadTest, KeptOnceAdded)
+	{
+		SceneLoad load = _world->LoadScene(CookScene({CookResource()}));
+		ASSERT_TRUE(UpdateUntil([&load]() { return load.IsLoaded(); }));
+		SceneLoad copy = load;
+		copy.Cancel();
+		EXPECT_TRUE(load.IsLoaded());
+		ASSERT_EQ(_world->GetScenes().Size(), 1u);
+		EXPECT_EQ(copy.GetScene(), _world->GetScenes()[0]);
+
+		_world->DestroyScene(load.GetScene());
+		EXPECT_TRUE(_world->GetScenes().Empty());
+		EXPECT_TRUE(RunFramesUntil([]() { return PreloadedComponent::_aliveCount == 0; })); // Deleted in the background
+	}
+
+	// Asked for from an update: the update going on, the scene added by a next one
+	TEST_F(SceneLoadTest, FromAnUpdate)
+	{
+		_world->Play();
+		SoftResourceRef<SceneResource> scene = CookScene({CookResource()});
+		SceneLoad                      load;
+		UpdatingComponent*             loader = _world->CreateScene()->CreateEntity("Loader")->AddComponent<UpdatingComponent>();
+		loader->_onUpdate = [this, &scene, &load]()
+		{
+			if (load.IsLoading() == false && load.IsLoaded() == false)
+			{
+				load = _world->LoadScene(scene);
+			}
+		};
+		_world->Update();
+		EXPECT_TRUE(load.IsLoading());
+		ASSERT_TRUE(UpdateUntil([&load]() { return load.IsLoaded(); }));
+		EXPECT_EQ(_world->GetScenes().Size(), 2u);
+	}
+
+	// Several ready in the same frame: all added by its update, in the order asked
+	TEST_F(SceneLoadTest, AddedInTheOrderAsked)
+	{
+		SoftResourceRef<SceneResource> firstScene = CookScene({CookResource(), CookResource()});
+		SoftResourceRef<SceneResource> secondScene = CookScene({CookResource()}); // Before the loads: it checks nothing is loaded
+		SceneLoad                      first = _world->LoadScene(firstScene);
+		SceneLoad                      second = _world->LoadScene(secondScene);
+		ASSERT_TRUE(WaitUntilPrepared(first));
+		ASSERT_TRUE(WaitUntilPrepared(second));
+		EXPECT_TRUE(_world->GetScenes().Empty());
+
+		_world->Update();
+		ASSERT_EQ(_world->GetScenes().Size(), 2u);
+		EXPECT_EQ(_world->GetScenes()[0], first.GetScene());
+		EXPECT_EQ(_world->GetScenes()[1], second.GetScene());
 	}
 }

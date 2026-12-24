@@ -2,6 +2,7 @@
 #include "HodEngine/Game/Export.hpp"
 
 #include "HodEngine/Game/Entity.hpp"
+#include "HodEngine/Game/SceneLoad.hpp"
 #include "HodEngine/Game/WorldTime.hpp"
 
 #include "HodEngine/Core/Vector.hpp"
@@ -13,7 +14,9 @@
 #include <HodEngine/GameSystems/Job/MemberFunctionJob.hpp>
 
 #include <HodEngine/Core/Time/SystemTime.hpp>
+#include <HodEngine/Core/UID.hpp>
 #include <HodEngine/Core/Weakable/WeakPtr.hpp>
+#include <HodEngine/GameSystems/Resource/SoftResourceRef.hpp>
 
 namespace hod::inline math { struct Color; class Vector2; }
 
@@ -21,6 +24,8 @@ namespace hod::inline game
 {
 	class Component;
 	class Scene;
+	class ScenePreload;
+	class SceneResource;
 	class WorldSystem;
 	struct WorldSystemType;
 
@@ -78,6 +83,13 @@ namespace hod::inline game
 		/// data; at once without a scheduler), waited for by the world's destruction. From an update (its own scene's included): handed over
 		/// at the end of the frame
 		void						DestroyScene(Scene* scene);
+
+		/// @brief Prepared in the background (as by a ScenePreload, its own), then added by the world itself (see AddScene) at the start of its
+		/// next update once ready: before the updates (in play, its hooks then its first update in that frame), several ready in the order
+		/// asked. Each call is a load (the same scene twice: two scenes). The SceneLoad follows it, or is ignored. Its destruction cancels its
+		/// loads and waits for their preparations; Clone doesn't copy them. A ScenePreload of one's own instead for what decides the moment
+		/// it is added (a loading screen waiting for a key)
+		SceneLoad					LoadScene(const SoftResourceRef<SceneResource>& scene);
 
 		/// @brief Its entities constructed and activated at once (in play: awaked, enabled, started), as one batch, then updated each
 		/// frame; owned by the world until removed. A scene can be loaded before (deserialized, prepared), nothing of it constructed
@@ -150,6 +162,18 @@ namespace hod::inline game
 		/// @brief Until the scenes destroyed are deleted (a job not started run by this thread)
 		void						WaitForSceneDeletions();
 
+		/// @brief A scene being loaded (see LoadScene)
+		struct PendingLoad
+		{
+			ScenePreload*	_preload = nullptr; // Its own
+			SceneLoad		_load;
+			UID				_uid;
+		};
+		/// @brief The scenes loaded added, at the start of its update; the canceled ones deleted once their preparation is over
+		void						AddLoadedScenes();
+		/// @brief Its loads canceled, their preparations waited for (see Clear)
+		void						CancelSceneLoads();
+
 		void						AddSystem(const WorldSystemType& type);
 		void						RemoveSystem(const WorldSystemType& type);
 
@@ -176,6 +200,7 @@ namespace hod::inline game
 		bool						_updating = false;
 		Vector<Scene*>				_scenesToDelete; // Destroyed during an update
 		Vector<DeleteSceneJob*>		_sceneDeletions; // Pushed (see DeleteInBackground), deleted once over
+		Vector<PendingLoad>			_sceneLoads; // In the order asked
 
 		WorldTime					_time;
 		uint64_t					_changeTick = 1;
