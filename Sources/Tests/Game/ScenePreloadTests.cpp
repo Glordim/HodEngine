@@ -291,7 +291,7 @@ namespace hod::scene_preload_tests
 	{
 		Gate                           started;
 		Gate                           gate;
-		SoftResourceRef<SceneResource> scene = CookGatedScene(4, 3, started, gate); // The last one: the others loaded meanwhile
+		SoftResourceRef<SceneResource> scene = CookGatedScene(4, 3, started, gate); // Wherever it is among the references, whatever the thread loading it
 
 		ScenePreload preload;
 		preload.Start(scene);

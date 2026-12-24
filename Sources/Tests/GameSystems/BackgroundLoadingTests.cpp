@@ -10,6 +10,7 @@
 #include <HodEngine/Core/Thread/Thread.hpp>
 #include <HodEngine/Core/Vector.hpp>
 #include <HodEngine/GameSystems/Resource/Resource.hpp>
+#include <HodEngine/GameSystems/Resource/ResourceLoadProgress.hpp>
 #include <HodEngine/GameSystems/Resource/ResourceManager.hpp>
 #include <HodEngine/GameSystems/Resource/ResourceRef.hpp>
 #include <HodEngine/GameSystems/Resource/SoftResourceRef.hpp>
@@ -468,6 +469,58 @@ namespace hod::background_loading_tests
 		{
 			EXPECT_TRUE(child.IsLoaded()); // Ready with what references it
 		}
+	}
+
+	// Followed by another thread as they arrive, whatever the thread loading each one: one stuck, the others counted (a loading screen)
+	TEST_F(BackgroundLoadingTest, MandatoryReferencesProgress)
+	{
+		Vector<ResourceRef<LoadedResource>> references;
+		references.Resize(5); // The last one without a UID: nothing to load
+		for (uint32_t index = 0; index < 4; ++index)
+		{
+			Document document;
+			Serializer::Serialize(Cook(), document.GetRootNode().AddChild("_uid"));
+			Serializer::Deserialize(references[index], document.GetRootNode()); // As read: not loaded by SetUid
+		}
+		Vector<const ResourceRefBase*> pointers;
+		for (const ResourceRef<LoadedResource>& reference : references)
+		{
+			pointers.PushBack(&reference);
+		}
+
+		Gate      started;
+		Gate      gate;
+		const UID stuck = references[0].GetUid(); // Loaded by the thread loading them, unless a thread of the scheduler takes it first
+		LoadedResource::_onInitialize = [&](LoadedResource& resource)
+		{
+			if (resource.GetUid() == stuck)
+			{
+				started.Open();
+				gate.Wait();
+			}
+		};
+
+		ResourceLoadProgress progress;
+		EXPECT_FLOAT_EQ(progress.Get(), 0.0f); // Nothing asked for
+		std::thread loader([&]() { ResourceRefBase::LoadMandatory(pointers, ResourceRequest::Priority::Preloaded, &progress); });
+		started.Wait();
+		EXPECT_TRUE(RunFramesUntil([&]() { return progress.Get() > 0.75f; })); // 4 of 5: the 3 others, and the one without a UID
+		EXPECT_LT(progress.Get(), 1.0f);
+
+		gate.Open();
+		loader.join();
+		EXPECT_FLOAT_EQ(progress.Get(), 1.0f);
+		for (uint32_t index = 0; index < 4; ++index)
+		{
+			EXPECT_TRUE(references[index].IsLoaded());
+		}
+
+		references.Clear(); // Not kept by the progress once the loading is over
+		ResourceManager::GetInstance()->EndFrame();
+		ResourceManager::GetInstance()->WaitForDeletions();
+		EXPECT_EQ(LoadedResource::_deletedCount, 4);
+		progress.Reset();
+		EXPECT_FLOAT_EQ(progress.Get(), 0.0f);
 	}
 
 	// Resources wanting each other, each loaded by a thread of its own: none waits forever, the reference closing the cycle left out

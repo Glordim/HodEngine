@@ -8,10 +8,10 @@
 #include <HodEngine/Core/UID.hpp>
 #include <HodEngine/Core/Vector.hpp>
 
-#include <atomic>
-
 namespace hod::inline gamesystems
 {
+	class ResourceLoadProgress;
+
 	/// @brief A reference to a resource by its asset's UID (serialized as it): mandatory (ResourceRef) or not (SoftResourceRef).
 	/// Not weak: once resolved, it keeps the resource loaded (as a ResourceHandle does) as long as it references it
 	class HOD_GAME_SYSTEMS_API ResourceRefBase
@@ -33,9 +33,9 @@ namespace hod::inline gamesystems
 		static void CollectMandatory(const ReflectionDescriptor& reflectionDescriptor, void* instance, Vector<const ResourceRefBase*>& references);
 		/// @brief Loads the resources of these references and waits for them: asked for all at once, loaded in their order by this thread and the loading ones
 		/// @param priority Of what isn't loaded by this thread: Preloaded for what is prepared ahead (ScenePreload)
-		/// @param doneCount Counts each one as it is there or can't be, read by another thread meanwhile (a progress)
+		/// @param progress Follows them as they are there, whatever the thread loading each one, read by another thread meanwhile (a loading screen)
 		static void LoadMandatory(const Vector<const ResourceRefBase*>& references, ResourceRequest::Priority priority = ResourceRequest::Priority::Needed,
-		                          std::atomic<uint32_t>* doneCount = nullptr);
+		                          ResourceLoadProgress* progress = nullptr);
 		/// @brief Those of this instance
 		static void LoadMandatory(const ReflectionDescriptor& reflectionDescriptor, void* instance);
 

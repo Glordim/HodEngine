@@ -3,6 +3,7 @@
 
 #include <HodEngine/Core/UID.hpp>
 #include <HodEngine/GameSystems/Job/BackgroundJob.hpp>
+#include <HodEngine/GameSystems/Resource/ResourceLoadProgress.hpp>
 #include <HodEngine/GameSystems/Resource/SoftResourceRef.hpp>
 
 #include <atomic>
@@ -51,7 +52,8 @@ namespace hod::inline game
 		bool  IsReady() const;
 		/// @brief Its scene couldn't be read: missing, an instance of a missing prefab. A reference missing only gives an error, the scene is ready
 		bool  HasFailed() const;
-		/// @brief 0 until its entities are read, then the part of what they reference mandatorily that is there (a prefab with its own), up to 1
+		/// @brief 0 until its entities are read, then the part of what they reference mandatorily that is there or can't be (a prefab with its own),
+		/// whatever the thread loading it, up to 1
 		float GetProgress() const;
 		/// @brief Its job queued or running: being prepared, or canceled while its job runs (dropping what it prepares). Deleting it meanwhile
 		/// waits for its job (World::LoadScene keeps one canceled until then)
@@ -72,8 +74,6 @@ namespace hod::inline game
 			Ready,     // _scene there
 			Failed,
 		};
-
-		static constexpr uint32_t UnknownCount = 0xFFFFFFFF;
 
 		/// @brief Its preparation, on a thread of the BackgroundScheduler, or on the one waiting for it
 		class HOD_GAME_API PrepareJob : public BackgroundJob
@@ -102,7 +102,6 @@ namespace hod::inline game
 		UID                   _uid;                         // Set before its job is pushed, never while it runs
 		std::atomic<State>    _state = State::Idle;         // Changed by both threads, each step decided by compare and swap
 		Scene*                _scene = nullptr;             // Ready: published by _state
-		std::atomic<uint32_t> _referenceCount = UnknownCount; // Its mandatory references, once its entities are read
-		std::atomic<uint32_t> _doneCount = 0;               // Among them, there or failed
+		ResourceLoadProgress  _progress;                    // Of its mandatory references, once its entities are read
 	};
 }

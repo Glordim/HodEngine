@@ -4,7 +4,6 @@
 #include "HodEngine/Game/Scene.hpp"
 #include "HodEngine/Game/SceneResource.hpp"
 
-#include <HodEngine/Core/Math.hpp>
 #include <HodEngine/Core/Memory/DefaultAllocator.hpp>
 #include <HodEngine/Core/Output/OutputService.hpp>
 #include <HodEngine/GameSystems/Job/BackgroundScheduler.hpp>
@@ -46,8 +45,7 @@ namespace hod::inline game
 		WaitForJob(); // A preparation canceled may still be going on: it uses _uid
 
 		_uid = uid;
-		_referenceCount = UnknownCount;
-		_doneCount = 0;
+		_progress.Reset();
 		if (uid == UID::INVALID_UID)
 		{
 			OUTPUT_ERROR("ScenePreload::Start: no scene");
@@ -114,12 +112,11 @@ namespace hod::inline game
 		{
 			return 1.0f;
 		}
-		const uint32_t referenceCount = _referenceCount;
-		if ((state != State::Preparing && state != State::Canceled) || referenceCount == UnknownCount)
+		if (state != State::Preparing && state != State::Canceled)
 		{
 			return 0.0f;
 		}
-		return (referenceCount == 0) ? 1.0f : Min(static_cast<float>(_doneCount) / static_cast<float>(referenceCount), 1.0f);
+		return _progress.Get();
 	}
 
 	/// @brief
@@ -202,17 +199,13 @@ namespace hod::inline game
 					{
 						scene = resource->CreateScene(references);
 						failed = (scene == nullptr);
-						if (scene != nullptr)
-						{
-							_referenceCount = references.Size();
-						}
 						step = Step::LoadReferences;
 					}
 					break;
 
 					case Step::LoadReferences:
 					{
-						ResourceRefBase::LoadMandatory(references, ResourceRequest::Priority::Preloaded, &_doneCount);
+						ResourceRefBase::LoadMandatory(references, ResourceRequest::Priority::Preloaded, &_progress);
 						resource = nullptr; // The scene read, its file isn't needed anymore
 						step = Step::Done;
 					}

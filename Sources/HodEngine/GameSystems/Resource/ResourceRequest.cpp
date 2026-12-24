@@ -23,6 +23,18 @@ namespace hod::inline gamesystems
 
 	/// @brief
 	/// @return
+	bool ResourceRequest::IsLoading() const
+	{
+		if (_resource == nullptr)
+		{
+			return false;
+		}
+		const Resource::State state = _resource->_state;
+		return state == Resource::State::Queued || state == Resource::State::Loading;
+	}
+
+	/// @brief
+	/// @return
 	bool ResourceRequest::IsLoaded() const
 	{
 		return _resource != nullptr && _resource->_state == Resource::State::Loaded;

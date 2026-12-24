@@ -28,6 +28,8 @@ namespace hod::inline gamesystems
 
 		/// @brief Its loading not started, by any thread
 		bool IsQueued() const;
+		/// @brief Asked for and not there yet: queued or being loaded
+		bool IsLoading() const;
 		bool IsLoaded() const;
 		/// @brief It couldn't be loaded, or it was canceled (ResourceManager::CancelLoads)
 		bool HasFailed() const;

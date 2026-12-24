@@ -2,6 +2,7 @@
 #include "HodEngine/GameSystems/Resource/ResourceRef.hpp"
 
 #include "HodEngine/GameSystems/Resource/Resource.hpp"
+#include "HodEngine/GameSystems/Resource/ResourceLoadProgress.hpp"
 #include "HodEngine/GameSystems/Resource/ResourceManager.hpp"
 
 #include <HodEngine/Core/Reflection/Properties/ReflectionPropertyArray.hpp>
@@ -97,49 +98,48 @@ namespace hod::inline gamesystems
 	/// @brief
 	/// @param references
 	/// @param priority
-	/// @param doneCount
-	void ResourceRefBase::LoadMandatory(const Vector<const ResourceRefBase*>& references, ResourceRequest::Priority priority, std::atomic<uint32_t>* doneCount)
+	/// @param progress
+	void ResourceRefBase::LoadMandatory(const Vector<const ResourceRefBase*>& references, ResourceRequest::Priority priority, ResourceLoadProgress* progress)
 	{
-		if (references.Empty())
+		if (progress != nullptr)
 		{
-			return;
-		}
-
-		// All asked for but the first one, which this thread loads
-		for (uint32_t index = 1; index < references.Size(); ++index)
-		{
-			references[index]->Request(priority);
-		}
-		references[0]->GetResource();
-
-		Vector<bool> done;
-		done.Resize(references.Size(), false);
-		auto setDone = [&done, doneCount](uint32_t index)
-		{
-			done[index] = true;
-			if (doneCount != nullptr)
+			// All asked for, the first one too, then followed through their requests: whatever the thread loading each one, even while this one
+			// loads another
+			Vector<ResourceRequest> requests;
+			requests.Reserve(references.Size());
+			for (const ResourceRefBase* reference : references)
 			{
-				doneCount->fetch_add(1, std::memory_order_relaxed);
+				reference->Request(priority);
+				requests.PushBack(reference->_request);
 			}
-		};
-		setDone(0);
+			progress->Track(std::move(requests));
+		}
+		else if (references.Empty() == false)
+		{
+			// All asked for but the first one, which this thread loads at once: no job pushed for it
+			for (uint32_t index = 1; index < references.Size(); ++index)
+			{
+				references[index]->Request(priority);
+			}
+			references[0]->GetResource();
+		}
 
 		// What no thread has started, by this one, then what the others are loading
-		for (uint32_t index = 1; index < references.Size(); ++index)
+		for (const ResourceRefBase* reference : references)
 		{
-			if (references[index]->_request.IsQueued())
+			if (reference->_request.IsQueued())
 			{
-				references[index]->WaitForRequest();
-				setDone(index);
+				reference->WaitForRequest();
 			}
 		}
-		for (uint32_t index = 1; index < references.Size(); ++index)
+		for (const ResourceRefBase* reference : references)
 		{
-			if (done[index] == false)
-			{
-				references[index]->WaitForRequest();
-				setDone(index);
-			}
+			reference->WaitForRequest();
+		}
+
+		if (progress != nullptr)
+		{
+			progress->Finish();
 		}
 	}
 
