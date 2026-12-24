@@ -16,13 +16,16 @@
 #include <HodEngine/Game/SceneLoad.hpp>
 #include <HodEngine/Game/ScenePreload.hpp>
 #include <HodEngine/Game/SceneResource.hpp>
+#include <HodEngine/Game/StartupSettings.hpp>
 #include <HodEngine/Game/World.hpp>
+#include <HodEngine/GameSystems/ProjectSettings/ProjectSettingsManager.hpp>
 #include <HodEngine/GameSystems/Resource/ResourceRef.hpp>
 #include <HodEngine/GameSystems/Resource/SoftResourceRef.hpp>
 
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <filesystem>
 #include <functional>
 #include <mutex>
 #include <thread>
@@ -779,5 +782,49 @@ namespace hod::scene_preload_tests
 		ASSERT_EQ(_world->GetScenes().Size(), 2u);
 		EXPECT_EQ(_world->GetScenes()[0], first.GetScene());
 		EXPECT_EQ(_world->GetScenes()[1], second.GetScene());
+	}
+
+	// The application's start (Application::InitWorld): the scene of its StartupSettings, read from their file without loading it, loaded by its world
+	TEST_F(SceneLoadTest, StartupScene)
+	{
+		/// @brief Where the settings are saved, gone with the manager at the end
+		struct SettingsDirectory
+		{
+			~SettingsDirectory()
+			{
+				ProjectSettingsManager::DestroyInstance();
+				std::filesystem::remove_all(_path.GetString().CStr());
+			}
+
+			Path _path = FileSystem::GetTemporaryPath() / ("HodStartupSettings_" + UID::GenerateUID().ToString());
+		};
+
+		SoftResourceRef<SceneResource> scene = CookScene({CookResource()});
+		SettingsDirectory              directory;
+		{
+			ProjectSettingsManager::CreateInstance()->Load(directory._path); // No file yet
+			StartupSettings* settings = ProjectSettingsManager::GetInstance()->Register<StartupSettings>();
+			EXPECT_FALSE(settings->_scene.GetUid().IsValid());
+			settings->_scene.SetUid(scene.GetUid()); // As the editor
+			EXPECT_TRUE(ProjectSettingsManager::GetInstance()->Save(*settings));
+			ProjectSettingsManager::DestroyInstance();
+		}
+
+		// As the application: the settings loaded, then registered by Game's runtime module (read from their file then)
+		ProjectSettingsManager::CreateInstance()->Load(directory._path);
+		ProjectSettingsManager::GetInstance()->Register<StartupSettings>();
+		const StartupSettings* settings = StartupSettings::Get();
+		ASSERT_NE(settings, nullptr);
+		EXPECT_EQ(settings->_scene.GetUid(), scene.GetUid());
+		EXPECT_FALSE(settings->_scene.IsLoaded());
+		EXPECT_FALSE(settings->_scene.IsLoading());
+		EXPECT_EQ(PreloadedComponent::_aliveCount, 0); // Not read
+
+		_world->Play(); // Before its scene, as InitWorld
+		SceneLoad load = _world->LoadScene(settings->_scene);
+		ASSERT_TRUE(UpdateUntil([&load]() { return load.IsLoaded(); }));
+		EXPECT_EQ(PreloadedComponent::_awakeCount, 1);
+		EXPECT_EQ(PreloadedComponent::_updateCount, 1);
+		EXPECT_FALSE(settings->_scene.IsLoaded()); // Its resource not kept by the settings for the whole game
 	}
 }

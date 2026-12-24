@@ -45,6 +45,7 @@
 #include "HodEngine/Editor/Importer/ImportJob.hpp"
 #include "HodEngine/Editor/RecentProjects.hpp"
 #include "HodEngine/Game/Scene.hpp"
+#include "HodEngine/Game/StartupSettings.hpp"
 
 #include "HodEngine/Core/Serialization/Serializer.hpp"
 
@@ -1446,6 +1447,20 @@ namespace hod::inline editor
 	/// @brief
 	void Editor::Build(BuildPlatform buildPlatform)
 	{
+		// The application starts on it (Application::InitWorld): refused here rather than once launched
+		const StartupSettings* startupSettings = StartupSettings::Get();
+		const UID              startupScene = (startupSettings != nullptr) ? startupSettings->_scene.GetUid() : UID::INVALID_UID;
+		if (startupScene.IsValid() == false)
+		{
+			OUTPUT_ERROR("Build error : no startup scene, set one in Edit > Project Settings (StartupSettings) or with \"Set as startup scene\" in the asset browser");
+			return;
+		}
+		if (AssetDatabase::GetInstance()->Find(startupScene) == nullptr)
+		{
+			OUTPUT_ERROR("Build error : the startup scene {} isn't in the project anymore, set another one", startupScene.ToString());
+			return;
+		}
+
 		Path buildDir = Project::GetInstance()->GetBuildDirPath();
 		FileSystem::GetInstance()->CreateDirectories(buildDir);
 
@@ -1475,9 +1490,6 @@ namespace hod::inline editor
 				return;
 			}
 		}
-
-		// bootInfo._startupScene = Project::GetInstance()->GetStartupScene();
-		// bootInfo._gameModule   = Project::GetInstance()->GetName();
 
 		Path dataDirPath = buildDir / "Datas";
 		FileSystem::GetInstance()->CreateDirectories(dataDirPath);

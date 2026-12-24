@@ -12,6 +12,8 @@
 #include "HodEngine/Editor/SharedWindows/AssetBrowserWindow.hpp"
 
 #include <HodEngine/Game/SceneResource.hpp>
+#include <HodEngine/Game/StartupSettings.hpp>
+#include <HodEngine/GameSystems/ProjectSettings/ProjectSettingsManager.hpp>
 
 #include <HodEngine/Core/Memory/DefaultAllocator.hpp>
 #include <HodEngine/Core/UID.hpp>
@@ -70,7 +72,7 @@ namespace hod::inline editor
 				},
 		});
 
-		// "Set as startup scene" of the project
+		// "Set as startup scene" of the project (StartupSettings)
 		editorRegistrar.RegisterContextualMenuAction({
 			.path = "Set as startup scene",
 			.group = "",
@@ -91,9 +93,11 @@ namespace hod::inline editor
 				+[](const AssetBrowserWindow::Context& context)
 				{
 					AssetDatabase::FileSystemMapping* asset = AssetDatabase::GetInstance()->FindFileSystemMappingFromPath(context.selectedItems[0]);
-					if (asset != nullptr && asset->_asset != nullptr)
+					StartupSettings*                  startupSettings = ProjectSettingsManager::GetInstance()->Get<StartupSettings>();
+					if (asset != nullptr && asset->_asset != nullptr && startupSettings != nullptr)
 					{
-						Project::GetInstance()->SetStartupScene(asset->_asset);
+						startupSettings->_scene.SetUid(asset->_asset->GetUid());
+						Project::GetInstance()->SaveProjectSettings(*startupSettings);
 					}
 				},
 		});

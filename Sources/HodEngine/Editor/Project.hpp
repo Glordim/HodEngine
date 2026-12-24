@@ -10,16 +10,16 @@
 #include <HodEngine/Core/Output/OutputService.hpp>
 #include <HodEngine/Core/Reflection/ReflectionMacros.hpp>
 #include <HodEngine/Core/Singleton.hpp>
-#include <HodEngine/Core/UID.hpp>
 
 #include "HodEngine/Editor/Plugins/PluginGraph.hpp"
 
-#include <memory>
+namespace hod::inline gamesystems
+{
+	class ProjectSettings;
+}
 
 namespace hod::inline editor
 {
-	class Asset;
-
 	/// @brief
 	class HOD_EDITOR_API Project
 	{
@@ -60,8 +60,10 @@ namespace hod::inline editor
 		bool Load();
 		bool Save();
 
-		void       SetStartupScene(std::shared_ptr<Asset> asset);
-		const UID& GetStartupScene() const;
+		/// @brief Saved in its file of the project (see ProjectSettingsManager::Save), checked out first if the version control needs it: by the Project
+		/// Settings window, by what sets one (the asset browser's "Set as startup scene")
+		/// @return false (with an error) if it can't be written
+		bool SaveProjectSettings(const ProjectSettings& settings) const;
 
 		const String GetName() const;
 
@@ -138,7 +140,6 @@ namespace hod::inline editor
 		Path _codeDirPath;
 
 		String _name;
-		UID    _startupScene;
 
 		Vector<String> _disabledPlugins; // Names of the plugins the project doesn't use (see PluginGraph::Resolve)
 		PluginGraph    _pluginGraph;

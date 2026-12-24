@@ -1,6 +1,8 @@
 #pragma once
 #include "HodEngine/Application/Export.hpp"
 
+#include <HodEngine/Game/SceneLoad.hpp>
+
 #if defined(PLATFORM_ANDROID)
 struct AAssetManager;
 #endif
@@ -51,14 +53,19 @@ namespace hod::inline application
 		bool InitModules();
 		bool TerminateModules();
 
-		// Its world, the startup scene added (the runtime modules started already)
+		// Its world, playing, its startup scene (StartupSettings) loading, added by the world's update once ready (the runtime modules started already)
 		bool InitWorld();
 		bool TerminateWorld();
+
+		/// @brief By the loop, each frame
+		/// @return false once the startup scene couldn't be loaded (an error given): nothing to run, the loop stops and the application fails
+		bool CheckStartupScene() const;
 
 	protected:
 		bool _shouldQuit = false;
 
-		World*	_world = nullptr;
+		World*    _world = nullptr;
+		SceneLoad _startupScene; // See InitWorld
 
 		ModuleHost*        _runtimeModuleHost = nullptr;
 	};

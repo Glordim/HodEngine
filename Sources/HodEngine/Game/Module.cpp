@@ -6,6 +6,7 @@
 #include "HodEngine/Game/Components/NodeComponent.hpp"
 #include "HodEngine/Game/DataStruct/DataStructFactory.hpp"
 #include "HodEngine/Game/GameRegistrar.hpp"
+#include "HodEngine/Game/StartupSettings.hpp"
 #include "HodEngine/Game/TimeSettings.hpp"
 
 #include <HodEngine/GameSystems/GameSystemsRegistrar.hpp>
@@ -33,7 +34,9 @@ namespace hod::inline game
 		gameRegistrar.RegisterComponent<NodeComponent>();
 		gameRegistrar.RegisterComponent<Node2dComponent>();
 
-		GameSystemsRegistrar(registration).RegisterProjectSettings<TimeSettings>();
+		GameSystemsRegistrar gameSystemsRegistrar(registration);
+		gameSystemsRegistrar.RegisterProjectSettings<TimeSettings>();
+		gameSystemsRegistrar.RegisterProjectSettings<StartupSettings>();
 		return true;
 	}
 }

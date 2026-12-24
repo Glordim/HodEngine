@@ -19,11 +19,7 @@
 #include <HodEngine/Core/Serialization/Serializer.hpp>
 #include <HodEngine/Core/Thread/Thread.hpp>
 
-#include <HodEngine/GameSystems/Resource/Resource.hpp>
-#include <HodEngine/GameSystems/Resource/ResourceManager.hpp>
-
-#include <HodEngine/Game/Scene.hpp>
-#include <HodEngine/Game/SceneResource.hpp>
+#include <HodEngine/Game/StartupSettings.hpp>
 #include <HodEngine/Game/World.hpp>
 
 #if defined(HOD_APPLICATION_STATIC)
@@ -107,8 +103,9 @@ namespace hod::inline application
 		return true;
 	}
 
-	/// @brief The world, its startup scene added and activated, the resources read from Datas
-	/// @return false if the startup scene couldn't be loaded
+	/// @brief The world, playing, the resources read from Datas: its startup scene (StartupSettings) loaded in the background, added by the world's update
+	/// once ready (World::LoadScene), the loop going on meanwhile (the window responsive, its first frames empty)
+	/// @return false without a startup scene
 	bool Application::InitWorld()
 	{
 #if defined(HOD_APPLICATION_STATIC)
@@ -123,23 +120,17 @@ namespace hod::inline application
 
 		ResourceManager::GetInstance()->SetResourceDirectory(buildPath / "Datas");
 
-		UID startupSceneUID(5697855804628231253ull, 12087004502242050213ull);// = GameInfo::GetStartupScene();
-		ResourceHandle<SceneResource> sceneResource = ResourceManager::GetInstance()->GetResource<SceneResource>(startupSceneUID);
-		if (sceneResource == nullptr)
+		const StartupSettings* startupSettings = StartupSettings::Get();
+		if (startupSettings == nullptr || startupSettings->_scene.GetUid().IsValid() == false)
 		{
-			return false;
-		}
-
-		Scene* startupScene = sceneResource->CreateScene();
-		if (startupScene == nullptr)
-		{
+			OUTPUT_ERROR("No startup scene: set one in the project settings (StartupSettings)");
 			return false;
 		}
 
 		_world = DefaultAllocator::GetInstance().New<World>();
 		_world->Init();
 		_world->Play(); // Before its scene: started as it is added
-		_world->AddScene(startupScene);
+		_startupScene = _world->LoadScene(startupSettings->_scene);
 #endif
 		return true;
 	}
@@ -150,6 +141,19 @@ namespace hod::inline application
 	{
 		DefaultAllocator::GetInstance().Delete(_world);
 		_world = nullptr;
+		_startupScene = SceneLoad();
+		return true;
+	}
+
+	/// @brief
+	/// @return
+	bool Application::CheckStartupScene() const
+	{
+		if (_startupScene.HasFailed()) // World::LoadScene said why
+		{
+			OUTPUT_ERROR("The startup scene couldn't be loaded: the application stops");
+			return false;
+		}
 		return true;
 	}
 
@@ -170,12 +174,19 @@ namespace hod::inline application
 
 		ResourceManager::GetInstance()->StartDeferringDeletions(); // See GraphicApplication::RunGraphicLoop
 
+		bool                  result = true;
 		SystemTime::TimeStamp last = SystemTime::Now();
 		while (_shouldQuit == false)
 		{
 			JobScheduler::GetInstance()->CleanupCompleted();
 			frameSequencer->EnqueueAndWaitJobs();
 			ResourceManager::GetInstance()->EndFrame();
+
+			if (CheckStartupScene() == false)
+			{
+				result = false;
+				break;
+			}
 
 			SystemTime::TimeStamp now = SystemTime::Now();
 			double                elapsedTime = SystemTime::ElapsedTimeInMilliseconds(last, now);
@@ -190,7 +201,7 @@ namespace hod::inline application
 
 		ResourceManager::GetInstance()->StopDeferringDeletions();
 
-		return true;
+		return result;
 	}
 
 	/// @brief

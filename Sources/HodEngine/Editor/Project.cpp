@@ -49,7 +49,6 @@ namespace hod::inline editor
 	DESCRIBE_REFLECTED_CLASS(Project)
 	{
 		HOD_PROPERTY(_name);
-		HOD_PROPERTY(_startupScene);
 		HOD_PROPERTY(_disabledPlugins);
 	}
 
@@ -602,18 +601,19 @@ namespace hod::inline editor
 	}
 
 	/// @brief
-	/// @param asset
-	void Project::SetStartupScene(std::shared_ptr<Asset> asset)
-	{
-		_startupScene = asset->GetUid();
-		Save();
-	}
-
-	/// @brief
+	/// @param settings
 	/// @return
-	const UID& Project::GetStartupScene() const
+	bool Project::SaveProjectSettings(const ProjectSettings& settings) const
 	{
-		return _startupScene;
+		const ProjectSettingsManager& projectSettingsManager = *ProjectSettingsManager::GetInstance();
+		const Path                    path = ProjectSettingsManager::GetFilePath(projectSettingsManager.GetDirectory(), settings.GetReflectionDescriptorV());
+		String                        error;
+		if (VersionControl::GetInstance() != nullptr && VersionControl::GetInstance()->PrepareWrite(ArrayView<Path>(&path, 1), &error) == false)
+		{
+			OUTPUT_ERROR("Can't save {}: {}", path, error);
+			return false;
+		}
+		return projectSettingsManager.Save(settings);
 	}
 
 	/// @brief
