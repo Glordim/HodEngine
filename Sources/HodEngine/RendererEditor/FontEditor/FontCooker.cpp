@@ -1,5 +1,6 @@
 #include "HodEngine/RendererEditor/Pch.hpp"
 #include "HodEngine/Core/Stream/Stream.hpp"
+#include "HodEngine/Core/Output/OutputService.hpp"
 #include "HodEngine/RendererEditor/FontEditor/FontCooker.hpp"
 
 #include "HodEngine/Editor/Asset.hpp"
@@ -84,6 +85,7 @@ namespace hod::inline editor
 		AssetContainer assetContainer;
 		if (assetContainer.Load(asset.GetPath()) == false)
 		{
+			OUTPUT_ERROR("FontCooker: can't load the asset");
 			return false;
 		}
 

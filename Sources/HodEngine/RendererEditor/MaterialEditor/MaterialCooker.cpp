@@ -93,6 +93,7 @@ namespace hod::inline editor
 		AssetContainer assetContainer;
 		if (assetContainer.Load(asset.GetPath()) == false)
 		{
+			OUTPUT_ERROR("MaterialCooker: can't load the asset");
 			return false;
 		}
 

@@ -49,6 +49,7 @@ namespace hod::inline editor
 		const uint32_t mipLevelCount = textureSettings._generateMipmap ? rhi::Texture::ComputeMipLevelCount(width, height) : 1;
 		if (mipLevelCount == 0)
 		{
+			OUTPUT_ERROR("TextureCooker: no mip level for a {}x{} texture", width, height);
 			return 0;
 		}
 
@@ -86,6 +87,7 @@ namespace hod::inline editor
 		AssetContainer assetContainer;
 		if (assetContainer.Load(asset.GetPath()) == false)
 		{
+			OUTPUT_ERROR("TextureCooker: can't load the asset");
 			return false;
 		}
 
@@ -99,9 +101,17 @@ namespace hod::inline editor
 			documentWriter.Write(debugDocument, outDebugStream);
 		}
 
+		const AssetContainer::DataBlockInfo* infoDataBlock = assetContainer.FindDataBlock("Info");
+		const AssetContainer::DataBlockInfo* pixelsDataBlock = assetContainer.FindDataBlock("Pixels");
+		if (infoDataBlock == nullptr || pixelsDataBlock == nullptr)
+		{
+			OUTPUT_ERROR("TextureCooker: missing '{}' data block", infoDataBlock == nullptr ? "Info" : "Pixels");
+			return false;
+		}
+
 		uint16_t width = 0;
 		uint16_t height = 0;
-		Stream* inInfoStream = assetContainer.FindDataBlock("Info")->_stream;
+		Stream* inInfoStream = infoDataBlock->_stream;
 		inInfoStream->Read(&width, sizeof(width));
 		inInfoStream->Read(&height, sizeof(height));
 
@@ -117,7 +127,7 @@ namespace hod::inline editor
 			}
 		}
 
-		Stream*  inPixelStream = assetContainer.FindDataBlock("Pixels")->_stream;
+		Stream*  inPixelStream = pixelsDataBlock->_stream;
 		uint32_t pixelsSize = width * height * 4;
 		uint8_t* pixels = DefaultAllocator::GetInstance().Allocate<uint8_t>(pixelsSize);
 		if (inPixelStream->Read(pixels, pixelsSize) != pixelsSize)

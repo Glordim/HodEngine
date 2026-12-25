@@ -15,6 +15,7 @@ namespace hod::inline editor
 		AssetContainer assetContainer;
 		if (assetContainer.Load(asset.GetPath()) == false)
 		{
+			OUTPUT_ERROR("DataItemCooker: can't load the asset");
 			return false;
 		}
 

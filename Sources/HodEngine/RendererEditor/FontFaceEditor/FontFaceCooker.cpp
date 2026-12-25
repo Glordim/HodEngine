@@ -1,5 +1,6 @@
 #include "HodEngine/RendererEditor/Pch.hpp"
 #include "HodEngine/Core/Stream/CompressionStream.hpp"
+#include "HodEngine/Core/Output/OutputService.hpp"
 #include "HodEngine/Core/Stream/Stream.hpp"
 #include "HodEngine/RendererEditor/FontFaceEditor/FontFaceCooker.hpp"
 
@@ -35,12 +36,14 @@ namespace hod::inline editor
 		AssetContainer assetContainer;
 		if (assetContainer.Load(asset.GetPath()) == false)
 		{
+			OUTPUT_ERROR("FontFaceCooker: can't load the asset");
 			return false;
 		}
 
 		const AssetContainer::DataBlockInfo* ttfDataBlock = assetContainer.FindDataBlock("ttf");
 		if (ttfDataBlock == nullptr)
 		{
+			OUTPUT_ERROR("FontFaceCooker: missing 'ttf' data block");
 			return false;
 		}
 		CompressionStream& ttfInStream = static_cast<CompressionStream&>(*ttfDataBlock->_stream);
@@ -48,6 +51,7 @@ namespace hod::inline editor
 		ttf.Resize(ttfDataBlock->_uncompressedSize);
 		if (ttfInStream.Read(ttf.Data(), ttf.Size()) != ttf.Size())
 		{
+			OUTPUT_ERROR("FontFaceCooker: can't read 'ttf' data block");
 			return false;
 		}
 
@@ -70,6 +74,7 @@ namespace hod::inline editor
 		Stream& ttfOutStream = AddDataBlockStream("ttf", true, std::to_underlying(Platform::All), std::to_underlying(Config::All), std::to_underlying(ResourceVariant::Language::All));
 		if (ttfOutStream.Write(ttf.Data(), ttf.Size()) != ttf.Size())
 		{
+			OUTPUT_ERROR("FontFaceCooker: unable to write 'ttf' data block");
 			return false;
 		}
 

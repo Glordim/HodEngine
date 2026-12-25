@@ -1,5 +1,6 @@
 #include "HodEngine/GameEditor/Pch.hpp"
 #include "HodEngine/GameEditor/SceneEditor/SceneCooker.hpp"
+#include "HodEngine/Core/Output/OutputService.hpp"
 
 #include "HodEngine/Editor/Asset.hpp"
 #include "HodEngine/Editor/AssetContainer.hpp"
@@ -17,12 +18,14 @@ namespace hod::inline editor
 		AssetContainer assetContainer;
 		if (assetContainer.Load(asset.GetPath()) == false)
 		{
+			OUTPUT_ERROR("SceneCooker: can't load the asset");
 			return false;
 		}
 
 		const AssetContainer::DataBlockInfo* entitiesDataBlock = assetContainer.FindDataBlock("Entities");
 		if (entitiesDataBlock == nullptr)
 		{
+			OUTPUT_ERROR("SceneCooker: missing 'Entities' data block");
 			return false;
 		}
 
@@ -30,6 +33,7 @@ namespace hod::inline editor
 		DocumentReaderJson documentReader;
 		if (documentReader.Read(document, *entitiesDataBlock->_stream) == false)
 		{
+			OUTPUT_ERROR("SceneCooker: can't read 'Entities' data block");
 			return false;
 		}
 		
@@ -37,6 +41,7 @@ namespace hod::inline editor
 		DocumentWriterJson documentWriter;
 		if (documentWriter.Write(document, entitiesStream) == false)
 		{
+			OUTPUT_ERROR("SceneCooker: unable to write 'Entities' data block");
 			return false;
 		}
 		return true;

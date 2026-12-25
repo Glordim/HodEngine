@@ -1,5 +1,6 @@
 #include "HodEngine/RendererEditor/Pch.hpp"
 #include "HodEngine/RendererEditor/MaterialInstanceEditor/MaterialInstanceCooker.hpp"
+#include "HodEngine/Core/Output/OutputService.hpp"
 
 #include "HodEngine/Editor/Asset.hpp"
 #include "HodEngine/Editor/AssetContainer.hpp"
@@ -18,12 +19,14 @@ namespace hod::inline editor
 		AssetContainer assetContainer;
 		if (assetContainer.Load(asset.GetPath()) == false)
 		{
+			OUTPUT_ERROR("MaterialInstanceCooker: can't load the asset");
 			return false;
 		}
 
 		const AssetContainer::DataBlockInfo* settingsDataBlock = assetContainer.FindDataBlock("Settings");
 		if (settingsDataBlock == nullptr)
 		{
+			OUTPUT_ERROR("MaterialInstanceCooker: missing 'Settings' data block");
 			return false;
 		}
 
@@ -31,6 +34,7 @@ namespace hod::inline editor
 		DocumentReaderJson documentReader;
 		if (documentReader.Read(document, *settingsDataBlock->_stream) == false)
 		{
+			OUTPUT_ERROR("MaterialInstanceCooker: can't read 'Settings' data block");
 			return false;
 		}
 
@@ -38,6 +42,7 @@ namespace hod::inline editor
 		DocumentWriterJson documentWriter;
 		if (documentWriter.Write(document, settingsStream) == false)
 		{
+			OUTPUT_ERROR("MaterialInstanceCooker: unable to write 'Settings' data block");
 			return false;
 		}
 		return true;

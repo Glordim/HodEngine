@@ -29,12 +29,14 @@ namespace hod::inline editor
 		AssetContainer assetContainer;
 		if (assetContainer.Load(asset.GetPath()) == false)
 		{
+			OUTPUT_ERROR("AudioCooker: can't load the asset");
 			return false;
 		}
 
 		const AssetContainer::DataBlockInfo* infoDataBlock = assetContainer.FindDataBlock("Info");
 		if (infoDataBlock == nullptr)
 		{
+			OUTPUT_ERROR("AudioCooker: missing 'Info' data block");
 			return false;
 		}
 		Stream& infoInStream = *infoDataBlock->_stream;
@@ -57,6 +59,7 @@ namespace hod::inline editor
 		const AssetContainer::DataBlockInfo* pcmDataBlock = assetContainer.FindDataBlock("Pcm");
 		if (pcmDataBlock == nullptr)
 		{
+			OUTPUT_ERROR("AudioCooker: missing 'Pcm' data block");
 			return false;
 		}
 		Stream& pcmInStream = *pcmDataBlock->_stream;
