@@ -644,11 +644,11 @@ namespace hod::inline editor
 		const char*                      platformName = ApplicationBuild::GetPlatformName(platform);
 		std::string                      building = fmt::format("Building the application for {}...", platformName);
 		std::string                      failed = fmt::format("The application for {} isn't built", platformName);
-		std::string                      succeeded = (platform == ApplicationBuild::Platform::Android)
-		                                                 ? fmt::format("Android Studio project made in {}", _applicationBuild->GetOutputPath())
-		                                                 : fmt::format("Built in {}", _applicationBuild->GetOutputPath());
+		const Path                       outputPath = _applicationBuild->GetOutputPath(); // Opened by its window once built
+		std::string                      succeeded = (platform == ApplicationBuild::Platform::Android) ? fmt::format("Android Studio project made in {}", outputPath)
+		                                                                                               : fmt::format("Built in {}", outputPath);
 		const char*                      retryDisabledReason = _hotReloadBuilding ? "Hot Reload is building the project's modules: one build at a time" : nullptr;
-		if (_applicationBuildWindow.Draw(*_applicationBuild, building, failed, succeeded, retryDisabledReason))
+		if (_applicationBuildWindow.Draw(*_applicationBuild, building, failed, succeeded, retryDisabledReason, outputPath))
 		{
 			Build(platform); // Its window drawn: it may go
 		}

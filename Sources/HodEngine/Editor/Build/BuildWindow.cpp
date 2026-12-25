@@ -5,6 +5,8 @@
 
 #include <HodEngine/ImGui/DearImGui/imgui.h>
 #include <HodEngine/ImGui/Font/IconsMaterialDesignIcons.h>
+#include <HodEngine/ImGui/Helper.hpp>
+#include <HodEngine/Window/Dialog/PlatformDialog.hpp>
 
 namespace hod::inline editor
 {
@@ -41,8 +43,10 @@ namespace hod::inline editor
 	/// @param failed
 	/// @param succeeded
 	/// @param retryDisabledReason
+	/// @param outputFolder
 	/// @return
-	bool BuildWindow::Draw(const BuildJob& build, std::string_view building, std::string_view failed, std::string_view succeeded, const char* retryDisabledReason)
+	bool BuildWindow::Draw(const BuildJob& build, std::string_view building, std::string_view failed, std::string_view succeeded, const char* retryDisabledReason,
+	                       const Path& outputFolder)
 	{
 		if (_open == false)
 		{
@@ -68,7 +72,7 @@ namespace hod::inline editor
 			{
 				ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), ICON_MDI_CLOSE_CIRCLE " %.*s", static_cast<int>(failed.size()), failed.data());
 				ImGui::SameLine();
-				ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize("Retry").x - ImGui::GetStyle().FramePadding.x * 2.0f);
+				ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - CalculateButtonSize("Retry").x);
 				ImGui::BeginDisabled(retryDisabledReason != nullptr);
 				retry = ImGui::Button("Retry");
 				ImGui::EndDisabled();
@@ -80,6 +84,17 @@ namespace hod::inline editor
 			else if (build.HasSucceeded())
 			{
 				ImGui::TextColored(ImVec4(0.4f, 1.0f, 0.4f, 1.0f), ICON_MDI_CHECK_CIRCLE " %.*s", static_cast<int>(succeeded.size()), succeeded.data());
+				if (outputFolder.Empty() == false)
+				{
+					constexpr const char* openFolder = ICON_MDI_FOLDER_OPEN " Open folder";
+					ImGui::SameLine();
+					ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - CalculateButtonSize(openFolder).x);
+					if (ImGui::Button(openFolder))
+					{
+						OpenExplorerAtPath(outputFolder);
+					}
+					ImGui::SetItemTooltip("%s", outputFolder.GetString().CStr());
+				}
 			}
 
 			build.DrawSteps();
