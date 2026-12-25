@@ -2,6 +2,7 @@
 #include "HodEngine/Core/Stream/SpillStream.hpp"
 #include "HodEngine/Editor/AssetContainer.hpp"
 #include "HodEngine/GameEditor/SceneEditor/SceneEditorTab.hpp"
+#include "HodEngine/GameEditor/SceneEditor/SceneAssetType.hpp"
 
 #include "HodEngine/Editor/Asset.hpp"
 #include "HodEngine/GameEditor/EntityBasedTabEditor/HierachyWindow.hpp"
@@ -22,6 +23,7 @@
 #include <HodEngine/Core/Document/DocumentReaderJson.hpp>
 #include <HodEngine/Core/Document/DocumentWriterJson.hpp>
 #include <HodEngine/Core/Serialization/Serializer.hpp>
+#include <HodEngine/Core/UID.hpp>
 #include <HodEngine/GameSystems/Resource/ResourceManager.hpp>
 
 namespace hod::inline editor
@@ -56,6 +58,27 @@ namespace hod::inline editor
 
 	/// @brief
 	SceneEditorTab::~SceneEditorTab() {}
+
+	/// @brief
+	/// @param assetPath
+	/// @return
+	bool SceneEditorTab::CreateEmptyScene(const Path& assetPath)
+	{
+		Scene scene; // Out of a world: data only
+		scene.SetName(assetPath.Stem().GetString());
+
+		Document document;
+		if (Serializer::Serialize(&scene, document.GetRootNode()) == false)
+		{
+			return false;
+		}
+
+		AssetContainer     assetContainer;
+		DocumentWriterJson documentWriter;
+		assetContainer.SetAssetType(SceneAssetType::GetHash());
+		assetContainer.SetUid(UID::GenerateUID());
+		return documentWriter.Write(document, assetContainer.AddDataBlock("Entities", false)) && assetContainer.Save(assetPath);
+	}
 
 	/// @brief
 	/// @return

@@ -4,7 +4,6 @@
 #include "HodEngine/GameEditor/SceneEditor/SceneEditorTab.hpp"
 
 #include "HodEngine/Editor/Asset.hpp"
-#include "HodEngine/Editor/AssetContainer.hpp"
 #include "HodEngine/Editor/AssetDatabase.hpp"
 #include "HodEngine/Editor/Editor.hpp"
 #include "HodEngine/Editor/EditorRegistrar.hpp"
@@ -16,6 +15,7 @@
 #include <HodEngine/GameSystems/ProjectSettings/ProjectSettingsManager.hpp>
 
 #include <HodEngine/Core/Memory/DefaultAllocator.hpp>
+#include <HodEngine/Core/Output/OutputService.hpp>
 #include <HodEngine/Core/UID.hpp>
 
 namespace hod::inline editor
@@ -61,12 +61,13 @@ namespace hod::inline editor
 			.execute =
 				+[](const AssetBrowserWindow::Context& context)
 				{
+					// Valid before it is first saved: a scene's content written already (a build cooks it, see SceneCooker)
 					Path assetPath = AssetDatabase::GenerateUniqueAssetPath(context.currentDirectory / GetFileName("NewScene"));
-
-					AssetContainer assetContainer;
-					assetContainer.SetAssetType(GetHash());
-					assetContainer.SetUid(UID::GenerateUID());
-					assetContainer.Save(assetPath);
+					if (SceneEditorTab::CreateEmptyScene(assetPath) == false)
+					{
+						OUTPUT_ERROR("Can't write the scene {}", assetPath);
+						return;
+					}
 
 					context.assetBrowserWindow.Rename(assetPath);
 				},
