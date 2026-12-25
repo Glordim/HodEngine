@@ -346,14 +346,60 @@ find_package(GTest REQUIRED CONFIG
 	NO_DEFAULT_PATH
 )
 
+# xxHash, zstd: linked privately by Core, so named by the static engine's link interface: installed for HodEngineConfig.cmake, as enkiTS
 find_package(xxHash REQUIRED CONFIG
 	PATHS "${THIRDPARTY_ROOT}/xxHash/lib/cmake"
 	NO_DEFAULT_PATH
 )
 
+install(DIRECTORY "${THIRDPARTY_ROOT}/xxHash/lib/cmake/xxHash"
+	DESTINATION "${HOD_PLATFORM_SUBDIR}/deps/lib/cmake"
+)
+install(FILES "${THIRDPARTY_ROOT}/xxHash/lib/${LIB_PREFIX}xxhash.${LIB_EXTENSION}"
+	DESTINATION "${HOD_PLATFORM_SUBDIR}/deps/lib"
+)
+install(DIRECTORY "${THIRDPARTY_ROOT}/xxHash/include/"
+	DESTINATION "${HOD_PLATFORM_SUBDIR}/deps/include"
+)
+
+# Copy xxHash to build tree so HodEngineConfig.cmake works without install
+file(COPY "${THIRDPARTY_ROOT}/xxHash/lib/cmake/xxHash"
+	DESTINATION "${CMAKE_BINARY_DIR}/Output/${HOD_PLATFORM_SUBDIR}/deps/lib/cmake"
+)
+file(COPY "${THIRDPARTY_ROOT}/xxHash/lib/${LIB_PREFIX}xxhash.${LIB_EXTENSION}"
+	DESTINATION "${CMAKE_BINARY_DIR}/Output/${HOD_PLATFORM_SUBDIR}/deps/lib"
+)
+file(COPY "${THIRDPARTY_ROOT}/xxHash/include/"
+	DESTINATION "${CMAKE_BINARY_DIR}/Output/${HOD_PLATFORM_SUBDIR}/deps/include"
+)
+
 find_package(zstd REQUIRED CONFIG
 	PATHS "${THIRDPARTY_ROOT}/zstd/lib/cmake"
 	NO_DEFAULT_PATH
+)
+
+# Its static library's name differs per platform (zstd_static.lib, libzstd.a): the one its package imports
+get_target_property(ZSTD_STATIC_LIBRARY zstd::libzstd_static IMPORTED_LOCATION_RELEASE)
+
+install(DIRECTORY "${THIRDPARTY_ROOT}/zstd/lib/cmake/zstd"
+	DESTINATION "${HOD_PLATFORM_SUBDIR}/deps/lib/cmake"
+)
+install(FILES "${ZSTD_STATIC_LIBRARY}"
+	DESTINATION "${HOD_PLATFORM_SUBDIR}/deps/lib"
+)
+install(DIRECTORY "${THIRDPARTY_ROOT}/zstd/include/"
+	DESTINATION "${HOD_PLATFORM_SUBDIR}/deps/include"
+)
+
+# Copy zstd to build tree so HodEngineConfig.cmake works without install
+file(COPY "${THIRDPARTY_ROOT}/zstd/lib/cmake/zstd"
+	DESTINATION "${CMAKE_BINARY_DIR}/Output/${HOD_PLATFORM_SUBDIR}/deps/lib/cmake"
+)
+file(COPY "${ZSTD_STATIC_LIBRARY}"
+	DESTINATION "${CMAKE_BINARY_DIR}/Output/${HOD_PLATFORM_SUBDIR}/deps/lib"
+)
+file(COPY "${THIRDPARTY_ROOT}/zstd/include/"
+	DESTINATION "${CMAKE_BINARY_DIR}/Output/${HOD_PLATFORM_SUBDIR}/deps/include"
 )
 
 if(ANDROID)
