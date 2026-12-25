@@ -79,7 +79,7 @@ namespace hod::inline editor
 
 		/// @brief The application built in the background (ApplicationBuild, a task of the TaskTracker), its window opened (see DrawApplicationBuild). Not
 		/// while another build goes on (see IsBuilding)
-		void Build(ApplicationBuild::Platform platform);
+		void Build(Platform platform);
 		void BuildAndRun();
 
 		template<typename _EditorTabType_>
@@ -203,7 +203,7 @@ namespace hod::inline editor
 		/// @return false (with an error) if the project's runtime module couldn't be loaded or started
 		bool ReloadModules(bool editorModules);
 		/// @brief The reload asked for (Hot Reload, the project's modules rebuilt), at the start of a frame: what the previous one drew is
-		/// rendered, nothing of this one drawn yet with what goes
+		/// rendered, nothing of this one drawn yet with what goes. Not while the application is built: it cooks with their cookers, the reload waits
 		void ProcessReloadRequests();
 		/// @brief The asset tabs with changes not saved and no undo (see EditorTab::HasUndo): Hot Reload would lose them
 		Vector<EditorTab*> FindTabsLosingChangesOnHotReload();

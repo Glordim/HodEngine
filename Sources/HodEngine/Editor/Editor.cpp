@@ -478,6 +478,12 @@ namespace hod::inline editor
 			}
 		}
 
+		// The application's build cooks with the editor modules' cookers (see ApplicationBuild::Cook): what is asked for waits until it is over
+		if (_applicationBuild != nullptr && _applicationBuild->IsBuilding())
+		{
+			return;
+		}
+
 		bool       editorModules = _hotReloadRequested;
 		const bool projectRebuilt = _projectReloadRequested;
 		_hotReloadRequested = false;
@@ -640,14 +646,14 @@ namespace hod::inline editor
 			return;
 		}
 
-		const ApplicationBuild::Platform platform = _applicationBuild->GetPlatform();
-		const char*                      platformName = ApplicationBuild::GetPlatformName(platform);
-		std::string                      building = fmt::format("Building the application for {}...", platformName);
-		std::string                      failed = fmt::format("The application for {} isn't built", platformName);
-		const Path                       outputPath = _applicationBuild->GetOutputPath(); // Opened by its window once built
-		std::string                      succeeded = (platform == ApplicationBuild::Platform::Android) ? fmt::format("Android Studio project made in {}", outputPath)
-		                                                                                               : fmt::format("Built in {}", outputPath);
-		const char*                      retryDisabledReason = _hotReloadBuilding ? "Hot Reload is building the project's modules: one build at a time" : nullptr;
+		const Platform platform = _applicationBuild->GetPlatform();
+		const char*    platformName = ApplicationBuild::GetPlatformName(platform);
+		std::string    building = fmt::format("Building the application for {}...", platformName);
+		std::string    failed = fmt::format("The application for {} isn't built", platformName);
+		const Path     outputPath = _applicationBuild->GetOutputPath(); // Opened by its window once built
+		std::string    succeeded =
+			(platform == Platform::Android) ? fmt::format("Android Studio project made in {}", outputPath) : fmt::format("Built in {}", outputPath);
+		const char* retryDisabledReason = _hotReloadBuilding ? "Hot Reload is building the project's modules: one build at a time" : nullptr;
 		if (_applicationBuildWindow.Draw(*_applicationBuild, building, failed, succeeded, retryDisabledReason, outputPath))
 		{
 			Build(platform); // Its window drawn: it may go
@@ -907,12 +913,12 @@ namespace hod::inline editor
 						};
 						if (ImGui::MenuItem("Build", nullptr, false, building == false) == true)
 						{
-							Build(ApplicationBuild::Platform::Windows);
+							Build(Platform::Windows);
 						}
 						buildingTooltip();
 						if (ImGui::MenuItem("Build Android", nullptr, false, building == false) == true)
 						{
-							Build(ApplicationBuild::Platform::Android);
+							Build(Platform::Android);
 						}
 						buildingTooltip();
 						if (ImGui::MenuItem("Build and Run", nullptr, false, building == false) == true)
@@ -1498,7 +1504,7 @@ namespace hod::inline editor
 
 	/// @brief
 	/// @param platform
-	void Editor::Build(ApplicationBuild::Platform platform)
+	void Editor::Build(Platform platform)
 	{
 		if (IsBuilding())
 		{
@@ -1520,7 +1526,7 @@ namespace hod::inline editor
 	/// @brief
 	void Editor::BuildAndRun()
 	{
-		Build(ApplicationBuild::Platform::Windows);
+		Build(Platform::Windows);
 		// todo run, once built
 	}
 

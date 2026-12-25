@@ -39,9 +39,16 @@ namespace hod::inline editor
 	};
 
 	HOD_EDITOR_API std::string_view ToString(Config config);
+	/// @brief The name of one platform's folder (see GetCookedDirPath): the one CMake gives it (HOD_PLATFORM_NAME)
+	HOD_EDITOR_API std::string_view ToString(Platform platform);
 
 	// The platform the editor runs on: the one it cooks for to load the resources itself, see Project
 	HOD_EDITOR_API Platform GetEditorPlatform();
+
+	/// @brief Where the cookers write what they cook for one platform and one config (Project::GetResourceDirPath()/<platform>/<config>), each variant in
+	/// its folder (ResourceVariant::UnlocalizedName, a language's name), each resource as <uid>.res: the editor's ResourceManager loads its platform's
+	/// Debug (see Project), an application build takes its platform's Retail (see ApplicationBuild)
+	HOD_EDITOR_API Path GetCookedDirPath(Platform platform, Config config);
 
 	/// @brief
 	class HOD_EDITOR_API Cooker

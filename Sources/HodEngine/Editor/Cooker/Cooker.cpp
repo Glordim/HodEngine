@@ -13,6 +13,7 @@
 #include "HodEngine/Editor/TaskTracker/TaskTracker.hpp"
 #include "HodEngine/GameSystems/Resource/ResourceContainer.hpp"
 
+#include <atomic>
 #include <type_traits>
 #include <utility>
 
@@ -62,6 +63,23 @@ namespace hod::inline editor
 			}
 		}
 		return "";
+	}
+
+	std::string_view ToString(Platform platform)
+	{
+		for (const PlatformEntry& platformEntry : platformEntries)
+		{
+			if (platformEntry.value == platform)
+			{
+				return platformEntry.name;
+			}
+		}
+		return "";
+	}
+
+	Path GetCookedDirPath(Platform platform, Config config)
+	{
+		return Project::GetInstance()->GetResourceDirPath() / ToString(platform) / ToString(config);
 	}
 
 	/// @brief The editor only runs on the desktop platforms
@@ -127,7 +145,9 @@ namespace hod::inline editor
 
 		Editor::GetInstance()->GetTaskTracker().UpdateTaskProgress(_taskId, 2.0f);
 		Editor::GetInstance()->GetTaskTracker().UpdateTaskDescription(_taskId, "Creating tmp folder");
-		_tmpDir = Project::GetInstance()->GetTmpDirPath() / "Cook" / asset.GetUid().ToString(); // todo add datetime
+		// One per cook: the same asset may be cooked by several at once (the editor loading it, an application build), each removing its own
+		static std::atomic<uint64_t> cookCount = 0;
+		_tmpDir = Project::GetInstance()->GetTmpDirPath() / "Cook" / (asset.GetUid().ToString() + String::Format("_%llu", static_cast<unsigned long long>(cookCount++))).CStr();
 		ScopedGuard cleanupTmp = [&]() { FileSystem::GetInstance()->RemoveAll(_tmpDir); };
 		if (FileSystem::GetInstance()->CreateDirectories(_tmpDir) == false)
 		{
@@ -232,7 +252,7 @@ namespace hod::inline editor
 						continue;
 					}
 
-					Path destinationDir = Project::GetInstance()->GetResourceDirPath() / Path(platformEntry.name) / Path(configEntry.name) / Path(languageName);
+					Path destinationDir = GetCookedDirPath(platformEntry.value, configEntry.value) / Path(languageName);
 					if (FileSystem::GetInstance()->CreateDirectories(destinationDir) == false)
 					{
 						OUTPUT_ERROR("Cooker::Cook: Unable to create resource dir '{}'", destinationDir);

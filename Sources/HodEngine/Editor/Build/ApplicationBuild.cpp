@@ -1,13 +1,18 @@
 #include "HodEngine/Editor/Pch.hpp"
 #include "HodEngine/Editor/Build/ApplicationBuild.hpp"
 
+#include "HodEngine/Editor/Asset.hpp"
 #include "HodEngine/Editor/AssetDatabase.hpp"
+#include "HodEngine/Editor/AssetType.hpp"
 #include "HodEngine/Editor/CMakeHelper.hpp"
 #include "HodEngine/Editor/Project.hpp"
 
 #include <HodEngine/Core/FileSystem/FileSystem.hpp>
 #include <HodEngine/Core/Output/OutputService.hpp>
+#include <HodEngine/Core/ScopedGuard.hpp>
 #include <HodEngine/Game/StartupSettings.hpp>
+#include <HodEngine/GameSystems/Resource/ResourceContainer.hpp>
+#include <HodEngine/GameSystems/Resource/ResourceVariant.hpp>
 
 #include <fmt/format.h>
 
@@ -15,9 +20,45 @@
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace hod::inline editor
 {
+	namespace
+	{
+		/// @brief The assets under node, in its folders too. On the database's own thread, the main one
+		void ListAssets(const AssetDatabase::FileSystemMapping& node, Vector<UID>& assets)
+		{
+			for (const AssetDatabase::FileSystemMapping* child : node._childrenAsset)
+			{
+				if (child->_asset != nullptr)
+				{
+					assets.PushBack(child->_asset->GetUid());
+				}
+			}
+			for (const AssetDatabase::FileSystemMapping* folder : node._childrenFolder)
+			{
+				ListAssets(*folder, assets);
+			}
+		}
+
+		/// @brief The folders of a resource's variants (see Cooker::Cook): the one of what doesn't vary per language, then each language's
+		template<typename Function>
+		void ForEachVariant(Function&& function)
+		{
+			function(ResourceVariant::UnlocalizedName);
+			for (const ResourceVariant::LanguageEntry& languageEntry : ResourceVariant::LanguageEntries)
+			{
+				function(languageEntry.name);
+			}
+		}
+
+		Path GetResourcePath(const Path& dirPath, std::string_view variant, const UID& uid)
+		{
+			return dirPath / variant / (uid.ToString() + ".res").CStr();
+		}
+	}
+
 	/// @brief
 	/// @param platform
 	ApplicationBuild::ApplicationBuild(Platform platform)
@@ -25,6 +66,7 @@ namespace hod::inline editor
 	{
 		_checkStep = AddStep("Check");
 		_prepareStep = AddStep("Prepare");
+		_cookStep = AddStep("Cook"); // Before the code: what fails there is known sooner
 		if (_platform != Platform::Android)
 		{
 			_configureStep = AddStep("Configure");
@@ -40,7 +82,7 @@ namespace hod::inline editor
 
 	/// @brief
 	/// @return
-	ApplicationBuild::Platform ApplicationBuild::GetPlatform() const
+	Platform ApplicationBuild::GetPlatform() const
 	{
 		return _platform;
 	}
@@ -54,14 +96,17 @@ namespace hod::inline editor
 		{
 			case Platform::Windows:
 				return "Windows";
-			case Platform::Macos:
+			case Platform::MacOs:
 				return "macOS";
 			case Platform::Linux:
 				return "Linux";
 			case Platform::Android:
 				return "Android";
+			case Platform::Ios:
+				return "iOS";
+			default:
+				return "";
 		}
-		return "";
 	}
 
 	/// @brief
@@ -80,7 +125,7 @@ namespace hod::inline editor
 	/// @return
 	bool ApplicationBuild::RunMainThreadSteps()
 	{
-		return RunStep(_checkStep, []() { return CheckStartupScene(); });
+		return RunStep(_checkStep, [this]() { return CheckStartupScene(); });
 	}
 
 	/// @brief
@@ -108,6 +153,12 @@ namespace hod::inline editor
 			return;
 		}
 
+		Vector<UID> cooked;
+		if (RunStep(_cookStep, [&]() { return Cook(cooked); }) == false)
+		{
+			return;
+		}
+
 		if (_platform != Platform::Android)
 		{
 			if (RunStep(_configureStep, [&]() { return CMakeHelper::Configure(projectDir, intermediateDir, buildDir, CMakeHelper::Target::Retail); }) == false ||
@@ -118,7 +169,7 @@ namespace hod::inline editor
 			}
 		}
 
-		if (RunStep(_datasStep, [&]() { return CopyDatas(buildDir); }) == false)
+		if (RunStep(_datasStep, [&]() { return CopyDatas(buildDir, cooked); }) == false)
 		{
 			return;
 		}
@@ -140,36 +191,127 @@ namespace hod::inline editor
 			OUTPUT_ERROR("Build error : no startup scene, set one in Edit > Project Settings (StartupSettings) or with \"Set as startup scene\" in the asset browser");
 			return false;
 		}
-		if (AssetDatabase::GetInstance()->Find(startupScene) == nullptr)
+		std::shared_ptr<Asset> asset = AssetDatabase::GetInstance()->Find(startupScene);
+		if (asset == nullptr)
 		{
 			OUTPUT_ERROR("Build error : the startup scene {} isn't in the project anymore, set another one", startupScene.ToString());
 			return false;
 		}
+		_startupScene = startupScene;
+		_startupSceneName = asset->GetName();
+
+		// What Cook goes through, each one read again there as it is then (AssetDatabase::FindSnapshot)
+		_assets.Clear();
+		ListAssets(AssetDatabase::GetInstance()->GetAssetRootNode(), _assets);
 		return true;
 	}
 
 	/// @brief
-	/// @param buildDir
+	/// @param cooked
 	/// @return
-	bool ApplicationBuild::CopyDatas(const Path& buildDir)
+	bool ApplicationBuild::Cook(Vector<UID>& cooked) const
 	{
-		Path dataDirPath = buildDir / "Datas";
-		if (FileSystem::GetInstance()->CreateDirectories(dataDirPath) == false)
+		const Path cookedDirPath = GetCookedDirPath(_platform, Config::Retail);
+		uint32_t   cookedCount = 0;
+		uint32_t   upToDateCount = 0;
+		uint32_t   failedCount = 0;
+		for (const UID& uid : _assets)
 		{
-			OUTPUT_ERROR("Build error : cannot create {}", dataDirPath);
-			return false;
+			std::shared_ptr<Asset> asset = AssetDatabase::GetInstance()->FindSnapshot(uid);
+			if (asset == nullptr)
+			{
+				OUTPUT_WARNING("Cook: the asset {} was removed since the build started, left out", uid.ToString());
+				continue;
+			}
+			if (AssetDatabase::GetInstance()->FindAssetType(asset->GetType()) == nullptr)
+			{
+				OUTPUT_WARNING("Cook: {} left out, its type isn't known (its plugin disabled?)", asset->GetPath());
+				continue;
+			}
+			Cooker* cooker = AssetDatabase::GetInstance()->AcquireCooker(asset->GetType());
+			if (cooker == nullptr)
+			{
+				continue; // Its type has no resource
+			}
+			ScopedGuard releaseCooker = [cooker]() { AssetDatabase::GetInstance()->ReleaseCooker(cooker); };
+
+			// Up to date: each variant it has, as the editor's ResourceManager checks a resource (see Project)
+			bool found = false;
+			bool upToDate = true;
+			ForEachVariant(
+				[&](std::string_view variant)
+				{
+					const Path path = GetResourcePath(cookedDirPath, variant, uid);
+					if (FileSystem::GetInstance()->Exists(path) == false)
+					{
+						return;
+					}
+					found = true;
+					ResourceContainer resourceContainer;
+					upToDate &= resourceContainer.LoadHeader(path) && resourceContainer.GetAssetContentHash() == asset->GetContentHash() &&
+					            resourceContainer.GetCookerVersion() == cooker->GetCookerVersion();
+				});
+			if (found && upToDate)
+			{
+				++upToDateCount;
+				cooked.PushBack(uid);
+				continue;
+			}
+
+			// Its variants of before removed: it may vary otherwise now
+			ForEachVariant(
+				[&](std::string_view variant)
+				{
+					const Path path = GetResourcePath(cookedDirPath, variant, uid);
+					if (FileSystem::GetInstance()->Exists(path) && FileSystem::GetInstance()->Remove(path) == false)
+					{
+						OUTPUT_WARNING("Cook: {} couldn't be removed", path);
+					}
+				});
+
+			OUTPUT_MESSAGE("Cook {}", asset->GetPath());
+			if (cooker->Cook(*asset, std::to_underlying(_platform), std::to_underlying(Config::Retail), std::to_underlying(ResourceVariant::Language::All), 0) == false)
+			{
+				OUTPUT_ERROR("Build error : {} couldn't be cooked", asset->GetPath());
+				++failedCount; // The others cooked still: every error seen at once
+				continue;
+			}
+			++cookedCount;
+			cooked.PushBack(uid);
 		}
+		OUTPUT_MESSAGE("Cook: {} cooked, {} up to date, {} failed", cookedCount, upToDateCount, failedCount);
+		return failedCount == 0;
+	}
+
+	/// @brief
+	/// @param buildDir
+	/// @param cooked
+	/// @return
+	bool ApplicationBuild::CopyDatas(const Path& buildDir, const Vector<UID>& cooked) const
+	{
+		const Path dataDirPath = buildDir / "Datas";
+		const Path cookedDirPath = GetCookedDirPath(_platform, Config::Retail);
 
 		try
 		{
-			for (const auto& entry : std::filesystem::directory_iterator(Project::GetInstance()->GetResourceDirPath().GetString().CStr()))
+			std::filesystem::remove_all(dataDirPath.GetString().CStr()); // Without what was removed since: a resource, a settings file
+			std::filesystem::create_directories(dataDirPath.GetString().CStr());
+
+			// Those of the project only: the platform's folder also keeps those of the assets removed
+			for (const UID& uid : cooked)
 			{
-				const std::filesystem::path& source = entry.path();
-				if (std::filesystem::is_regular_file(source))
-				{
-					std::filesystem::path destination = dataDirPath.GetString().CStr() / source.filename();
-					std::filesystem::copy(source, destination, std::filesystem::copy_options::overwrite_existing);
-				}
+				ForEachVariant(
+					[&](std::string_view variant)
+					{
+						const Path source = GetResourcePath(cookedDirPath, variant, uid);
+						if (FileSystem::GetInstance()->Exists(source) == false)
+						{
+							return;
+						}
+						const Path destination = GetResourcePath(dataDirPath, variant, uid);
+						std::filesystem::create_directories(destination.ParentPath().GetString().CStr());
+						std::filesystem::copy_file(source.GetString().CStr(), destination.GetString().CStr(), std::filesystem::copy_options::overwrite_existing);
+					});
 			}
 
 			// Loaded by Application::InitModules, absent when every setting has its default value
@@ -177,13 +319,20 @@ namespace hod::inline editor
 			if (FileSystem::GetInstance()->Exists(projectSettingsDirPath))
 			{
 				Path dataProjectSettingsDirPath = dataDirPath / "ProjectSettings";
-				std::filesystem::remove_all(dataProjectSettingsDirPath.GetString().CStr()); // Without the settings files removed since
 				std::filesystem::copy(projectSettingsDirPath.GetString().CStr(), dataProjectSettingsDirPath.GetString().CStr(), std::filesystem::copy_options::recursive);
 			}
 		}
 		catch (const std::exception& e)
 		{
 			OUTPUT_ERROR("Build error : {}", e.what());
+			return false;
+		}
+
+		// What the application loads first (a scene is the same in every language): refused here rather than once launched
+		const Path startupScenePath = GetResourcePath(dataDirPath, ResourceVariant::UnlocalizedName, _startupScene);
+		if (FileSystem::GetInstance()->Exists(startupScenePath) == false)
+		{
+			OUTPUT_ERROR("Build error : the startup scene {} has no resource ({} missing)", _startupSceneName, startupScenePath);
 			return false;
 		}
 		return true;

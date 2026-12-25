@@ -347,7 +347,7 @@ namespace hod::inline editor
 
 		_codeDirPath = _projectPath.ParentPath() / "Code";
 
-		ResourceManager::GetInstance()->SetResourceDirectory(_resourceDirPath / CMakeHelper::GetCurrentPlatform() / ToString(Config::Debug)); // TODO uniformize Config and Platform setup
+		ResourceManager::GetInstance()->SetResourceDirectory(GetCookedDirPath(GetEditorPlatform(), Config::Debug)); // What it cooks itself (see below)
 		ResourceManager::GetInstance()->SetFileNotFoundCallback(+[](const UID& uid) {
 			std::shared_ptr<Asset> asset = AssetDatabase::GetInstance()->FindSnapshot(uid); // By the thread loading the resource
 			if (asset == nullptr)
