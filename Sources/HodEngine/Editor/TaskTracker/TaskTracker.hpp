@@ -31,6 +31,7 @@ namespace hod::inline editor
 		float percent = -1.0f;
 		TaskStatus status = TaskStatus::Pending;
 		std::function<bool()> cancelCallback;
+		std::function<void()> showCallback; // What shows it in full (its window, see TaskTracker::ShowTask): its button in the panel
 		double finishedTime = -1.0; // When it finished (SystemTime::ToSeconds), -1 before
 
 		/// @brief Succeeded, failed or canceled: what does it is over
@@ -64,7 +65,8 @@ namespace hod::inline editor
 
 	public:
 		/// @return Its id, never 0: 0 is no task (what updates it does nothing)
-		[[nodiscard]] uint64_t CreateTask(std::string_view name, std::string_view description, const std::function<bool()>& cancelCallback = nullptr);
+		[[nodiscard]] uint64_t CreateTask(std::string_view name, std::string_view description, const std::function<bool()>& cancelCallback = nullptr,
+		                                  const std::function<void()>& showCallback = nullptr);
 
 		bool	UpdateTaskName(uint64_t id, std::string_view name);
 		bool	UpdateTaskDescription(uint64_t id, std::string_view description);
@@ -75,6 +77,10 @@ namespace hod::inline editor
 		bool	RemoveTask(uint64_t id);
 		/// @brief The finished ones (see Task::IsFinished)
 		void	RemoveFinishedTasks();
+
+		/// @brief Its showCallback, called out of the tracker's lock: it may update the tasks
+		/// @return false without one, or once it is removed
+		bool	ShowTask(uint64_t id);
 
 		Summary GetSummary() const;
 

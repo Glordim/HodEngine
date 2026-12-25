@@ -41,11 +41,9 @@
 
 #include "HodEngine/Editor/Asset.hpp"
 #include "HodEngine/Editor/AssetType.hpp"
-#include "HodEngine/Editor/CMakeHelper.hpp"
 #include "HodEngine/Editor/Importer/ImportJob.hpp"
 #include "HodEngine/Editor/RecentProjects.hpp"
 #include "HodEngine/Game/Scene.hpp"
-#include "HodEngine/Game/StartupSettings.hpp"
 
 #include "HodEngine/Core/Serialization/Serializer.hpp"
 
@@ -68,7 +66,6 @@
 
 #include "HodEngine/Editor/MissingProjectModuleModal.hpp"
 
-#include <filesystem> // todo remove
 #include <string>
 
 #include "portable-file-dialogs.h"
@@ -90,6 +87,8 @@ namespace hod::inline editor
 	Editor::~Editor()
 	{
 		WaitForJobs(true); // First: they use the database, the task tracker and the editor modules' code
+		DefaultAllocator::GetInstance().Delete(_applicationBuild); // Canceled, or waited for once started: it uses the project and the task tracker
+		_applicationBuild = nullptr;
 
 		for (EditorTab* editorTab : _editorTabs)
 		{
@@ -466,16 +465,15 @@ namespace hod::inline editor
 			}
 			_hotReloadBuilding = false;
 
-			const bool built = _hotReloadBuild.HasSucceeded();
-			GetTaskTracker().UpdateTaskStatus(_hotReloadTask, built ? TaskStatus::Succeeded : TaskStatus::Failed);
-			_hotReloadBuildShown = (built == false); // Closed once it builds
-			if (built)
+			// Its task over already (see BuildJob::Start)
+			if (_hotReloadBuild.HasSucceeded())
 			{
+				_hotReloadBuildWindow.Close();
 				_hotReloadRequested = true;
 			}
 			else
 			{
-				GetTaskTracker().UpdateTaskDescription(_hotReloadTask, "The project's modules don't build: nothing reloaded");
+				_hotReloadBuildWindow.Open();
 				OUTPUT_ERROR("Hot Reload: the project's modules don't build, nothing reloaded");
 			}
 		}
@@ -573,52 +571,87 @@ namespace hod::inline editor
 	/// @brief
 	void Editor::StartHotReload()
 	{
-		_hotReloadBuild.Start();
-		_hotReloadBuilding = true;
-
 		TaskTracker& taskTracker = GetTaskTracker();
-		_hotReloadTask = taskTracker.CreateTask("Hot Reload", "Building the project's modules");
-		taskTracker.UpdateTaskStatus(_hotReloadTask, TaskStatus::Running);
-		taskTracker.UpdateTaskProgress(_hotReloadTask, -1.0f);
+		uint64_t     task = taskTracker.CreateTask("Hot Reload", "Building the project's modules", nullptr, [this]() { ShowBuildWindow(_hotReloadBuildWindow); });
+		_hotReloadBuild.Start(&taskTracker, task);
+		_hotReloadBuilding = true;
+	}
+
+	/// @brief
+	/// @return
+	bool Editor::IsBuilding() const
+	{
+		return _hotReloadBuilding || (_applicationBuild != nullptr && _applicationBuild->IsBuilding());
+	}
+
+	/// @brief
+	/// @param buildWindow
+	void Editor::ShowBuildWindow(BuildWindow& buildWindow)
+	{
+		buildWindow.Open();
+		_showFloatingTaskTracker = false;
 	}
 
 	/// @brief
 	void Editor::DrawHotReloadBuild()
 	{
-		if (_hotReloadBuildShown == false)
+		if (_hotReloadBuildWindow.IsOpen() == false)
 		{
 			return;
 		}
 
-		ImGui::SetNextWindowSize(ImVec2(900.0f, 500.0f), ImGuiCond_Appearing);
-		ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-		if (ImGui::Begin("Hot Reload###HotReloadBuild", &_hotReloadBuildShown, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoDocking))
+		// As the menu
+		const char* retryDisabledReason = nullptr;
+		if (FindTabsLosingChangesOnHotReload().Empty() == false)
 		{
-			ImGui::AlignTextToFramePadding();
-			if (_hotReloadBuilding)
-			{
-				ImGui::TextUnformatted(ICON_MDI_TIMER_SAND " Building the project's modules...");
-			}
-			else
-			{
-				ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), ICON_MDI_CLOSE_CIRCLE " The project's modules don't build: nothing was reloaded");
-				ImGui::SameLine();
-				ImGui::SetCursorPosX(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize("Retry").x - ImGui::GetStyle().FramePadding.x * 2.0f);
-				ImGui::BeginDisabled(FindTabsLosingChangesOnHotReload().Empty() == false); // As the menu
-				if (ImGui::Button("Retry"))
-				{
-					StartHotReload();
-				}
-				ImGui::EndDisabled();
-			}
-			_hotReloadBuild.DrawSteps();
-			if (ImGui::BeginChild("Output", ImVec2(0.0f, -1.0f), ImGuiChildFlags_FrameStyle))
-			{
-				_hotReloadBuild.DrawOutput();
-			}
-			ImGui::EndChild();
+			retryDisabledReason = "Tabs have changes a reload can't keep: save or close them first";
 		}
-		ImGui::End();
+		else if (_applicationBuild != nullptr && _applicationBuild->IsBuilding())
+		{
+			retryDisabledReason = "The application is being built: one build at a time";
+		}
+		if (_hotReloadBuildWindow.Draw(_hotReloadBuild, "Building the project's modules...", "The project's modules don't build: nothing was reloaded",
+		                               "The project's modules are built", retryDisabledReason))
+		{
+			StartHotReload();
+		}
+	}
+
+	/// @brief
+	void Editor::DrawApplicationBuild()
+	{
+		if (_applicationBuild == nullptr)
+		{
+			return;
+		}
+
+		// Failed while its window was closed: shown again
+		if (_applicationBuilding && _applicationBuild->IsBuilding() == false)
+		{
+			_applicationBuilding = false;
+			if (_applicationBuild->HasFailed())
+			{
+				_applicationBuildWindow.Open();
+			}
+		}
+
+		if (_applicationBuildWindow.IsOpen() == false)
+		{
+			return;
+		}
+
+		const ApplicationBuild::Platform platform = _applicationBuild->GetPlatform();
+		const char*                      platformName = ApplicationBuild::GetPlatformName(platform);
+		std::string                      building = fmt::format("Building the application for {}...", platformName);
+		std::string                      failed = fmt::format("The application for {} isn't built", platformName);
+		std::string                      succeeded = (platform == ApplicationBuild::Platform::Android)
+		                                                 ? fmt::format("Android Studio project made in {}", _applicationBuild->GetOutputPath())
+		                                                 : fmt::format("Built in {}", _applicationBuild->GetOutputPath());
+		const char*                      retryDisabledReason = _hotReloadBuilding ? "Hot Reload is building the project's modules: one build at a time" : nullptr;
+		if (_applicationBuildWindow.Draw(*_applicationBuild, building, failed, succeeded, retryDisabledReason))
+		{
+			Build(platform); // Its window drawn: it may go
+		}
 	}
 
 	/// @brief
@@ -863,18 +896,30 @@ namespace hod::inline editor
 
 						ImGui::Separator();
 
-						if (ImGui::MenuItem("Build") == true)
+						// One build at a time (see IsBuilding), followed by its window
+						const bool building = IsBuilding();
+						auto       buildingTooltip = [building]()
 						{
-							Editor::GetInstance()->Build(BuildPlatform::Windows);
-						}
-						if (ImGui::MenuItem("Build Android") == true)
+							if (building && ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_AllowWhenDisabled))
+							{
+								ImGui::SetTooltip("A build goes on: see its task");
+							}
+						};
+						if (ImGui::MenuItem("Build", nullptr, false, building == false) == true)
 						{
-							Editor::GetInstance()->Build(BuildPlatform::Android);
+							Build(ApplicationBuild::Platform::Windows);
 						}
-						if (ImGui::MenuItem("Build and Run") == true)
+						buildingTooltip();
+						if (ImGui::MenuItem("Build Android", nullptr, false, building == false) == true)
 						{
-							Editor::GetInstance()->BuildAndRun();
+							Build(ApplicationBuild::Platform::Android);
 						}
+						buildingTooltip();
+						if (ImGui::MenuItem("Build and Run", nullptr, false, building == false) == true)
+						{
+							BuildAndRun();
+						}
+						buildingTooltip();
 
 						ImGui::Separator();
 
@@ -934,10 +979,12 @@ namespace hod::inline editor
 
 						ImGui::EndMenu();
 					}
-					// The project's modules built first (see StartHotReload). Not while a tab has changes it can't keep (see ReloadModules)
+					// The project's modules built first (see StartHotReload). Not while a tab has changes it can't keep (see ReloadModules), nor while the
+					// application is built (see IsBuilding)
 					Vector<EditorTab*> tabsLosingChanges = FindTabsLosingChangesOnHotReload();
+					const bool         applicationBuilding = _applicationBuild != nullptr && _applicationBuild->IsBuilding();
 					const char*        hotReloadLabel = _hotReloadBuilding ? ICON_MDI_TIMER_SAND " Building...###HotReload" : "Hot Reload###HotReload";
-					if (ImGui::MenuItem(hotReloadLabel, nullptr, false, tabsLosingChanges.Empty() && _hotReloadBuilding == false) == true)
+					if (ImGui::MenuItem(hotReloadLabel, nullptr, false, tabsLosingChanges.Empty() && IsBuilding() == false) == true)
 					{
 						StartHotReload();
 					}
@@ -945,6 +992,10 @@ namespace hod::inline editor
 					if (_hotReloadBuilding && ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_AllowWhenDisabled))
 					{
 						ImGui::SetTooltip("Building the project's modules: reloaded once they are built");
+					}
+					else if (applicationBuilding && ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_AllowWhenDisabled))
+					{
+						ImGui::SetTooltip("The application is being built: one build at a time");
 					}
 					else if (tabsLosingChanges.Empty() == false && ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_AllowWhenDisabled))
 					{
@@ -1158,6 +1209,7 @@ namespace hod::inline editor
 
 				CloseFloatingWindows(assetBrowserButtonHovered, tasksButtonHovered);
 				DrawHotReloadBuild();
+				DrawApplicationBuild();
 			});
 
 		// OpenEditorTab<SceneEditorTab>();
@@ -1445,179 +1497,31 @@ namespace hod::inline editor
 	*/
 
 	/// @brief
-	void Editor::Build(BuildPlatform buildPlatform)
+	/// @param platform
+	void Editor::Build(ApplicationBuild::Platform platform)
 	{
-		// The application starts on it (Application::InitWorld): refused here rather than once launched
-		const StartupSettings* startupSettings = StartupSettings::Get();
-		const UID              startupScene = (startupSettings != nullptr) ? startupSettings->_scene.GetUid() : UID::INVALID_UID;
-		if (startupScene.IsValid() == false)
+		if (IsBuilding())
 		{
-			OUTPUT_ERROR("Build error : no startup scene, set one in Edit > Project Settings (StartupSettings) or with \"Set as startup scene\" in the asset browser");
-			return;
-		}
-		if (AssetDatabase::GetInstance()->Find(startupScene) == nullptr)
-		{
-			OUTPUT_ERROR("Build error : the startup scene {} isn't in the project anymore, set another one", startupScene.ToString());
+			OUTPUT_ERROR("Build: another build goes on, one at a time");
 			return;
 		}
 
-		Path buildDir = Project::GetInstance()->GetBuildDirPath();
-		FileSystem::GetInstance()->CreateDirectories(buildDir);
+		DefaultAllocator::GetInstance().Delete(_applicationBuild); // Over: its window shows the new one
+		_applicationBuild = DefaultAllocator::GetInstance().New<ApplicationBuild>(platform);
 
-		Path projectDir = Project::GetInstance()->GetProjectPath().ParentPath();
-		Path intermediateDir = Project::GetInstance()->GetCacheBuildDirPath() / Path(CMakeHelper::GetCurrentPlatform());
-		FileSystem::GetInstance()->CreateDirectories(intermediateDir);
-
-		if (Project::GetInstance()->GenerateProjectCMakeLists() == false)
-		{
-			return;
-		}
-
-		if (buildPlatform != BuildPlatform::Android)
-		{
-			if (CMakeHelper::Configure(projectDir, intermediateDir, buildDir, CMakeHelper::Target::Retail) == false)
-			{
-				return;
-			}
-
-			if (CMakeHelper::Build(intermediateDir, "Release") == false)
-			{
-				return;
-			}
-
-			if (CMakeHelper::Install(intermediateDir, "Release") == false)
-			{
-				return;
-			}
-		}
-
-		Path dataDirPath = buildDir / "Datas";
-		FileSystem::GetInstance()->CreateDirectories(dataDirPath);
-
-		try
-		{
-			for (const auto& entry : std::filesystem::directory_iterator(Project::GetInstance()->GetResourceDirPath().GetString().CStr()))
-			{
-				const std::filesystem::path& source = entry.path();
-				if (std::filesystem::is_regular_file(source))
-				{
-					std::filesystem::path destination = dataDirPath.GetString().CStr() / source.filename();
-					std::filesystem::copy(source, destination, std::filesystem::copy_options::overwrite_existing);
-				}
-			}
-
-			// Loaded by Application::InitModules, absent when every setting has its default value
-			Path projectSettingsDirPath = Project::GetInstance()->GetProjectSettingsDirPath();
-			if (FileSystem::GetInstance()->Exists(projectSettingsDirPath))
-			{
-				Path dataProjectSettingsDirPath = dataDirPath / "ProjectSettings";
-				std::filesystem::remove_all(dataProjectSettingsDirPath.GetString().CStr()); // Without the settings files removed since
-				std::filesystem::copy(projectSettingsDirPath.GetString().CStr(), dataProjectSettingsDirPath.GetString().CStr(), std::filesystem::copy_options::recursive);
-			}
-		}
-		catch (const std::exception& e)
-		{
-			OUTPUT_ERROR("Build error : {}", e.what());
-			return;
-		}
-
-		if (buildPlatform == BuildPlatform::Android)
-		{
-			Path source = FileSystem::GetExecutablePath().ParentPath() / "Templates" / "AndroidStudio";
-			Path destination = buildDir / "AndroidStudioProject";
-
-			try
-			{
-				const auto copyOptions = std::filesystem::copy_options::recursive | std::filesystem::copy_options::overwrite_existing;
-
-				std::filesystem::copy(source.GetString().CStr(), destination.GetString().CStr(), copyOptions);
-			}
-			catch (std::filesystem::filesystem_error& e)
-			{
-				OUTPUT_ERROR("Build error : {}", e.what());
-			}
-
-			Path cmakeLists = projectDir / "CMakeLists.txt";
-
-			Path   installDir(HOD_INSTALL_PREFIX);
-			Path   externalJarDirPath = installDir / "platforms" / "android" / "jar";
-			Path   jniLibsDirPath = installDir / "platforms" / "android" / "jniLibs";
-			Path   engineDirPath = installDir / "cmake";
-			String projectBuildType = "Application";
-
-			engineDirPath.PortableSeparator();
-
-			std::string cmakeArgs = fmt::format("\"-DHodEngine_DIR={}\", \"-DHOD_PROJECT_BUILD_TYPE={}\"", engineDirPath, projectBuildType);
-
-			{
-				Path   buildGradlePath = buildDir / "AndroidStudioProject" / "app" / "build.gradle.kts";
-				String content;
-				if (FileSystem::GetInstance()->ReadAllText(buildGradlePath, content) == false)
-				{
-					OUTPUT_ERROR("Build error : cannot open {}", buildGradlePath.GetString().CStr());
-					return;
-				}
-
-				auto replaceAll = [](String& str, const char* from, const char* to)
-				{
-					uint32_t fromLen = (uint32_t)strlen(from);
-					uint32_t pos = 0;
-					while ((pos = str.Find(from, pos)) != String::Npos)
-					{
-						str.Replace(pos, fromLen, to);
-						pos += (uint32_t)strlen(to);
-					}
-				};
-
-				dataDirPath.PortableSeparator();
-				cmakeLists.PortableSeparator();
-				externalJarDirPath.PortableSeparator();
-				jniLibsDirPath.PortableSeparator();
-				replaceAll(content, "[[PROJECT_GAME_DATAS]]", dataDirPath.GetString().CStr());
-				replaceAll(content, "[[PROJECT_GAME_CMAKELIST]]", cmakeLists.GetString().CStr());
-				replaceAll(content, "[[PROJECT_CMAKE_ARGS]]", cmakeArgs.c_str());
-				replaceAll(content, "[[EXTERNAL_JAR_DIR]]", externalJarDirPath.GetString().CStr());
-				replaceAll(content, "[[JNI_LIBS_DIR]]", jniLibsDirPath.GetString().CStr());
-
-				if (FileSystem::GetInstance()->WriteAllText(buildGradlePath, content) == false)
-				{
-					OUTPUT_ERROR("Build error : cannot write {}", buildGradlePath.GetString().CStr());
-					return;
-				}
-			}
-
-			{
-				Path   manifestPath = buildDir / "AndroidStudioProject" / "app" / "src" / "main" / "AndroidManifest.xml";
-				String content;
-				if (FileSystem::GetInstance()->ReadAllText(manifestPath, content) == false)
-				{
-					OUTPUT_ERROR("Build error : cannot open {}", manifestPath.GetString().CStr());
-					return;
-				}
-
-				String projectRuntimeName = Project::GetRuntimeModuleName(Project::GetInstance()->GetName()); // The library the activity loads
-				const std::string_view tag = "[[PROJECT_NAME]]";
-				uint32_t               pos = 0;
-				while ((pos = content.Find(tag, pos)) != String::Npos)
-				{
-					content.Replace(pos, static_cast<uint32_t>(tag.size()), projectRuntimeName);
-					pos += projectRuntimeName.Length();
-				}
-
-				if (FileSystem::GetInstance()->WriteAllText(manifestPath, content) == false)
-				{
-					OUTPUT_ERROR("Build error : cannot write {}", manifestPath.GetString().CStr());
-					return;
-				}
-			}
-		}
+		TaskTracker& taskTracker = GetTaskTracker();
+		uint64_t     task = taskTracker.CreateTask(fmt::format("Build {}", ApplicationBuild::GetPlatformName(platform)), "Building the application", nullptr,
+		                                           [this]() { ShowBuildWindow(_applicationBuildWindow); }); // The last build's
+		_applicationBuild->Start(&taskTracker, task);
+		_applicationBuilding = true;
+		_applicationBuildWindow.Open();
 	}
 
 	/// @brief
 	void Editor::BuildAndRun()
 	{
-		Build(BuildPlatform::Windows);
-		// todo run
+		Build(ApplicationBuild::Platform::Windows);
+		// todo run, once built
 	}
 
 	void Editor::OpenImportDialog(const Path& path)

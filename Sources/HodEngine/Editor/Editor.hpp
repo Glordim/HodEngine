@@ -13,9 +13,11 @@
 #include <HodEngine/Core/FileSystem/Path.hpp>
 
 #include "HodEngine/Editor/AssetDatabase.hpp"
+#include "HodEngine/Editor/Build/ApplicationBuild.hpp"
+#include "HodEngine/Editor/Build/BuildWindow.hpp"
+#include "HodEngine/Editor/Build/ProjectModulesBuild.hpp"
 #include "HodEngine/Editor/FpsCounter.hpp"
 #include "HodEngine/Editor/Project.hpp"
-#include "HodEngine/Editor/ProjectModulesBuild.hpp"
 
 namespace hod::inline core
 {
@@ -54,15 +56,6 @@ namespace hod::inline editor
 		_Singleton(Editor)
 
 	public:
-		enum class BuildPlatform
-		{
-			Windows,
-			Macos,
-			Linux,
-			Android,
-		};
-
-	public:
 		~Editor();
 
 	public:
@@ -84,7 +77,9 @@ namespace hod::inline editor
 
 		void Cook(const Path& asset);
 
-		void Build(BuildPlatform buildPlatform);
+		/// @brief The application built in the background (ApplicationBuild, a task of the TaskTracker), its window opened (see DrawApplicationBuild). Not
+		/// while another build goes on (see IsBuilding)
+		void Build(ApplicationBuild::Platform platform);
 		void BuildAndRun();
 
 		template<typename _EditorTabType_>
@@ -213,8 +208,12 @@ namespace hod::inline editor
 		/// @brief The asset tabs with changes not saved and no undo (see EditorTab::HasUndo): Hot Reload would lose them
 		Vector<EditorTab*> FindTabsLosingChangesOnHotReload();
 		/// @brief Hot Reload: the project's modules built first, in the background (ProjectModulesBuild, a task of the TaskTracker), then reloaded with
-		/// the editor modules once they are (see ProcessReloadRequests); not built, nothing reloaded, the build's output shown (see DrawHotReloadBuild)
+		/// the editor modules once they are (see ProcessReloadRequests); not built, nothing reloaded, the build's window shown (see DrawHotReloadBuild)
 		void               StartHotReload();
+		/// @brief Hot Reload's build or the application's goes on: one at a time, they write the same CMakeLists (see Project::GenerateProjectCMakeLists)
+		bool               IsBuilding() const;
+		/// @brief By the show button of a build's task: its window, the tasks panel closed (what it shows moves there)
+		void               ShowBuildWindow(BuildWindow& buildWindow);
 		/// @brief The floating windows of the bottom bar, one at a time: shown and focused, the other one hidden (without editor tab, the
 		/// asset browser stays drawn: it is all there is to show)
 		void ShowFloatingAssetBrowser();
@@ -222,8 +221,10 @@ namespace hod::inline editor
 		/// @brief Once they are drawn, as popups: a mouse button pressed elsewhere than on them or on their button (it toggles them), Escape
 		/// while they have the focus. Not while a popup is open: the press is its. The tasks panel also once it has no task left
 		void CloseFloatingWindows(bool assetBrowserButtonHovered, bool tasksButtonHovered);
-		/// @brief The window of Hot Reload's build once it failed: its output, Retry; closed once it builds
+		/// @brief The window of Hot Reload's build (see BuildWindow): opened once it failed, closed once it builds, by its task meanwhile
 		void               DrawHotReloadBuild();
+		/// @brief The window of the application's build (see BuildWindow): opened as it starts, again if it failed once closed, by its task meanwhile
+		void               DrawApplicationBuild();
 
 		/// @brief Until the imports and cooks are over: their code is the modules' (importers, cookers), they use the database
 		/// @param cancelQueued Those not started canceled (the editor closes), otherwise run now by this thread (a reload)
@@ -256,8 +257,12 @@ namespace hod::inline editor
 		// Hot Reload's build (see StartHotReload)
 		ProjectModulesBuild _hotReloadBuild;
 		bool                _hotReloadBuilding = false; // Pushed, its end not seen yet (see ProcessReloadRequests)
-		bool                _hotReloadBuildShown = false; // Its window (see DrawHotReloadBuild)
-		uint64_t            _hotReloadTask = 0;
+		BuildWindow         _hotReloadBuildWindow {"Hot Reload###HotReloadBuild"};
+
+		// The application's build, the last one (see Build), deleted when another one starts
+		ApplicationBuild* _applicationBuild = nullptr;
+		bool              _applicationBuilding = false; // Started, its end not seen yet (see DrawApplicationBuild)
+		BuildWindow       _applicationBuildWindow {"Build###ApplicationBuild"};
 
 		// The imports and cooks pushed (see Import, Cook), deleted once done (see DeleteDoneJobs, WaitForJobs)
 		Vector<BackgroundJob*> _jobs;

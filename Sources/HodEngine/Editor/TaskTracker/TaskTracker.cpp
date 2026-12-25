@@ -27,7 +27,8 @@ namespace hod::inline editor
 		return nullptr;
 	}
 
-	uint64_t TaskTracker::CreateTask(std::string_view name, std::string_view description, const std::function<bool()>& cancelCallback)
+	uint64_t TaskTracker::CreateTask(std::string_view name, std::string_view description, const std::function<bool()>& cancelCallback,
+	                                 const std::function<void()>& showCallback)
 	{
 		uint64_t id = _nextTaskId.fetch_add(1);
 
@@ -37,6 +38,7 @@ namespace hod::inline editor
 		task->description = description;
 		task->status = TaskStatus::Pending;
 		task->cancelCallback = cancelCallback;
+		task->showCallback = showCallback;
 
 		std::scoped_lock lock(_taskLock);
 		_tasks.PushBack(task);
@@ -175,5 +177,21 @@ namespace hod::inline editor
 				++index;
 			}
 		}
+	}
+
+	bool TaskTracker::ShowTask(uint64_t id)
+	{
+		std::function<void()> showCallback;
+		{
+			std::scoped_lock lock(_taskLock);
+			Task* task = FindTask(id);
+			if (task == nullptr || task->showCallback == nullptr)
+			{
+				return false;
+			}
+			showCallback = task->showCallback;
+		}
+		showCallback();
+		return true;
 	}
 }

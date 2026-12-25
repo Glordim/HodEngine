@@ -3,7 +3,7 @@
 
 #include <HodEngine/ImGui/Window/Modal.hpp>
 #include <HodEngine/Editor/Project.hpp>
-#include <HodEngine/Editor/ProjectModulesBuild.hpp>
+#include <HodEngine/Editor/Build/ProjectModulesBuild.hpp>
 
 namespace hod::inline editor
 {

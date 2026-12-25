@@ -141,4 +141,28 @@ namespace hod
 		EXPECT_TRUE(pendingKept);
 		EXPECT_TRUE(runningKept);
 	}
+
+	// Its show button: its callback called out of the tracker's lock (it may update the tasks), nothing without one or once removed
+	TEST(TaskTracker, ShowTask)
+	{
+		TaskTracker taskTracker;
+		uint32_t    shownCount = 0;
+		uint64_t    shown = 0;
+		shown = taskTracker.CreateTask("Shown", "", nullptr,
+		                               [&]()
+		                               {
+										   ++shownCount;
+										   EXPECT_TRUE(taskTracker.UpdateTaskDescription(shown, "Shown")); // Would lock again under the lock
+									   });
+		uint64_t plain = CreateTask(taskTracker, "Plain", TaskStatus::Running);
+
+		EXPECT_TRUE(taskTracker.ShowTask(shown));
+		EXPECT_EQ(shownCount, 1u);
+		EXPECT_FALSE(taskTracker.ShowTask(plain));
+		EXPECT_FALSE(taskTracker.ShowTask(0));
+
+		taskTracker.RemoveTask(shown);
+		EXPECT_FALSE(taskTracker.ShowTask(shown));
+		EXPECT_EQ(shownCount, 1u);
+	}
 }

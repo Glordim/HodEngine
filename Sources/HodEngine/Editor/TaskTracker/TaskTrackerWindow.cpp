@@ -82,16 +82,22 @@ namespace hod::inline editor
 		}
 		ImGui::SeparatorEx(ImGuiSeparatorFlags_Horizontal, 1.0f);
 
-		// Removed once drawn: they are drawn under the tracker's lock (see TaskTracker::ForEachTasks)
+		// Removed, shown once drawn: they are drawn under the tracker's lock (see TaskTracker::ForEachTasks)
 		Vector<uint64_t> deletedTasks;
+		uint64_t         shownTask = 0;
 		if (ImGui::BeginChild("Tasks", ImVec2(0.0f, 0.0f), 0, ImGuiWindowFlags_NoBackground))
 		{
 			taskTracker.ForEachTasks(
 				[&](const Task& task)
 				{
-					if (DrawTask(task))
+					bool shown = false;
+					if (DrawTask(task, shown))
 					{
 						deletedTasks.PushBack(task.id);
+					}
+					if (shown)
+					{
+						shownTask = task.id;
 					}
 				});
 		}
@@ -99,6 +105,10 @@ namespace hod::inline editor
 		for (uint64_t id : deletedTasks)
 		{
 			taskTracker.RemoveTask(id);
+		}
+		if (shownTask != 0)
+		{
+			taskTracker.ShowTask(shownTask);
 		}
 	}
 
@@ -297,8 +307,9 @@ namespace hod::inline editor
 
 	/// @brief
 	/// @param task
+	/// @param shown
 	/// @return
-	bool TaskTrackerWindow::DrawTask(const Task& task) const
+	bool TaskTrackerWindow::DrawTask(const Task& task, bool& shown) const
 	{
 		bool deleted = false;
 		bool finished = task.IsFinished();
@@ -322,14 +333,24 @@ namespace hod::inline editor
 			ImGui::AlignTextToFramePadding();
 			ImGui::TextUnformatted(task.name.CStr());
 
+			// Its buttons, from the progress bar leftwards: delete or cancel, then show
+			const float  spacing = ImGui::GetStyle().ItemSpacing.x;
+			const char*  actionButton = finished ? ICON_MDI_DELETE : (task.cancelCallback ? ICON_MDI_CANCEL : nullptr);
+			const float  actionButtonPosX = (actionButton != nullptr) ? progressBarPosX - spacing - CalculateButtonSize(actionButton).x : progressBarPosX;
+			if (task.showCallback)
+			{
+				ImGui::SameLine(actionButtonPosX - spacing - CalculateButtonSize(ICON_MDI_OPEN_IN_NEW).x);
+				shown = ImGui::Button(ICON_MDI_OPEN_IN_NEW);
+				ImGui::SetItemTooltip("Open its window");
+			}
 			if (finished)
 			{
-				ImGui::SameLine(progressBarPosX - ImGui::GetStyle().ItemSpacing.x - CalculateButtonSize(ICON_MDI_DELETE).x);
+				ImGui::SameLine(actionButtonPosX);
 				deleted = ImGui::Button(ICON_MDI_DELETE);
 			}
 			else if (task.cancelCallback)
 			{
-				ImGui::SameLine(progressBarPosX - ImGui::GetStyle().ItemSpacing.x - CalculateButtonSize(ICON_MDI_CANCEL).x);
+				ImGui::SameLine(actionButtonPosX);
 				ImGui::Button(ICON_MDI_CANCEL);
 			}
 

@@ -28,8 +28,9 @@ namespace hod::inline editor
 		bool  DrawSummaryButton(float height);
 
 	private:
+		/// @param shown Its show button was clicked (see Task::showCallback)
 		/// @return Its delete button was clicked
-		bool DrawTask(const Task& task) const;
+		bool DrawTask(const Task& task, bool& shown) const;
 
 	private:
 		// The bottom bar's button (see LayoutSummaryButton)
