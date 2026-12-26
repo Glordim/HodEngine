@@ -7,17 +7,22 @@
 #include "HodEngine/Editor/CMakeHelper.hpp"
 #include "HodEngine/Editor/Project.hpp"
 
+#include <HodEngine/Core/Document/Document.hpp>
+#include <HodEngine/Core/Document/DocumentReaderJson.hpp>
 #include <HodEngine/Core/FileSystem/FileSystem.hpp>
 #include <HodEngine/Core/Output/OutputService.hpp>
 #include <HodEngine/Core/ScopedGuard.hpp>
 #include <HodEngine/Game/StartupSettings.hpp>
 #include <HodEngine/GameSystems/Resource/ResourceContainer.hpp>
+#include <HodEngine/GameSystems/Resource/ResourceRef.hpp>
 #include <HodEngine/GameSystems/Resource/ResourceVariant.hpp>
 
 #include <fmt/format.h>
 
+#include <algorithm>
 #include <cstring>
 #include <filesystem>
+#include <vector>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -26,22 +31,6 @@ namespace hod::inline editor
 {
 	namespace
 	{
-		/// @brief The assets under node, in its folders too. On the database's own thread, the main one
-		void ListAssets(const AssetDatabase::FileSystemMapping& node, Vector<UID>& assets)
-		{
-			for (const AssetDatabase::FileSystemMapping* child : node._childrenAsset)
-			{
-				if (child->_asset != nullptr)
-				{
-					assets.PushBack(child->_asset->GetUid());
-				}
-			}
-			for (const AssetDatabase::FileSystemMapping* folder : node._childrenFolder)
-			{
-				ListAssets(*folder, assets);
-			}
-		}
-
 		/// @brief The folders of a resource's variants (see Cooker::Cook): the one of what doesn't vary per language, then each language's
 		template<typename Function>
 		void ForEachVariant(Function&& function)
@@ -199,10 +188,55 @@ namespace hod::inline editor
 		}
 		_startupScene = startupScene;
 		_startupSceneName = asset->GetName();
+		return true;
+	}
 
-		// What Cook goes through, each one read again there as it is then (AssetDatabase::FindSnapshot)
-		_assets.Clear();
-		ListAssets(AssetDatabase::GetInstance()->GetAssetRootNode(), _assets);
+	/// @brief
+	/// @param projectSettingsDirPath
+	/// @param roots
+	/// @return
+	bool ApplicationBuild::CollectSettingsReferences(const Path& projectSettingsDirPath, Vector<DependencyLink>& roots)
+	{
+		if (FileSystem::GetInstance()->Exists(projectSettingsDirPath) == false)
+		{
+			return true; // Every setting with its default value
+		}
+
+		std::vector<std::filesystem::path> files;
+		try
+		{
+			for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(projectSettingsDirPath.GetString().CStr()))
+			{
+				if (entry.is_regular_file() && entry.path().extension() == ".json")
+				{
+					files.push_back(entry.path());
+				}
+			}
+		}
+		catch (const std::exception& e)
+		{
+			OUTPUT_ERROR("Build error : {}", e.what());
+			return false;
+		}
+		std::sort(files.begin(), files.end()); // The same order on each build
+
+		for (const std::filesystem::path& file : files)
+		{
+			const Path         path(file.string().c_str());
+			Document           document;
+			DocumentReaderJson documentReader;
+			if (documentReader.Read(document, path) == false)
+			{
+				OUTPUT_ERROR("Build error : the project setting {} can't be read", path);
+				return false;
+			}
+			Vector<UID> uids;
+			ResourceRefBase::CollectUids(document.GetRootNode(), uids);
+			for (const UID& uid : uids)
+			{
+				roots.PushBack({uid, path.GetString()});
+			}
+		}
 		return true;
 	}
 
@@ -211,75 +245,106 @@ namespace hod::inline editor
 	/// @return
 	bool ApplicationBuild::Cook(Vector<UID>& cooked) const
 	{
+		Vector<DependencyLink> roots;
+		if (CollectSettingsReferences(Project::GetInstance()->GetProjectSettingsDirPath(), roots) == false)
+		{
+			return false;
+		}
+
 		const Path cookedDirPath = GetCookedDirPath(_platform, Config::Retail);
 		uint32_t   cookedCount = 0;
 		uint32_t   upToDateCount = 0;
 		uint32_t   failedCount = 0;
-		for (const UID& uid : _assets)
+		uint32_t   missingCount = 0;
+		auto       visit = [&](const DependencyLink& link, Vector<DependencyLink>& dependencies)
 		{
-			std::shared_ptr<Asset> asset = AssetDatabase::GetInstance()->FindSnapshot(uid);
+			std::shared_ptr<Asset> asset = AssetDatabase::GetInstance()->FindSnapshot(link._uid);
 			if (asset == nullptr)
 			{
-				OUTPUT_WARNING("Cook: the asset {} was removed since the build started, left out", uid.ToString());
-				continue;
+				OUTPUT_WARNING("Cook: {} references {}, not in the project: left out", link._referrer, link._uid.ToString());
+				++missingCount;
+				return false;
 			}
 			if (AssetDatabase::GetInstance()->FindAssetType(asset->GetType()) == nullptr)
 			{
 				OUTPUT_WARNING("Cook: {} left out, its type isn't known (its plugin disabled?)", asset->GetPath());
-				continue;
+				return false;
 			}
 			Cooker* cooker = AssetDatabase::GetInstance()->AcquireCooker(asset->GetType());
 			if (cooker == nullptr)
 			{
-				continue; // Its type has no resource
+				return false; // Its type has no resource
 			}
 			ScopedGuard releaseCooker = [cooker]() { AssetDatabase::GetInstance()->ReleaseCooker(cooker); };
 
-			// Up to date: each variant it has, as the editor's ResourceManager checks a resource (see Project)
-			bool found = false;
-			bool upToDate = true;
+			// Up to date: each variant it has, as the editor's ResourceManager checks a resource (see Project); its dependencies read with its header
+			bool        found = false;
+			bool        upToDate = true;
+			Vector<UID> mandatory;
+			Vector<UID> soft;
 			ForEachVariant(
 				[&](std::string_view variant)
 				{
-					const Path path = GetResourcePath(cookedDirPath, variant, uid);
+					const Path path = GetResourcePath(cookedDirPath, variant, link._uid);
 					if (FileSystem::GetInstance()->Exists(path) == false)
 					{
 						return;
 					}
+					ResourceContainer resource;
+					const bool        read = resource.LoadDependencies(path, ReferenceFilter::All);
+					upToDate &= read && resource.GetAssetContentHash() == asset->GetContentHash() && resource.GetCookerVersion() == cooker->GetCookerVersion();
+					if (found == false && read)
+					{
+						mandatory = resource.GetMandatoryDependencies(); // The same in each variant
+						soft = resource.GetSoftDependencies();
+					}
 					found = true;
-					ResourceContainer resourceContainer;
-					upToDate &= resourceContainer.LoadHeader(path) && resourceContainer.GetAssetContentHash() == asset->GetContentHash() &&
-					            resourceContainer.GetCookerVersion() == cooker->GetCookerVersion();
 				});
+
 			if (found && upToDate)
 			{
 				++upToDateCount;
-				cooked.PushBack(uid);
-				continue;
 			}
-
-			// Its variants of before removed: it may vary otherwise now
-			ForEachVariant(
-				[&](std::string_view variant)
-				{
-					const Path path = GetResourcePath(cookedDirPath, variant, uid);
-					if (FileSystem::GetInstance()->Exists(path) && FileSystem::GetInstance()->Remove(path) == false)
-					{
-						OUTPUT_WARNING("Cook: {} couldn't be removed", path);
-					}
-				});
-
-			OUTPUT_MESSAGE("Cook {}", asset->GetPath());
-			if (cooker->Cook(*asset, std::to_underlying(_platform), std::to_underlying(Config::Retail), std::to_underlying(ResourceVariant::Language::All), 0) == false)
+			else
 			{
-				OUTPUT_ERROR("Build error : {} couldn't be cooked", asset->GetPath());
-				++failedCount; // The others cooked still: every error seen at once
-				continue;
+				// Its variants of before removed: it may vary otherwise now
+				ForEachVariant(
+					[&](std::string_view variant)
+					{
+						const Path path = GetResourcePath(cookedDirPath, variant, link._uid);
+						if (FileSystem::GetInstance()->Exists(path) && FileSystem::GetInstance()->Remove(path) == false)
+						{
+							OUTPUT_WARNING("Cook: {} couldn't be removed", path);
+						}
+					});
+
+				OUTPUT_MESSAGE("Cook {}", asset->GetPath());
+				if (cooker->Cook(*asset, std::to_underlying(_platform), std::to_underlying(Config::Retail), std::to_underlying(ResourceVariant::Language::All), 0) == false)
+				{
+					OUTPUT_ERROR("Build error : {} couldn't be cooked", asset->GetPath());
+					++failedCount; // The others cooked still: every error seen at once. Its dependencies not known: not followed
+					return false;
+				}
+				++cookedCount;
+				mandatory = cooker->GetMandatoryDependencies(); // As written in its resource
+				soft = cooker->GetSoftDependencies();
 			}
-			++cookedCount;
-			cooked.PushBack(uid);
-		}
-		OUTPUT_MESSAGE("Cook: {} cooked, {} up to date, {} failed", cookedCount, upToDateCount, failedCount);
+
+			cooked.PushBack(link._uid);
+			const String referrer = asset->GetPath().GetString();
+			for (const Vector<UID>* kind : {&mandatory, &soft})
+			{
+				for (const UID& dependency : *kind)
+				{
+					dependencies.PushBack({dependency, referrer});
+				}
+			}
+			return true;
+		};
+		const uint32_t reachedCount = WalkDependencies(roots, visit);
+
+		OUTPUT_MESSAGE("Cook: {} reached from {} references of the project settings, {} cooked, {} up to date, {} failed, {} missing", reachedCount, roots.Size(),
+		               cookedCount, upToDateCount, failedCount, missingCount);
 		return failedCount == 0;
 	}
 
