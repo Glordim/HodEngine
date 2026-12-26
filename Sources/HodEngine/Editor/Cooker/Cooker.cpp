@@ -12,6 +12,7 @@
 #include "HodEngine/Editor/Project.hpp"
 #include "HodEngine/Editor/TaskTracker/TaskTracker.hpp"
 #include "HodEngine/GameSystems/Resource/ResourceContainer.hpp"
+#include "HodEngine/GameSystems/Resource/ResourceRef.hpp"
 
 #include <atomic>
 #include <type_traits>
@@ -142,6 +143,9 @@ namespace hod::inline editor
 
 		ClearDataBlocks();
 		ScopedGuard cleanupDataBlocks = [&]() { ClearDataBlocks(); };
+		_assetUid = asset.GetUid();
+		_mandatoryDependencies.Clear();
+		_softDependencies.Clear();
 
 		Editor::GetInstance()->GetTaskTracker().UpdateTaskProgress(_taskId, 2.0f);
 		Editor::GetInstance()->GetTaskTracker().UpdateTaskDescription(_taskId, "Creating tmp folder");
@@ -236,6 +240,7 @@ namespace hod::inline editor
 					resourceContainer.SetType(asset.GetType());
 					resourceContainer.SetCookerVersion(_cookerVersion);
 					resourceContainer.SetAssetContentHash(asset.GetContentHash());
+					resourceContainer.SetDependencies(_mandatoryDependencies, _softDependencies);
 
 					bool hasDataBlock = false;
 					for (DataBlock* dataBlock : _dataBlocks)
@@ -287,6 +292,69 @@ namespace hod::inline editor
 		Path tmpFile = _tmpDir / (String(name) + "_" + String::Format("%u", _dataBlocks.Size()));
 		_dataBlocks.PushBack(DefaultAllocator::GetInstance().New<DataBlock>(name, tmpFile, compressed, platforms, configs, languages));
 		return _dataBlocks.Back()->GetStream();
+	}
+
+	/// @brief
+	/// @param uid
+	/// @param kind
+	void Cooker::AddDependency(const UID& uid, DependencyKind kind)
+	{
+		if (uid.IsValid() == false || uid == _assetUid)
+		{
+			return;
+		}
+		auto find = [&uid](const Vector<UID>& uids)
+		{
+			for (uint32_t index = 0; index < uids.Size(); ++index)
+			{
+				if (uids[index] == uid)
+				{
+					return static_cast<int64_t>(index);
+				}
+			}
+			return static_cast<int64_t>(-1);
+		};
+		if (find(_mandatoryDependencies) >= 0)
+		{
+			return;
+		}
+		const int64_t softIndex = find(_softDependencies);
+		if (kind == DependencyKind::Soft)
+		{
+			if (softIndex < 0)
+			{
+				_softDependencies.PushBack(uid);
+			}
+			return;
+		}
+		if (softIndex >= 0)
+		{
+			_softDependencies.Erase(static_cast<uint32_t>(softIndex)); // Needed after all
+		}
+		_mandatoryDependencies.PushBack(uid);
+	}
+
+	/// @brief
+	/// @param documentNode
+	/// @param kind
+	void Cooker::AddDependencies(const DocumentNode& documentNode, DependencyKind kind)
+	{
+		Vector<UID> uids;
+		ResourceRefBase::CollectUids(documentNode, uids);
+		for (const UID& uid : uids)
+		{
+			AddDependency(uid, kind);
+		}
+	}
+
+	/// @brief
+	/// @param references
+	void Cooker::AddDependencies(const Vector<const ResourceRefBase*>& references)
+	{
+		for (const ResourceRefBase* reference : references)
+		{
+			AddDependency(reference->GetUid(), reference->IsMandatory() ? DependencyKind::Mandatory : DependencyKind::Soft);
+		}
 	}
 
 	void Cooker::UpdateFillDataBlockProgress(float percent)

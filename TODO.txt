@@ -1,3 +1,18 @@
+# Resources: the kinds of the dependencies of the scenes, prefabs and UI prefabs (before a preload uses them)
+
+Their cookers (SceneCooker, PrefabCooker, UIPrefabCooker) take every UID of their document as a soft dependency (Cooker::AddDependencies):
+the set is complete (an application build takes them all), their mandatory part only holds the prefabs of their instances.
+- Why: a ResourceRef and a SoftResourceRef are written the same (a UID), and an instance's override names a property of a component of its
+  prefab, whose type the scene doesn't say. Taken as mandatory, a level would load the next one its door overrides (a SoftResourceRef), then
+  the one after...; as soft, a preload misses the ResourceRef among them (a sprite overridden): loaded as today, when the scene is read.
+- So: ResourceContainer::GetMandatoryDependencies of these types is not their mandatory dependencies. Not used so until this is done.
+- To do: a typed walk of the document, nothing deserialized nor loaded: a component's type by its "Type", the one an override names by the
+  document of its prefab's asset (nested instances too); the UI's nodes alike (their states' and animations' values stay soft: loaded when
+  first applied).
+- The data items and tables, the materials, material instances and fonts declare theirs of their exact kinds already.
+
+---------
+
 # TextureCompression
 
 - Vulkan BC7

@@ -106,6 +106,10 @@ namespace hod::inline editor
 
 		const Vector<FontResource::Style> styles = fontSettings.GetStyles();
 		const uint32_t                    styleCount = styles.Size();
+		for (const FontResource::Style& style : styles)
+		{
+			AddDependency(style._face, DependencyKind::Soft); // Not loaded by the font: a text loads the face of its style (see TextNode)
+		}
 		infoOutStream.Write(&styleCount, sizeof(styleCount));
 		for (const FontResource::Style& style : styles)
 		{
@@ -119,6 +123,10 @@ namespace hod::inline editor
 
 		const Vector<UID> fallbacks = fontSettings.GetFallbacks(asset.GetUid());
 		const uint32_t    fallbackCount = fallbacks.Size();
+		for (const UID& fallback : fallbacks)
+		{
+			AddDependency(fallback, DependencyKind::Soft); // As its faces: loaded for what a text draws with them
+		}
 		infoOutStream.Write(&fallbackCount, sizeof(fallbackCount));
 		for (const UID& fallback : fallbacks)
 		{

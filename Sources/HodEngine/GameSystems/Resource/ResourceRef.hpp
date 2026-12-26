@@ -10,6 +10,11 @@
 
 #include <cstdint>
 
+namespace hod::inline core
+{
+	class DocumentNode;
+}
+
 namespace hod::inline gamesystems
 {
 	class ResourceLoadProgress;
@@ -43,6 +48,10 @@ namespace hod::inline gamesystems
 		/// then loaded together (LoadMandatory). All: the soft ones too, what it may need at all
 		static void CollectReferences(const ReflectionDescriptor& reflectionDescriptor, void* instance, Vector<const ResourceRefBase*>& references,
 		                              ReferenceFilter filter);
+		/// @brief Adds each UID written in a document, nothing deserialized: the references as they are serialized (an object of _low and _high: a
+		/// ResourceRef, a SoftResourceRef, a UID property) and the UIDs written as strings (a UI prefab instance's prefab). Their kind isn't known:
+		/// both references are written the same
+		static void CollectUids(const DocumentNode& documentNode, Vector<UID>& uids);
 		/// @brief Loads the resources of these references and waits for them: asked for all at once, loaded in their order by this thread and the loading ones
 		/// @param priority Of what isn't loaded by this thread: Preloaded for what is prepared ahead (ScenePreload)
 		/// @param progress Follows them as they are there, whatever the thread loading each one, read by another thread meanwhile (a loading screen)

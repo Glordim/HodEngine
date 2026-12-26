@@ -264,6 +264,29 @@ namespace hod::reference_loading_tests
 		}
 	}
 
+	// The prefabs its instances need, from the document, nothing loaded: once each, in their order, not the entities of their own
+	TEST(SceneSerializer, CollectPrefabs)
+	{
+		UID       first = UID::GenerateUID();
+		UID       second = UID::GenerateUID();
+		Document  document;
+		DocumentNode& entitiesNode = document.GetRootNode().AddChild("Entities");
+		auto      addInstance = [&entitiesNode](UID& prefab)
+		{
+			ASSERT_TRUE(Serializer::Serialize(prefab, entitiesNode.AddChild("").AddChild("PrefabInstance").AddChild("UID")));
+		};
+		addInstance(first);
+		entitiesNode.AddChild("").AddChild("_localId").SetUInt64(3);
+		addInstance(second);
+		addInstance(first);
+
+		Vector<UID> prefabs;
+		SceneSerializer::CollectPrefabs(entitiesNode, prefabs);
+		ASSERT_EQ(prefabs.Size(), 2u);
+		EXPECT_EQ(prefabs[0], first);
+		EXPECT_EQ(prefabs[1], second);
+	}
+
 	// Read in a scene of a world: before its components are constructed
 	TEST_F(ReferenceLoadingTest, BeforeTheComponentsAreConstructed)
 	{

@@ -4,8 +4,15 @@
 #include "HodEngine/Editor/Asset.hpp"
 #include "HodEngine/Editor/AssetContainer.hpp"
 #include "HodEngine/Core/Output/OutputService.hpp"
+#include "HodEngine/GameSystems/Resource/ResourceRef.hpp"
 #include "HodEngine/GameSystems/Resource/ResourceVariant.hpp"
+#include "HodEngine/Core/Document/Document.hpp"
+#include "HodEngine/Core/Document/DocumentReaderJson.hpp"
+#include "HodEngine/Core/Serialization/Serializer.hpp"
+#include "HodEngine/Game/DataStruct/DataStruct.hpp"
+#include "HodEngine/Game/DataStruct/DataStructFactory.hpp"
 
+#include <cstring>
 #include <utility>
 
 namespace hod::inline editor
@@ -32,6 +39,33 @@ namespace hod::inline editor
 		{
 			OUTPUT_ERROR("DataItemCooker: can't read 'Settings' data block");
 			return false;
+		}
+
+		// Its data's references, of their kinds: read as DataItemResource reads it, its struct known while its module is loaded
+		Vector<char> json;
+		json.Resize(settingsData.Size() + 1);
+		std::memcpy(json.Data(), settingsData.Data(), settingsData.Size());
+		json[settingsData.Size()] = '\0'; // Read up to it
+		Document           document;
+		DocumentReaderJson documentReader;
+		if (documentReader.Read(document, json.Data(), settingsData.Size()) == false)
+		{
+			OUTPUT_ERROR("DataItemCooker: can't read 'Settings' data block");
+			return false;
+		}
+		DataStruct* data = Serializer::DeserializeWithType<DataStruct>(document.GetRootNode(),
+		                                                               [](RttiType type) { return DataStructFactory::GetInstance()->FindReflectionDescriptor(type); });
+		if (data != nullptr)
+		{
+			Vector<const ResourceRefBase*> references;
+			ResourceRefBase::CollectReferences(data->GetReflectionDescriptorV(), data, references, ReferenceFilter::All);
+			AddDependencies(references);
+			data->GetReflectionDescriptorV().DeleteInstance(data);
+		}
+		else
+		{
+			OUTPUT_WARNING("DataItemCooker: its data struct {} isn't known (its module isn't loaded): its references taken as soft", Serializer::ReadType(document.GetRootNode()));
+			AddDependencies(document.GetRootNode(), DependencyKind::Soft);
 		}
 
 		Stream& settingsStream = AddDataBlockStream("Settings", false, std::to_underlying(Platform::All), std::to_underlying(Config::All), std::to_underlying(ResourceVariant::Language::All));

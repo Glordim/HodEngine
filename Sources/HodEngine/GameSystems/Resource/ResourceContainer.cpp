@@ -7,6 +7,7 @@
 #include "HodEngine/Core/Hash.hpp"
 #include "HodEngine/Core/Output/OutputService.hpp"
 #include "HodEngine/Core/Stream/FileStream.hpp"
+#include "HodEngine/GameSystems/Resource/ResourceRef.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -18,10 +19,10 @@ namespace hod::inline gamesystems
 
 	/// @brief Read the fixed Header
 	/// @param stream
+	/// @param header
 	/// @return
-	bool ResourceContainer::ReadHeader(Stream& stream)
+	bool ResourceContainer::ReadHeader(Stream& stream, Header& header)
 	{
-		Header header;
 		if (stream.Read(&header, sizeof(header)) != sizeof(header))
 		{
 			OUTPUT_ERROR("ResourceContainer::ReadHeader: read failed");
@@ -43,6 +44,8 @@ namespace hod::inline gamesystems
 		_type = header.type;
 		_assetContentHash = header.assetContentHash;
 		_cookerVersion = header.cookerVersion;
+		_mandatoryDependencyCount = header.mandatoryDependencyCount;
+		_softDependencyCount = header.softDependencyCount;
 
 		return true;
 	}
@@ -59,7 +62,57 @@ namespace hod::inline gamesystems
 			return false;
 		}
 
-		return ReadHeader(fileStream);
+		Header header;
+		return ReadHeader(fileStream, header);
+	}
+
+	/// @brief
+	/// @param path
+	/// @param filter
+	/// @return
+	bool ResourceContainer::LoadDependencies(const Path& path, ReferenceFilter filter)
+	{
+		FileStream fileStream;
+		if (fileStream.Open(path) == false)
+		{
+			OUTPUT_ERROR("ResourceContainer::LoadDependencies: can't open {}", path);
+			return false;
+		}
+
+		Header header;
+		if (ReadHeader(fileStream, header) == false)
+		{
+			return false;
+		}
+
+		// Right after the header: the mandatory ones first
+		const uint32_t   softCount = (filter == ReferenceFilter::All) ? header.softDependencyCount : 0;
+		const uint32_t   count = header.mandatoryDependencyCount + softCount;
+		Vector<uint64_t> values;
+		values.Resize(2 * count);
+		if (count > 0 && fileStream.Read(values.Data(), count * DependencySize) != count * DependencySize)
+		{
+			OUTPUT_ERROR("ResourceContainer::LoadDependencies: read failed in {}", path);
+			return false;
+		}
+
+		_mandatoryDependencies.Clear();
+		_softDependencies.Clear();
+		_mandatoryDependencies.Reserve(header.mandatoryDependencyCount);
+		_softDependencies.Reserve(softCount);
+		for (uint32_t index = 0; index < count; ++index)
+		{
+			const UID uid(values[2 * index], values[2 * index + 1]);
+			if (index < header.mandatoryDependencyCount)
+			{
+				_mandatoryDependencies.PushBack(uid);
+			}
+			else
+			{
+				_softDependencies.PushBack(uid);
+			}
+		}
+		return true;
 	}
 
 	/// @brief Read the whole resource (Header + Data)
@@ -74,13 +127,15 @@ namespace hod::inline gamesystems
 			return false;
 		}
 
-		if (ReadHeader(fileStream) == false)
+		Header header;
+		if (ReadHeader(fileStream, header) == false)
 		{
 			return false;
 		}
 
-		uint32_t dataBlockCount = 0;
-		fileStream.Read(&dataBlockCount, sizeof(dataBlockCount));
+		// Its table after the dependencies, not read (see LoadDependencies)
+		const uint32_t dataBlockCount = header.dataBlockCount;
+		fileStream.Seek(static_cast<uint32_t>(sizeof(Header)) + (header.mandatoryDependencyCount + header.softDependencyCount) * DependencySize, Stream::SeekOrigin::Begin);
 
 		Vector<DataBlockLocation> dataBlockLocation;
 		dataBlockLocation.Resize(dataBlockCount);
@@ -91,7 +146,7 @@ namespace hod::inline gamesystems
 		uint32_t compressedCount = 0;
 		for (uint32_t i = 0; i < dataBlockCount; ++i)
 		{
-			if (dataBlockLocation[i].compressed)
+			if (dataBlockLocation[i].compressed != 0)
 			{
 				++compressedCount;
 			}
@@ -104,10 +159,10 @@ namespace hod::inline gamesystems
 			_internalDataBlockStream[i].SetRange((uint32_t)dataBlockLocation[i].position, dataBlockLocation[i].size);
 
 			_dataBlocks[i]._hashName = dataBlockLocation[i].hashName;
-			_dataBlocks[i]._compressed = dataBlockLocation[i].compressed;
+			_dataBlocks[i]._compressed = dataBlockLocation[i].compressed != 0;
 			_dataBlocks[i]._uncompressedSize = dataBlockLocation[i].uncompressedSize;
 
-			if (dataBlockLocation[i].compressed)
+			if (dataBlockLocation[i].compressed != 0)
 			{
 				_internalCompressionStream.EmplaceBack(_internalDataBlockStream[i]);
 				_dataBlocks[i]._stream = &_internalCompressionStream.Back();
@@ -135,16 +190,34 @@ namespace hod::inline gamesystems
 			return false;
 		}
 
+		uint32_t dataBlockCount = _dataBlocks.Size();
+
 		Header header;
 		std::memcpy(header.magic, MAGIC, sizeof(MAGIC));
 		header.formatVersion = FORMAT_VERSION;
+		header.cookerVersion = _cookerVersion;
 		header.type = _type;
 		header.assetContentHash = _assetContentHash;
-		header.cookerVersion = _cookerVersion;
+		header.mandatoryDependencyCount = _mandatoryDependencies.Size();
+		header.softDependencyCount = _softDependencies.Size();
+		header.dataBlockCount = dataBlockCount;
 		file.Write(&header, sizeof(header));
 
-		uint32_t dataBlockCount = _dataBlocks.Size();
-		file.Write(&dataBlockCount, sizeof(dataBlockCount));
+		// The mandatory ones then the soft ones, in one write
+		Vector<uint64_t> dependencies;
+		dependencies.Reserve(2 * (_mandatoryDependencies.Size() + _softDependencies.Size()));
+		for (const Vector<UID>* kind : {&_mandatoryDependencies, &_softDependencies})
+		{
+			for (const UID& uid : *kind)
+			{
+				dependencies.PushBack(uid.GetLow());
+				dependencies.PushBack(uid.GetHigh());
+			}
+		}
+		if (dependencies.Empty() == false)
+		{
+			file.Write(dependencies.Data(), dependencies.Size() * static_cast<uint32_t>(sizeof(uint64_t)));
+		}
 
 		uint32_t tablePosition = file.GetPosition();
 		Vector<DataBlockLocation> dataBlockLocations;
@@ -156,7 +229,7 @@ namespace hod::inline gamesystems
 		{
 			dataBlockLocations[i].hashName = _dataBlocks[i]._hashName;
 			dataBlockLocations[i].position = file.GetPosition();
-			dataBlockLocations[i].compressed = _dataBlocks[i]._compressed;
+			dataBlockLocations[i].compressed = _dataBlocks[i]._compressed ? 1 : 0;
 			dataBlockLocations[i].size = 0;
 
 			Stream& realStream = _dataBlocks[i]._compressed ? *static_cast<CompressionStream*>(_dataBlocks[i]._stream)->GetRealStream() : *_dataBlocks[i]._stream;
@@ -216,6 +289,34 @@ namespace hod::inline gamesystems
 	void ResourceContainer::SetAssetContentHash(uint64_t assetContentHash)
 	{
 		_assetContentHash = assetContentHash;
+	}
+
+	uint32_t ResourceContainer::GetMandatoryDependencyCount() const
+	{
+		return _mandatoryDependencyCount;
+	}
+
+	uint32_t ResourceContainer::GetSoftDependencyCount() const
+	{
+		return _softDependencyCount;
+	}
+
+	const Vector<UID>& ResourceContainer::GetMandatoryDependencies() const
+	{
+		return _mandatoryDependencies;
+	}
+
+	const Vector<UID>& ResourceContainer::GetSoftDependencies() const
+	{
+		return _softDependencies;
+	}
+
+	void ResourceContainer::SetDependencies(const Vector<UID>& mandatory, const Vector<UID>& soft)
+	{
+		_mandatoryDependencies = mandatory;
+		_softDependencies = soft;
+		_mandatoryDependencyCount = mandatory.Size();
+		_softDependencyCount = soft.Size();
 	}
 
 	const Vector<ResourceContainer::DataBlockInfo>& ResourceContainer::GetDataBlocks() const

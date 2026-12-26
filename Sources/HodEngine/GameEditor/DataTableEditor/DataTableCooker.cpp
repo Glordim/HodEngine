@@ -12,6 +12,7 @@
 #include "HodEngine/Core/Serialization/Serializer.hpp"
 #include "HodEngine/GameEditor/DataTableEditor/DataTableAssetData.hpp"
 #include "HodEngine/Game/DataStruct/DataStruct.hpp"
+#include <HodEngine/GameSystems/Resource/ResourceRef.hpp>
 #include <HodEngine/GameSystems/Resource/ResourceVariant.hpp>
 
 #include <algorithm>
@@ -60,6 +61,17 @@ namespace hod::inline editor
 		// then a JSON document holding only the rows, in the table's order. The runtime resource reads its key index
 		// as is (a binary search, nothing to hash, sort or parse out of JSON at Initialize time) and keeps the order.
 		const Vector<DataTableAssetData::Row>& rows = data._rows;
+
+		// Its rows' references, of their kinds
+		Vector<const ResourceRefBase*> references;
+		for (const DataTableAssetData::Row& row : rows)
+		{
+			if (row._data != nullptr)
+			{
+				ResourceRefBase::CollectReferences(row._data->GetReflectionDescriptorV(), row._data, references, ReferenceFilter::All);
+			}
+		}
+		AddDependencies(references);
 
 		Vector<std::pair<uint64_t, uint32_t>> keyHashRows; // Key hash, row index
 		keyHashRows.Reserve(rows.Size());

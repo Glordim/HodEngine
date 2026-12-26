@@ -37,6 +37,7 @@ namespace hod::inline editor
 			OUTPUT_ERROR("MaterialInstanceCooker: can't read 'Settings' data block");
 			return false;
 		}
+		AddDependencies(document.GetRootNode(), DependencyKind::Mandatory); // Its material, its textures: its resource is built with them
 
 		Stream& settingsStream = AddDataBlockStream("Settings", false, std::to_underlying(Platform::All), std::to_underlying(Config::All), std::to_underlying(ResourceVariant::Language::All));
 		DocumentWriterJson documentWriter;

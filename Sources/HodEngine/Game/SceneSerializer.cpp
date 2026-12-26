@@ -296,20 +296,41 @@ namespace hod::inline game
 	/// @param entitiesNode
 	void SceneSerializer::RequestPrefabs(const DocumentNode& entitiesNode)
 	{
+		Vector<UID> prefabs;
+		CollectPrefabs(entitiesNode, prefabs);
+		for (const UID& uid : prefabs)
+		{
+			if (_prefabRequests.find(uid) == _prefabRequests.end())
+			{
+				_prefabRequests.emplace(uid, ResourceManager::GetInstance()->Request(PrefabResource::GetReflectionDescriptor(), uid, ResourceRequest::Priority::Needed));
+			}
+		}
+	}
+
+	/// @brief
+	/// @param entitiesNode
+	/// @param prefabs
+	void SceneSerializer::CollectPrefabs(const DocumentNode& entitiesNode, Vector<UID>& prefabs)
+	{
 		for (const DocumentNode* entityNode = entitiesNode.GetFirstChild(); entityNode != nullptr; entityNode = entityNode->GetNextSibling())
 		{
 			const DocumentNode* prefabInstanceNode = entityNode->GetChild("PrefabInstance");
-			if (prefabInstanceNode == nullptr)
+			const DocumentNode* uidNode = (prefabInstanceNode != nullptr) ? prefabInstanceNode->GetChild("UID") : nullptr;
+			if (uidNode == nullptr)
 			{
 				continue;
 			}
 
 			UID uid;
-			Serializer::Deserialize(uid, *prefabInstanceNode->GetChild("UID"));
-			auto it = _prefabRequests.find(uid);
-			if (it == _prefabRequests.end())
+			Serializer::Deserialize(uid, *uidNode);
+			bool known = false;
+			for (const UID& prefab : prefabs)
 			{
-				_prefabRequests.emplace(uid, ResourceManager::GetInstance()->Request(PrefabResource::GetReflectionDescriptor(), uid, ResourceRequest::Priority::Needed));
+				known |= (prefab == uid);
+			}
+			if (known == false)
+			{
+				prefabs.PushBack(uid);
 			}
 		}
 	}

@@ -36,6 +36,10 @@ namespace hod::inline game
 		/// prepared ahead (ScenePreload). All: the soft ones too
 		void	CollectReferences(Vector<const ResourceRefBase*>& references, ReferenceFilter filter) const;
 
+		/// @brief The prefabs instantiated by these entities (an "Entities" node as SerializeEntity writes it), nothing loaded: not the ones instantiated
+		/// in these prefabs. Once each
+		static void CollectPrefabs(const DocumentNode& entitiesNode, Vector<UID>& prefabs);
+
 		const Vector<Entity*>&		GetEntities() const;
 		const Vector<Component*>&	GetComponents() const;
 

@@ -241,6 +241,60 @@ namespace hod::resource_ref_tests
 		EXPECT_EQ(ReferencedResource::_aliveCount, 0);
 	}
 
+	// What a cooker, a build scanning the project settings, finds in a document, nothing deserialized: each UID written by a ResourceRef, a
+	// SoftResourceRef, a UID property (a setting naming an asset), as a string (a UI prefab instance's prefab); not what only looks like one
+	TEST_F(ResourceRefTest, UidsWrittenInADocument)
+	{
+		Holder holder;
+		Read(holder);
+		Document document;
+		ASSERT_TRUE(Serializer::Serialize(holder, document.GetRootNode()));
+		DocumentNode& root = document.GetRootNode();
+
+		UID property = UID::GenerateUID();
+		ASSERT_TRUE(Serializer::Serialize(property, root.AddChild("_property")));
+		const UID asString = UID::GenerateUID();
+		root.AddChild("Prefab").SetString(asString.ToString());
+
+		UID invalid;
+		ASSERT_TRUE(Serializer::Serialize(invalid, root.AddChild("_invalid")));
+		DocumentNode& moreThanAUid = root.AddChild("_moreThanAUid");
+		moreThanAUid.AddChild("_low").SetUInt64(1);
+		moreThanAUid.AddChild("_high").SetUInt64(2);
+		moreThanAUid.AddChild("_other").SetUInt64(3);
+		root.AddChild("_notHexadecimal").SetString("zzzzzzzz-zzzz-zzzz-zzzz-zzzzzzzzzzzz");
+		root.AddChild("_name").SetString("Goblin");
+
+		Vector<UID> uids;
+		ResourceRefBase::CollectUids(root, uids);
+
+		const ResourceRefBase* references[] = {
+			&holder._inherited, &holder._mandatory, &holder._soft, &holder._mandatoryArray[0], &holder._mandatoryArray[1], &holder._softArray[0],
+			&holder._softArray[1], &holder._nested._mandatory, &holder._nested._soft, &holder._nestedArray[0]._mandatory, &holder._nestedArray[0]._soft,
+			&holder._nestedArray[1]._mandatory, &holder._nestedArray[1]._soft,
+		};
+		auto contains = [&uids](const UID& uid)
+		{
+			for (const UID& collected : uids)
+			{
+				if (collected == uid)
+				{
+					return true;
+				}
+			}
+			return false;
+		};
+		EXPECT_EQ(uids.Size(), std::size(references) + 2);
+		for (const ResourceRefBase* reference : references)
+		{
+			EXPECT_TRUE(contains(reference->GetUid()));
+		}
+		EXPECT_TRUE(contains(property));
+		EXPECT_TRUE(contains(asString));
+		EXPECT_FALSE(contains(UID(1, 2)));
+		EXPECT_EQ(ReferencedResource::_aliveCount, 0);
+	}
+
 	TEST_F(ResourceRefTest, MandatoryLoadedAsSoonAsSet)
 	{
 		ResourceRef<ReferencedResource> reference;

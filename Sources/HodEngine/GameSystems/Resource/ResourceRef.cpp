@@ -5,12 +5,64 @@
 #include "HodEngine/GameSystems/Resource/ResourceLoadProgress.hpp"
 #include "HodEngine/GameSystems/Resource/ResourceManager.hpp"
 
+#include <HodEngine/Core/Document/DocumentNode.hpp>
 #include <HodEngine/Core/Reflection/Properties/ReflectionPropertyArray.hpp>
 #include <HodEngine/Core/Reflection/Properties/ReflectionPropertyObject.hpp>
 #include <HodEngine/Core/Reflection/ReflectionDescriptor.hpp>
 
+#include <string_view>
+
 namespace hod::inline gamesystems
 {
+	namespace
+	{
+		/// @brief Written as UID::ToString writes it: 8-4-4-4-12 hexadecimal digits. Checked before UID::FromString, which logs an error otherwise
+		bool IsUidString(std::string_view string)
+		{
+			if (string.size() != 36)
+			{
+				return false;
+			}
+			for (size_t index = 0; index < string.size(); ++index)
+			{
+				const char character = string[index];
+				if (index == 8 || index == 13 || index == 18 || index == 23)
+				{
+					if (character != '-')
+					{
+						return false;
+					}
+				}
+				else if ((character >= '0' && character <= '9') == false && (character >= 'a' && character <= 'f') == false &&
+				         (character >= 'A' && character <= 'F') == false)
+				{
+					return false;
+				}
+			}
+			return true;
+		}
+
+		/// @brief A UID as Serializer writes it: an object of exactly _low and _high
+		bool ReadUidObject(const DocumentNode& node, UID& uid)
+		{
+			const DocumentNode* first = node.GetFirstChild();
+			const DocumentNode* second = (first != nullptr) ? first->GetNextSibling() : nullptr;
+			if (second == nullptr || second->GetNextSibling() != nullptr || first->GetType() != DocumentNode::Type::UInt64 ||
+			    second->GetType() != DocumentNode::Type::UInt64)
+			{
+				return false;
+			}
+			const DocumentNode* low = node.GetChild("_low");
+			const DocumentNode* high = node.GetChild("_high");
+			if (low == nullptr || high == nullptr)
+			{
+				return false;
+			}
+			uid = UID(low->GetUInt64(), high->GetUInt64());
+			return true;
+		}
+	}
+
 	DESCRIBE_REFLECTED_CLASS(ResourceRefBase)
 	{
 		HOD_PROPERTY(_uid);
@@ -94,6 +146,44 @@ namespace hod::inline gamesystems
 					}
 				}
 			}
+		}
+	}
+
+	/// @brief
+	/// @param documentNode
+	/// @param uids
+	void ResourceRefBase::CollectUids(const DocumentNode& documentNode, Vector<UID>& uids)
+	{
+		if (documentNode.GetType() == DocumentNode::Type::String)
+		{
+			const String& string = documentNode.GetString();
+			if (IsUidString(std::string_view(string.CStr(), string.Length())))
+			{
+				const UID uid = UID::FromString(string.CStr());
+				if (uid.IsValid())
+				{
+					uids.PushBack(uid);
+				}
+			}
+			return;
+		}
+		if (documentNode.GetType() != DocumentNode::Type::Object && documentNode.GetType() != DocumentNode::Type::Array)
+		{
+			return;
+		}
+
+		UID uid;
+		if (documentNode.GetType() == DocumentNode::Type::Object && ReadUidObject(documentNode, uid))
+		{
+			if (uid.IsValid())
+			{
+				uids.PushBack(uid);
+			}
+			return;
+		}
+		for (const DocumentNode* child = documentNode.GetFirstChild(); child != nullptr; child = child->GetNextSibling())
+		{
+			CollectUids(*child, uids);
 		}
 	}
 

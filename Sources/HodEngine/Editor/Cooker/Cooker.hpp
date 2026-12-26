@@ -4,6 +4,9 @@
 #include <HodEngine/Core/Stream/SpillStream.hpp>
 #include <HodEngine/Core/Stream/CompressionStream.hpp>
 #include <HodEngine/Core/FileSystem/Path.hpp>
+#include <HodEngine/Core/UID.hpp>
+#include <HodEngine/Core/Vector.hpp>
+#include <HodEngine/GameSystems/Resource/ResourceContainer.hpp>
 #include <HodEngine/GameSystems/Resource/ResourceVariant.hpp>
 
 #include <cstdint>
@@ -11,6 +14,16 @@
 #include <type_traits>
 
 #undef max
+
+namespace hod::inline core
+{
+	class DocumentNode;
+}
+
+namespace hod::inline gamesystems
+{
+	class ResourceRefBase;
+}
 
 namespace hod::inline editor
 {
@@ -68,6 +81,10 @@ namespace hod::inline editor
 
 		uint32_t GetCookerVersion() const { return _cookerVersion; }
 
+		/// @brief Those of its last cook (see AddDependency), as written in its resource
+		const Vector<UID>& GetMandatoryDependencies() const { return _mandatoryDependencies; }
+		const Vector<UID>& GetSoftDependencies() const { return _softDependencies; }
+
 	protected:
 
 		virtual bool FillDataBlock(const Asset& asset, uint32_t platforms, uint8_t configs, uint32_t languages) = 0;
@@ -75,6 +92,15 @@ namespace hod::inline editor
 		void UpdateFillDataBlockDescription(std::string_view description);
 
 		Stream& AddDataBlockStream(std::string_view name, bool compressed, uint32_t platforms, uint8_t configs, uint32_t languages);
+
+		/// @brief By FillDataBlock: a resource the one cooked needs at runtime, the UID of its asset, written in each of its variants (see
+		/// ResourceContainer::GetMandatoryDependencies). Of the kind the runtime resource needs it, whatever the editor's data say (a material
+		/// instance's material: mandatory, its resource is built with it). Once each (mandatory over soft), not an invalid UID nor its own asset's
+		void AddDependency(const UID& uid, DependencyKind kind);
+		/// @brief Each UID written in documentNode (see ResourceRefBase::CollectUids), of this kind
+		void AddDependencies(const DocumentNode& documentNode, DependencyKind kind);
+		/// @brief Each of these references (see ResourceRefBase::CollectReferences, ReferenceFilter::All), of its kind (IsMandatory)
+		void AddDependencies(const Vector<const ResourceRefBase*>& references);
 
 		void SetCookerVersion(uint32_t cookerVersion);
 
@@ -84,6 +110,11 @@ namespace hod::inline editor
 	private:
 		Path _tmpDir;
 		uint64_t _taskId = 0;
+
+		// Of the cook going on (see AddDependency)
+		UID         _assetUid;
+		Vector<UID> _mandatoryDependencies;
+		Vector<UID> _softDependencies;
 
 		uint32_t _cookerVersion = 0;
 

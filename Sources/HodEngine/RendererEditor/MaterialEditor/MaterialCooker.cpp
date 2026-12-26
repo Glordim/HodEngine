@@ -1,5 +1,9 @@
 #include "HodEngine/RendererEditor/Pch.hpp"
 #include "HodEngine/Core/Output/OutputService.hpp"
+#include <HodEngine/Core/Document/Document.hpp>
+#include <HodEngine/Core/Document/DocumentReaderJson.hpp>
+
+#include <cstring>
 #include "HodEngine/RendererEditor/MaterialEditor/MaterialCooker.hpp"
 
 #include <HodEngine/Core/FileSystem/FileSystem.hpp>
@@ -148,6 +152,20 @@ namespace hod::inline editor
 				OUTPUT_ERROR("MaterialCooker: can't read 'Settings' data block");
 				return false;
 			}
+
+			// Its textures' default values: its resource is built with them
+			Vector<char> json;
+			json.Resize(settingsData.Size() + 1);
+			std::memcpy(json.Data(), settingsData.Data(), settingsData.Size());
+			json[settingsData.Size()] = '\0'; // Read up to it
+			Document           settingsDocument;
+			DocumentReaderJson documentReader;
+			if (documentReader.Read(settingsDocument, json.Data(), json.Size() - 1) == false)
+			{
+				OUTPUT_ERROR("MaterialCooker: can't read 'Settings' data block");
+				return false;
+			}
+			AddDependencies(settingsDocument.GetRootNode(), DependencyKind::Mandatory);
 
 			Stream& settingsStream = AddDataBlockStream("Settings", false, std::to_underlying(Platform::All), std::to_underlying(Config::All), std::to_underlying(ResourceVariant::Language::All));
 			if (settingsStream.Write(settingsData.Data(), settingsData.Size()) != settingsData.Size())
