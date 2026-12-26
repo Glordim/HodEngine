@@ -73,40 +73,34 @@ if(APPLE)
 	target_link_options(RHI PRIVATE "-Wl,-no_warn_duplicate_libraries")
 endif()
 
-if (RHI_ENABLE_VALIDATION_LAYER)
-	target_compile_definitions(RHI PRIVATE RHI_ENABLE_VALIDATION_LAYER)
-	if(API STREQUAL Vulkan)
-		cmake_path(GET VULKAN_KHRONOS_VALIDATION_LAYER_LIB FILENAME VULKAN_KHRONOS_VALIDATION_LAYER_LIB_FILE_NAME)
-		add_custom_command(
-			TARGET RHI POST_BUILD
-			COMMAND ${CMAKE_COMMAND} -E copy_if_different
-				${VULKAN_KHRONOS_VALIDATION_LAYER_LIB}
-				$<TARGET_FILE_DIR:RHI>/ValidationLayers/${VULKAN_KHRONOS_VALIDATION_LAYER_LIB_FILE_NAME}
-			COMMENT "Copying validation layer (lib) to output directory"
-		)
-		if (ANDROID)
-			install(FILES ${VULKAN_KHRONOS_VALIDATION_LAYER_LIB}
-				DESTINATION "platforms/${HOD_PLATFORM_NAME}/jniLibs/${HOD_ABI_NAME}"
-			)
-		else()
-			install(FILES ${VULKAN_KHRONOS_VALIDATION_LAYER_LIB}
-				DESTINATION "${HOD_PLATFORM_SUBDIR}/deps/ValidationLayers"
-			)
-		endif()
-		if (NOT ANDROID)
-			cmake_path(GET VULKAN_KHRONOS_VALIDATION_LAYER_JSON FILENAME VULKAN_KHRONOS_VALIDATION_LAYER_JSON_FILE_NAME)
-			add_custom_command(
-				TARGET RHI POST_BUILD
-				COMMAND ${CMAKE_COMMAND} -E copy_if_different
-					${VULKAN_KHRONOS_VALIDATION_LAYER_JSON}
-					$<TARGET_FILE_DIR:RHI>/ValidationLayers/${VULKAN_KHRONOS_VALIDATION_LAYER_JSON_FILE_NAME}
-				COMMENT "Copying validation layer (json) to output directory"
-			)
-			install(FILES ${VULKAN_KHRONOS_VALIDATION_LAYER_JSON}
-				DESTINATION "${HOD_PLATFORM_SUBDIR}/deps/ValidationLayers"
-			)
-		endif()
+# The validation layers (Vulkan's, D3D12's debug layer) in every config but Shipping (see CMake/BuildConfigs.cmake): Vulkan's next to the
+# libraries (the editor, the tests) and installed with the engine, deployed next to a game's executable by hod_deploy_runtime_files (Android:
+# in the jniLibs of its config, packaged by Gradle)
+target_compile_definitions(RHI PRIVATE $<$<NOT:$<CONFIG:Shipping>>:RHI_ENABLE_VALIDATION_LAYER>)
+if(API STREQUAL Vulkan)
+	set(_validationLayerFiles ${VULKAN_KHRONOS_VALIDATION_LAYER_LIB})
+	if (NOT ANDROID)
+		list(APPEND _validationLayerFiles ${VULKAN_KHRONOS_VALIDATION_LAYER_JSON})
 	endif()
+	add_custom_command(
+		TARGET RHI POST_BUILD
+		COMMAND "$<IF:$<CONFIG:Shipping>,${CMAKE_COMMAND};-E;true,${CMAKE_COMMAND};-E;make_directory;$<TARGET_FILE_DIR:RHI>/ValidationLayers>"
+		COMMAND "$<IF:$<CONFIG:Shipping>,${CMAKE_COMMAND};-E;true,${CMAKE_COMMAND};-E;copy_if_different;${_validationLayerFiles};$<TARGET_FILE_DIR:RHI>/ValidationLayers/>"
+		COMMAND_EXPAND_LISTS
+		COMMENT "Copying the validation layer to the output directory (not in Shipping)"
+	)
+	if (ANDROID)
+		install(FILES ${_validationLayerFiles}
+			DESTINATION "platforms/${HOD_PLATFORM_NAME}/jniLibs/$<CONFIG>/${HOD_ABI_NAME}"
+			CONFIGURATIONS Debug Development
+		)
+	else()
+		install(FILES ${_validationLayerFiles}
+			DESTINATION "${HOD_PLATFORM_SUBDIR}/deps/ValidationLayers"
+			CONFIGURATIONS Debug Development
+		)
+	endif()
+	unset(_validationLayerFiles)
 endif()
 
 target_compile_definitions(RHI PUBLIC ${HOD_PLATFORM_DEFINE} PRIVATE ${RHI_DEFINE})

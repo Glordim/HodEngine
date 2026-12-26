@@ -20,6 +20,8 @@ namespace hod::inline editor
 
 		static std::string_view GetCurrentPlatform();
 		static std::string_view GetCurrentAbi();
+		/// @brief The editor's build config (Debug, Development: see CMake/BuildConfigs.cmake), the one the project's modules are built in
+		static std::string_view GetRunningConfig();
 
 		static Path             GetRunningToolchainPath();
 		static Path             GetInstalledToolchainPath();
@@ -30,8 +32,10 @@ namespace hod::inline editor
 		static bool GenerateCMakeLists(const Path& outputPath, std::string_view templateContent,
 		                               std::initializer_list<std::pair<std::string_view, std::string_view>> replacements);
 
-		static bool Configure(const Path& sourceDir, const Path& buildDir, const Path& installDir, Target target);
-		static bool Build(const Path& buildDir, const char* config);
-		static bool Install(const Path& buildDir, const char* config);
+		/// @brief The project in sourceDir configured in buildDir for target, in config (CMAKE_BUILD_TYPE: Debug, Development, Shipping; the engine
+		/// built in it, see HodEngineConfig.cmake), with Ninja
+		static bool Configure(const Path& sourceDir, const Path& buildDir, const Path& installDir, Target target, std::string_view config);
+		static bool Build(const Path& buildDir, std::string_view config);
+		static bool Install(const Path& buildDir, std::string_view config);
 	};
 }

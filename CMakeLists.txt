@@ -26,7 +26,6 @@ endif()
 
 option(BUILD_BENCHMARKS "Enable Benchmarks compilation" ON)
 option(BUILD_UNIT_TESTS "Enable UnitTests compilation" ON)
-option(RHI_ENABLE_VALIDATION_LAYER "Enable ValidationLayer" ON)
 option(BUILD_EDITOR "Build Editor modules" ON)
 
 include(Global)
@@ -136,7 +135,7 @@ if(CMAKE_TOOLCHAIN_FILE)
 	)
 endif()
 
-install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/CMake/Global.cmake" "${CMAKE_CURRENT_SOURCE_DIR}/CMake/PlatformDetection.cmake" "${CMAKE_CURRENT_SOURCE_DIR}/CMake/HodModules.cpp.in"
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/CMake/Global.cmake" "${CMAKE_CURRENT_SOURCE_DIR}/CMake/BuildConfigs.cmake" "${CMAKE_CURRENT_SOURCE_DIR}/CMake/PlatformDetection.cmake" "${CMAKE_CURRENT_SOURCE_DIR}/CMake/HodModules.cpp.in"
 		DESTINATION "cmake")
 
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/Sources/HodEngine/HodEngine.hpp"
@@ -145,6 +144,11 @@ install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/Sources/HodEngine/HodEngine.hpp"
 configure_file(
 		"${CMAKE_CURRENT_SOURCE_DIR}/CMake/Global.cmake"
 		"${CMAKE_BINARY_DIR}/Output/cmake/Global.cmake"
+		COPYONLY
+)
+configure_file(
+		"${CMAKE_CURRENT_SOURCE_DIR}/CMake/BuildConfigs.cmake"
+		"${CMAKE_BINARY_DIR}/Output/cmake/BuildConfigs.cmake"
 		COPYONLY
 )
 configure_file(

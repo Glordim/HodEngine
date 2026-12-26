@@ -805,14 +805,23 @@ namespace hod::inline editor
 
 	/// @brief The project's CMakePresets.json, written only if missing (the project's afterwards, versioned: editor, application, Android), and what it
 	/// includes, the engine's paths on this machine (Cache/Generated/HodEnginePresets.json, written again when they change: the engine running the editor
-	/// for its modules, the installed one for the applications): the IDEs configure the project as the editor does (see CMakeHelper::Configure)
+	/// for its modules, in its config, the installed one for the applications): the IDEs configure the project as the editor does (see CMakeHelper::Configure)
 	/// @return
 	bool Project::GenerateCMakePresets() const
 	{
-		auto enginePreset = [](std::string_view name, const Path& cmakeDirPath)
+		auto enginePreset = [](std::string_view name, const Path& cmakeDirPath, std::string_view config)
 		{
 			Path engineDirPath = cmakeDirPath.ParentPath();
 			engineDirPath.PortableSeparator(); // JSON: no backslash to escape
+			std::string cacheVariables;
+			if (config.empty() == false)
+			{
+				cacheVariables = fmt::format(",\n"
+				                             "\t\t\t\"cacheVariables\": {{\n"
+				                             "\t\t\t\t\"CMAKE_BUILD_TYPE\": \"{}\"\n"
+				                             "\t\t\t}}",
+				                             config);
+			}
 			return fmt::format("\t\t{{\n"
 			                   "\t\t\t\"name\": \"{}\",\n"
 			                   "\t\t\t\"hidden\": true,\n"
@@ -820,9 +829,9 @@ namespace hod::inline editor
 			                   "\t\t\t\t\"HOD_ENGINE_DIR\": \"{}\",\n"
 			                   "\t\t\t\t\"HOD_PLATFORM\": \"{}\",\n"
 			                   "\t\t\t\t\"HOD_ABI\": \"{}\"\n"
-			                   "\t\t\t}}\n"
+			                   "\t\t\t}}{}\n"
 			                   "\t\t}}",
-			                   name, engineDirPath, CMakeHelper::GetCurrentPlatform(), CMakeHelper::GetCurrentAbi());
+			                   name, engineDirPath, CMakeHelper::GetCurrentPlatform(), CMakeHelper::GetCurrentAbi(), cacheVariables);
 		};
 		std::string enginePresets = fmt::format("{{\n"
 		                                        "\t\"version\": 6,\n"
@@ -831,8 +840,8 @@ namespace hod::inline editor
 		                                        "{}\n"
 		                                        "\t]\n"
 		                                        "}}\n",
-		                                        enginePreset("hod-engine-editor", CMakeHelper::GetRunningCmakeDirPath()),
-		                                        enginePreset("hod-engine-installed", CMakeHelper::GetInstalledCmakeDirPath()));
+		                                        enginePreset("hod-engine-editor", CMakeHelper::GetRunningCmakeDirPath(), CMakeHelper::GetRunningConfig()),
+		                                        enginePreset("hod-engine-installed", CMakeHelper::GetInstalledCmakeDirPath(), "")); // Each application's config its own
 		String enginePresetsContent(enginePresets.data(), (uint32_t)enginePresets.size());
 
 		bool   result = true;
@@ -884,7 +893,7 @@ namespace hod::inline editor
 			return false;
 		}
 
-		return CMakeHelper::Configure(sourceDirectoryPath, buildDirectoryPath, "", CMakeHelper::Target::Editor);
+		return CMakeHelper::Configure(sourceDirectoryPath, buildDirectoryPath, "", CMakeHelper::Target::Editor, CMakeHelper::GetRunningConfig());
 	}
 
 	/// @brief
@@ -892,7 +901,7 @@ namespace hod::inline editor
 	bool Project::BuildProjectModules() const
 	{
 		Path buildDirectoryPath = GetCacheBuildDirPath() / "Editor";
-		if (CMakeHelper::Build(buildDirectoryPath, "Release") == false)
+		if (CMakeHelper::Build(buildDirectoryPath, CMakeHelper::GetRunningConfig()) == false)
 		{
 			return false;
 		}

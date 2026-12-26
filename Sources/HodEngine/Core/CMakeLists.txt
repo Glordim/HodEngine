@@ -52,8 +52,10 @@ if(APPLE)
 	target_link_options(Core PRIVATE "-Wl,-no_warn_duplicate_libraries")
 endif()
 
+# HOD_SHIPPING: what is delivered to the players, none of what helps to develop (see CMake/BuildConfigs.cmake), seen by every library and the
+# project's code through Core, in the config of the program built (a project's, from the engine's exported targets)
 target_compile_definitions(Core
-	PUBLIC ${HOD_PLATFORM_DEFINE}
+	PUBLIC ${HOD_PLATFORM_DEFINE} $<$<CONFIG:Shipping>:HOD_SHIPPING>
 )
 
 if(NOT BUILD_SHARED_LIBS)
@@ -66,11 +68,11 @@ endif()
 
 hod_install_lib(Core)
 
-option(ENABLE_SUPERLUMINAL_PROFILER "Enable Superluminal profiler" OFF)
+option(ENABLE_SUPERLUMINAL_PROFILER "Enable Superluminal profiler (ignored in Shipping)" OFF)
 if(ENABLE_SUPERLUMINAL_PROFILER)
 	list(APPEND CMAKE_MODULE_PATH "C:/Program Files/Superluminal/Performance/API")
 	find_package(SuperluminalAPI REQUIRED)
-	target_link_libraries(Core PRIVATE ${SuperluminalAPI_LIBS_RELEASE})
+	target_link_libraries(Core PRIVATE $<$<NOT:$<CONFIG:Shipping>>:${SuperluminalAPI_LIBS_RELEASE}>)
 	target_include_directories(Core PRIVATE ${SuperluminalAPI_INCLUDE_DIRS})
-	target_compile_definitions(Core PRIVATE HOD_USE_SUPERLIMINAL_PROFILER)
+	target_compile_definitions(Core PRIVATE $<$<NOT:$<CONFIG:Shipping>>:HOD_USE_SUPERLIMINAL_PROFILER>)
 endif()

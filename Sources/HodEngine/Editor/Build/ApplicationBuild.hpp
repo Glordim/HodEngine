@@ -16,7 +16,7 @@ namespace hod::inline editor
 {
 	/// @brief The project built into an application for one platform, in its Build folder (see Project::GetBuildDirPath), as a BuildJob: its startup
 	/// scene checked (on the main thread: the asset database), its CMakeLists generated, the assets reachable from its project settings cooked for the
-	/// platform in Retail (those up to date kept), configured against the installed engine (see CMakeHelper::Configure), built, installed (its
+	/// platform in Retail (those up to date kept), configured in Shipping against the installed engine (see CMakeHelper::Configure), built, installed (its
 	/// executable), its data made (Datas: the resources cooked, the project settings); for Android, its data made then an Android Studio project,
 	/// built by Android Studio. By Editor::Build
 	class HOD_EDITOR_API ApplicationBuild : public BuildJob

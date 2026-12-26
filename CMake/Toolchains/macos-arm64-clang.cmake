@@ -3,13 +3,12 @@ message(STATUS "Using HodEngine ${_toolchaineName} toolchain")
 
 set(CMAKE_C_COMPILER "clang" CACHE STRING "Clang C compiler")
 set(CMAKE_CXX_COMPILER "clang++" CACHE STRING "Clang C++ compiler")
+# The flags of each config (Debug, Development, Shipping): CMake/BuildConfigs.cmake
 
 set(CMAKE_OSX_ARCHITECTURES "arm64" CACHE STRING "Target platform" FORCE)
 set(CMAKE_OSX_DEPLOYMENT_TARGET 14 CACHE STRING "OSX Target" FORCE)
 
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wall -Wextra -Wpedantic -Werror")
-set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} -g")
-set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -O2 -DNDEBUG -g")
 
 set(CMAKE_OBJCXX_STANDARD 20)
 set(CMAKE_OBJCXX_STANDARD_REQUIRED ON)

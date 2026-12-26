@@ -16,119 +16,132 @@
 			}
 		},
 		{
-			"name": "host-clang-debug",
-			"displayName": "Debug (Clang)",
-			"inherits": [
-				"base",
-				"host-toolchain-clang"
-			],
+			"name": "config-debug",
+			"hidden": true,
+			"description": "Not optimized, to step through everything (see CMake/BuildConfigs.cmake)",
 			"cacheVariables": {
 				"CMAKE_BUILD_TYPE": "Debug"
 			}
 		},
 		{
-			"name": "host-clang-release",
-			"displayName": "Release (Clang)",
-			"inherits": [
-				"base",
-				"host-toolchain-clang"
-			],
+			"name": "config-development",
+			"hidden": true,
+			"description": "Optimized without LTO, with its symbols and what helps to develop: the validation layers... (see CMake/BuildConfigs.cmake)",
 			"cacheVariables": {
-				"CMAKE_BUILD_TYPE": "Release"
+				"CMAKE_BUILD_TYPE": "Development"
 			}
 		},
 		{
-			"name": "host-clang-release-static",
-			"displayName": "Release Static (Clang) — for install/retail",
-			"inherits": [
-				"base",
-				"host-toolchain-clang"
-			],
+			"name": "config-shipping",
+			"hidden": true,
+			"description": "What is delivered to the players: optimized with LTO, none of what helps to develop (see CMake/BuildConfigs.cmake)",
 			"cacheVariables": {
-				"CMAKE_BUILD_TYPE": "Release",
+				"CMAKE_BUILD_TYPE": "Shipping"
+			}
+		},
+		{
+			"name": "static",
+			"hidden": true,
+			"description": "The static engine installed in Dist, against which the games are built: no editor, no tests",
+			"cacheVariables": {
 				"BUILD_SHARED_LIBS": "OFF",
 				"BUILD_EDITOR": "OFF",
 				"BUILD_UNIT_TESTS": "OFF",
 				"BUILD_BENCHMARKS": "OFF"
 			}
+		},
+		{
+			"name": "android-arm64",
+			"hidden": true,
+			"toolchainFile": "${sourceDir}/CMake/Toolchains/android-arm64-v8a-clang.cmake"
+		},
+		{
+			"name": "android-x86_64",
+			"hidden": true,
+			"toolchainFile": "${sourceDir}/CMake/Toolchains/android-x86_64-clang.cmake"
+		},
+		{
+			"name": "host-clang-debug",
+			"displayName": "Debug (Clang)",
+			"inherits": ["base", "host-toolchain-clang", "config-debug"]
+		},
+		{
+			"name": "host-clang-development",
+			"displayName": "Development (Clang)",
+			"inherits": ["base", "host-toolchain-clang", "config-development"]
+		},
+		{
+			"name": "host-clang-development-static",
+			"displayName": "Development Static (Clang) — installed in Dist, to test a build",
+			"inherits": ["base", "host-toolchain-clang", "static", "config-development"]
+		},
+		{
+			"name": "host-clang-shipping-static",
+			"displayName": "Shipping Static (Clang) — installed in Dist, what is delivered",
+			"inherits": ["base", "host-toolchain-clang", "static", "config-shipping"]
 		},
 		{
 			"name": "host-native-debug",
 			"displayName": "Debug (Native)",
-			"inherits": [
-				"base",
-				"host-toolchain-native"
-			],
-			"cacheVariables": {
-				"CMAKE_BUILD_TYPE": "Debug"
-			}
+			"inherits": ["base", "host-toolchain-native", "config-debug"]
 		},
 		{
-			"name": "host-native-release",
-			"displayName": "Release (Native)",
-			"inherits": [
-				"base",
-				"host-toolchain-native"
-			],
-			"cacheVariables": {
-				"CMAKE_BUILD_TYPE": "Release"
-			}
+			"name": "host-native-development",
+			"displayName": "Development (Native)",
+			"inherits": ["base", "host-toolchain-native", "config-development"]
 		},
 		{
-			"name": "host-native-release-static",
-			"displayName": "Release Static (Native) — for install/retail",
-			"inherits": [
-				"base",
-				"host-toolchain-native"
-			],
-			"cacheVariables": {
-				"CMAKE_BUILD_TYPE": "Release",
-				"BUILD_SHARED_LIBS": "OFF",
-				"BUILD_EDITOR": "OFF",
-				"BUILD_UNIT_TESTS": "OFF",
-				"BUILD_BENCHMARKS": "OFF"
-			}
+			"name": "host-native-development-static",
+			"displayName": "Development Static (Native) — installed in Dist, to test a build",
+			"inherits": ["base", "host-toolchain-native", "static", "config-development"]
 		},
 		{
-			"name": "android-arm64-release-static",
-			"displayName": "Release Static (Android arm64-v8a) — for install/retail",
-			"inherits": ["base"],
-			"toolchainFile": "${sourceDir}/CMake/Toolchains/android-arm64-v8a-clang.cmake",
-			"cacheVariables": {
-				"CMAKE_BUILD_TYPE": "Release",
-				"BUILD_SHARED_LIBS": "OFF",
-				"BUILD_EDITOR": "OFF",
-				"BUILD_UNIT_TESTS": "OFF",
-				"BUILD_BENCHMARKS": "OFF"
-			}
+			"name": "host-native-shipping-static",
+			"displayName": "Shipping Static (Native) — installed in Dist, what is delivered",
+			"inherits": ["base", "host-toolchain-native", "static", "config-shipping"]
 		},
 		{
-			"name": "android-x86_64-release-static",
-			"displayName": "Release Static (Android x86_64) — for install/retail",
-			"inherits": ["base"],
-			"toolchainFile": "${sourceDir}/CMake/Toolchains/android-x86_64-clang.cmake",
-			"cacheVariables": {
-				"CMAKE_BUILD_TYPE": "Release",
-				"BUILD_SHARED_LIBS": "OFF",
-				"BUILD_EDITOR": "OFF",
-				"BUILD_UNIT_TESTS": "OFF",
-				"BUILD_BENCHMARKS": "OFF"
-			}
+			"name": "android-arm64-development-static",
+			"displayName": "Development Static (Android arm64-v8a) — installed in Dist, to test a build",
+			"inherits": ["base", "android-arm64", "static", "config-development"]
+		},
+		{
+			"name": "android-arm64-shipping-static",
+			"displayName": "Shipping Static (Android arm64-v8a) — installed in Dist, what is delivered",
+			"inherits": ["base", "android-arm64", "static", "config-shipping"]
+		},
+		{
+			"name": "android-x86_64-development-static",
+			"displayName": "Development Static (Android x86_64) — installed in Dist, to test a build",
+			"inherits": ["base", "android-x86_64", "static", "config-development"]
+		},
+		{
+			"name": "android-x86_64-shipping-static",
+			"displayName": "Shipping Static (Android x86_64) — installed in Dist, what is delivered",
+			"inherits": ["base", "android-x86_64", "static", "config-shipping"]
 		}
 	],
 	"buildPresets": [
-		{ "name": "host-clang-debug",                    "configurePreset": "host-clang-debug" },
-		{ "name": "host-clang-release",                  "configurePreset": "host-clang-release" },
-		{ "name": "host-clang-release-static",           "configurePreset": "host-clang-release-static" },
-		{ "name": "host-clang-release-static-install",   "configurePreset": "host-clang-release-static", "targets": ["install"] },
-		{ "name": "host-native-debug",                   "configurePreset": "host-native-debug" },
-		{ "name": "host-native-release",                 "configurePreset": "host-native-release" },
-		{ "name": "host-native-release-static",          "configurePreset": "host-native-release-static" },
-		{ "name": "host-native-release-static-install",  "configurePreset": "host-native-release-static", "targets": ["install"] },
-		{ "name": "android-arm64-release-static",        "configurePreset": "android-arm64-release-static" },
-		{ "name": "android-arm64-release-static-install","configurePreset": "android-arm64-release-static", "targets": ["install"] },
-		{ "name": "android-x86_64-release-static",       "configurePreset": "android-x86_64-release-static" },
-		{ "name": "android-x86_64-release-static-install","configurePreset": "android-x86_64-release-static", "targets": ["install"] }
+		{ "name": "host-clang-debug",                          "configurePreset": "host-clang-debug" },
+		{ "name": "host-clang-development",                    "configurePreset": "host-clang-development" },
+		{ "name": "host-clang-development-static",             "configurePreset": "host-clang-development-static" },
+		{ "name": "host-clang-development-static-install",     "configurePreset": "host-clang-development-static", "targets": ["install"] },
+		{ "name": "host-clang-shipping-static",                "configurePreset": "host-clang-shipping-static" },
+		{ "name": "host-clang-shipping-static-install",        "configurePreset": "host-clang-shipping-static", "targets": ["install"] },
+		{ "name": "host-native-debug",                         "configurePreset": "host-native-debug" },
+		{ "name": "host-native-development",                   "configurePreset": "host-native-development" },
+		{ "name": "host-native-development-static",            "configurePreset": "host-native-development-static" },
+		{ "name": "host-native-development-static-install",    "configurePreset": "host-native-development-static", "targets": ["install"] },
+		{ "name": "host-native-shipping-static",               "configurePreset": "host-native-shipping-static" },
+		{ "name": "host-native-shipping-static-install",       "configurePreset": "host-native-shipping-static", "targets": ["install"] },
+		{ "name": "android-arm64-development-static",          "configurePreset": "android-arm64-development-static" },
+		{ "name": "android-arm64-development-static-install",  "configurePreset": "android-arm64-development-static", "targets": ["install"] },
+		{ "name": "android-arm64-shipping-static",             "configurePreset": "android-arm64-shipping-static" },
+		{ "name": "android-arm64-shipping-static-install",     "configurePreset": "android-arm64-shipping-static", "targets": ["install"] },
+		{ "name": "android-x86_64-development-static",         "configurePreset": "android-x86_64-development-static" },
+		{ "name": "android-x86_64-development-static-install", "configurePreset": "android-x86_64-development-static", "targets": ["install"] },
+		{ "name": "android-x86_64-shipping-static",            "configurePreset": "android-x86_64-shipping-static" },
+		{ "name": "android-x86_64-shipping-static-install",    "configurePreset": "android-x86_64-shipping-static", "targets": ["install"] }
 	],
 	"workflowPresets": [
 		{
@@ -140,20 +153,29 @@
 			]
 		},
 		{
-			"name": "host-clang-release",
-			"displayName": "Configure + Build (Clang Release)",
+			"name": "host-clang-development",
+			"displayName": "Configure + Build (Clang Development)",
 			"steps": [
-				{ "type": "configure", "name": "host-clang-release" },
-				{ "type": "build",     "name": "host-clang-release" }
+				{ "type": "configure", "name": "host-clang-development" },
+				{ "type": "build",     "name": "host-clang-development" }
 			]
 		},
 		{
-			"name": "host-clang-release-static",
-			"displayName": "Configure + Build + Install (Clang Release Static)",
+			"name": "host-clang-development-static",
+			"displayName": "Configure + Build + Install (Clang Development Static)",
 			"steps": [
-				{ "type": "configure", "name": "host-clang-release-static" },
-				{ "type": "build",     "name": "host-clang-release-static" },
-				{ "type": "build",     "name": "host-clang-release-static-install" }
+				{ "type": "configure", "name": "host-clang-development-static" },
+				{ "type": "build",     "name": "host-clang-development-static" },
+				{ "type": "build",     "name": "host-clang-development-static-install" }
+			]
+		},
+		{
+			"name": "host-clang-shipping-static",
+			"displayName": "Configure + Build + Install (Clang Shipping Static)",
+			"steps": [
+				{ "type": "configure", "name": "host-clang-shipping-static" },
+				{ "type": "build",     "name": "host-clang-shipping-static" },
+				{ "type": "build",     "name": "host-clang-shipping-static-install" }
 			]
 		},
 		{
@@ -165,38 +187,65 @@
 			]
 		},
 		{
-			"name": "host-native-release",
-			"displayName": "Configure + Build (Native Release)",
+			"name": "host-native-development",
+			"displayName": "Configure + Build (Native Development)",
 			"steps": [
-				{ "type": "configure", "name": "host-native-release" },
-				{ "type": "build",     "name": "host-native-release" }
+				{ "type": "configure", "name": "host-native-development" },
+				{ "type": "build",     "name": "host-native-development" }
 			]
 		},
 		{
-			"name": "host-native-release-static",
-			"displayName": "Configure + Build + Install (Native Release Static)",
+			"name": "host-native-development-static",
+			"displayName": "Configure + Build + Install (Native Development Static)",
 			"steps": [
-				{ "type": "configure", "name": "host-native-release-static" },
-				{ "type": "build",     "name": "host-native-release-static" },
-				{ "type": "build",     "name": "host-native-release-static-install" }
+				{ "type": "configure", "name": "host-native-development-static" },
+				{ "type": "build",     "name": "host-native-development-static" },
+				{ "type": "build",     "name": "host-native-development-static-install" }
 			]
 		},
 		{
-			"name": "android-arm64-release-static",
-			"displayName": "Configure + Build + Install (Android arm64 Release Static)",
+			"name": "host-native-shipping-static",
+			"displayName": "Configure + Build + Install (Native Shipping Static)",
 			"steps": [
-				{ "type": "configure", "name": "android-arm64-release-static" },
-				{ "type": "build",     "name": "android-arm64-release-static" },
-				{ "type": "build",     "name": "android-arm64-release-static-install" }
+				{ "type": "configure", "name": "host-native-shipping-static" },
+				{ "type": "build",     "name": "host-native-shipping-static" },
+				{ "type": "build",     "name": "host-native-shipping-static-install" }
 			]
 		},
 		{
-			"name": "android-x86_64-release-static",
-			"displayName": "Configure + Build + Install (Android x86_64 Release Static)",
+			"name": "android-arm64-development-static",
+			"displayName": "Configure + Build + Install (Android arm64 Development Static)",
 			"steps": [
-				{ "type": "configure", "name": "android-x86_64-release-static" },
-				{ "type": "build",     "name": "android-x86_64-release-static" },
-				{ "type": "build",     "name": "android-x86_64-release-static-install" }
+				{ "type": "configure", "name": "android-arm64-development-static" },
+				{ "type": "build",     "name": "android-arm64-development-static" },
+				{ "type": "build",     "name": "android-arm64-development-static-install" }
+			]
+		},
+		{
+			"name": "android-arm64-shipping-static",
+			"displayName": "Configure + Build + Install (Android arm64 Shipping Static)",
+			"steps": [
+				{ "type": "configure", "name": "android-arm64-shipping-static" },
+				{ "type": "build",     "name": "android-arm64-shipping-static" },
+				{ "type": "build",     "name": "android-arm64-shipping-static-install" }
+			]
+		},
+		{
+			"name": "android-x86_64-development-static",
+			"displayName": "Configure + Build + Install (Android x86_64 Development Static)",
+			"steps": [
+				{ "type": "configure", "name": "android-x86_64-development-static" },
+				{ "type": "build",     "name": "android-x86_64-development-static" },
+				{ "type": "build",     "name": "android-x86_64-development-static-install" }
+			]
+		},
+		{
+			"name": "android-x86_64-shipping-static",
+			"displayName": "Configure + Build + Install (Android x86_64 Shipping Static)",
+			"steps": [
+				{ "type": "configure", "name": "android-x86_64-shipping-static" },
+				{ "type": "build",     "name": "android-x86_64-shipping-static" },
+				{ "type": "build",     "name": "android-x86_64-shipping-static-install" }
 			]
 		}
 	]

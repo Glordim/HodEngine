@@ -31,6 +31,9 @@ namespace hod::inline editor
 {
 	namespace
 	{
+		/// @brief The build config of the application (see CMake/BuildConfigs.cmake): what is delivered to the players, the engine installed in it
+		constexpr std::string_view BuildConfig = "Shipping";
+
 		/// @brief The folders of a resource's variants (see Cooker::Cook): the one of what doesn't vary per language, then each language's
 		template<typename Function>
 		void ForEachVariant(Function&& function)
@@ -150,9 +153,9 @@ namespace hod::inline editor
 
 		if (_platform != Platform::Android)
 		{
-			if (RunStep(_configureStep, [&]() { return CMakeHelper::Configure(projectDir, intermediateDir, buildDir, CMakeHelper::Target::Retail); }) == false ||
-			    RunStep(_buildStep, [&]() { return CMakeHelper::Build(intermediateDir, "Release"); }) == false ||
-			    RunStep(_installStep, [&]() { return CMakeHelper::Install(intermediateDir, "Release"); }) == false)
+			if (RunStep(_configureStep, [&]() { return CMakeHelper::Configure(projectDir, intermediateDir, buildDir, CMakeHelper::Target::Retail, BuildConfig); }) == false ||
+			    RunStep(_buildStep, [&]() { return CMakeHelper::Build(intermediateDir, BuildConfig); }) == false ||
+			    RunStep(_installStep, [&]() { return CMakeHelper::Install(intermediateDir, BuildConfig); }) == false)
 			{
 				return;
 			}
@@ -429,13 +432,14 @@ namespace hod::inline editor
 
 		Path   installDir(HOD_INSTALL_PREFIX);
 		Path   externalJarDirPath = installDir / "platforms" / "android" / "jar";
-		Path   jniLibsDirPath = installDir / "platforms" / "android" / "jniLibs";
+		Path   jniLibsDirPath = installDir / "platforms" / "android" / "jniLibs" / Path(BuildConfig); // What its config packages (none in Shipping)
 		Path   engineDirPath = installDir / "cmake";
 		String projectBuildType = "Application";
 
 		engineDirPath.PortableSeparator();
 
-		std::string cmakeArgs = fmt::format("\"-DHodEngine_DIR={}\", \"-DHOD_PROJECT_BUILD_TYPE={}\"", engineDirPath, projectBuildType);
+		// Its config whatever Gradle's build type (debug, release: the APK's signature), which gives CMake its own
+		std::string cmakeArgs = fmt::format("\"-DHodEngine_DIR={}\", \"-DHOD_PROJECT_BUILD_TYPE={}\", \"-DCMAKE_BUILD_TYPE={}\"", engineDirPath, projectBuildType, BuildConfig);
 
 		{
 			Path   buildGradlePath = buildDir / "AndroidStudioProject" / "app" / "build.gradle.kts";

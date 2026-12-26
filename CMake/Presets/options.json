@@ -9,13 +9,6 @@
 			}
 		},
 		{
-			"name": "opt-rhi-validation-layers",
-			"hidden": true,
-			"cacheVariables": {
-				"RHI_ENABLE_VALIDATION_LAYER": "ON"
-			}
-		},
-		{
 			"name": "opt-rhi-d3d12",
 			"hidden": true,
 			"cacheVariables": {

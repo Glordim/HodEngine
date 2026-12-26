@@ -6,14 +6,10 @@ set(CMAKE_SYSTEM_PROCESSOR ARM64)
 
 set(CMAKE_C_COMPILER "clang-cl" CACHE STRING "Clang-Cl C compiler")
 set(CMAKE_CXX_COMPILER "clang-cl" CACHE STRING "Clang-Cl C++ compiler")
+# The flags of each config (Debug, Development, Shipping): CMake/BuildConfigs.cmake
 
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /DWIN32 /D_WINDOWS /MD /GR /EHsc")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} /clang:-Wall /clang:-Wextra /clang:-Wpedantic /clang:-Werror")
-set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG} /Od /Zi /RTC1")
-set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} /O2 /DNDEBUG /Zi")
-
-set(CMAKE_EXE_LINKER_FLAGS_DEBUG "${CMAKE_EXE_LINKER_FLAGS_DEBUG} /DEBUG")
-set(CMAKE_SHARED_LINKER_FLAGS_DEBUG "${CMAKE_SHARED_LINKER_FLAGS_DEBUG} /DEBUG")
 
 add_definitions(-D_CRT_SECURE_NO_WARNINGS)
 add_definitions(-D_ITERATOR_DEBUG_LEVEL=0)

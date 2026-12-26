@@ -77,9 +77,10 @@ if(NOT BUILD_RETAIL)
 	target_compile_definitions(Editor PRIVATE HOD_INSTALL_PREFIX="${CMAKE_INSTALL_PREFIX}")
 endif()
 
+# HOD_BUILD_CONFIG: the editor's (see CMake/BuildConfigs.cmake), the project's modules built in it (see CMakeHelper::GetRunningConfig)
 target_compile_definitions(Editor
 	PUBLIC ${HOD_PLATFORM_DEFINE}
-	PRIVATE HOD_EDITOR_EXPORT
+	PRIVATE HOD_EDITOR_EXPORT HOD_BUILD_CONFIG=$<CONFIG>
 )
 
 add_custom_command(

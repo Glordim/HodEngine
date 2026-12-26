@@ -43,6 +43,11 @@ namespace hod::inline editor
 		return TO_STRING(HOD_ABI);
 	}
 
+	std::string_view CMakeHelper::GetRunningConfig()
+	{
+		return TO_STRING(HOD_BUILD_CONFIG);
+	}
+
 	Path CMakeHelper::GetRunningToolchainPath()
 	{
 		return FileSystem::GetExecutablePath().ParentPath().ParentPath() / "cmake" / "toolchain.cmake";
@@ -115,7 +120,7 @@ namespace hod::inline editor
 		return true;
 	}
 
-	bool CMakeHelper::Configure(const Path& sourceDir, const Path& buildDir, const Path& installDir, Target target)
+	bool CMakeHelper::Configure(const Path& sourceDir, const Path& buildDir, const Path& installDir, Target target, std::string_view config)
 	{
 		Path toolchainPath;
 		Path engineDirPath;
@@ -140,6 +145,7 @@ namespace hod::inline editor
 			fmt::format("-DCMAKE_TOOLCHAIN_FILE:FILEPATH={}", toolchainPath).c_str(),
 			fmt::format("-DHodEngine_DIR={}", engineDirPath).c_str(),
 			fmt::format("-DHOD_PROJECT_BUILD_TYPE={}", projectBuildType).c_str(),
+			fmt::format("-DCMAKE_BUILD_TYPE={}", config).c_str(),
 			"--no-warn-unused-cli",
 			"-B",
 			buildDir.GetString(),
@@ -155,13 +161,13 @@ namespace hod::inline editor
 		return RunCMake(std::move(arguments));
 	}
 
-	bool CMakeHelper::Build(const Path& buildDir, const char* config)
+	bool CMakeHelper::Build(const Path& buildDir, std::string_view config)
 	{
-		return RunCMake({"--build", buildDir.GetString(), "--config", config, "--parallel"});
+		return RunCMake({"--build", buildDir.GetString(), "--config", String(config.data(), static_cast<uint32_t>(config.size())), "--parallel"});
 	}
 
-	bool CMakeHelper::Install(const Path& buildDir, const char* config)
+	bool CMakeHelper::Install(const Path& buildDir, std::string_view config)
 	{
-		return RunCMake({"--install", buildDir.GetString(), "--config", config});
+		return RunCMake({"--install", buildDir.GetString(), "--config", String(config.data(), static_cast<uint32_t>(config.size()))});
 	}
 }

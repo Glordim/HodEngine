@@ -15,7 +15,7 @@
 		{
 			"name": "editor",
 			"displayName": "Editor",
-			"description": "The project's modules loaded by the editor, against the engine running it (its build folder, the editor's builds go there too)",
+			"description": "The project's modules loaded by the editor, against the engine running it, in its config (its build folder, the editor's builds go there too)",
 			"inherits": ["hod-engine-editor", "hod-base"],
 			"binaryDir": "${sourceDir}/Cache/Build/Editor",
 			"environment": {
@@ -35,7 +35,7 @@
 			},
 			"cacheVariables": {
 				"HOD_PROJECT_BUILD_TYPE": "Application",
-				"CMAKE_BUILD_TYPE": "Release"
+				"CMAKE_BUILD_TYPE": "Shipping"
 			}
 		},
 		{

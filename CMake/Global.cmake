@@ -2,6 +2,8 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+include("${CMAKE_CURRENT_LIST_DIR}/BuildConfigs.cmake") # Debug, Development, Shipping: their flags
+
 set(HOD_PLATFORM_SUBDIR "platforms/${HOD_PLATFORM_NAME}/${HOD_ABI_NAME}")
 
 if(BUILD_SHARED_LIBS)
@@ -13,10 +15,7 @@ endif()
 set(HOD_BIN_DIR "${CMAKE_BINARY_DIR}/Output/${HOD_PLATFORM_SUBDIR}/${HOD_LIB_TYPE_SUBDIR}/bin")
 set(HOD_LIB_DIR "${CMAKE_BINARY_DIR}/Output/${HOD_PLATFORM_SUBDIR}/${HOD_LIB_TYPE_SUBDIR}/lib")
 
-get_property(isMultiConfig GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
-if(isMultiConfig)
-	set(CMAKE_CONFIGURATION_TYPES "Debug;Release" CACHE STRING "" FORCE)
-
+if(HOD_IS_MULTI_CONFIG) # Its configs, see BuildConfigs.cmake
 	foreach(OUTPUTCONFIG ${CMAKE_CONFIGURATION_TYPES})
 		string(TOUPPER ${OUTPUTCONFIG} OUTPUTCONFIG_UPPER)
 		set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_${OUTPUTCONFIG_UPPER} ${HOD_BIN_DIR}/${OUTPUTCONFIG})
@@ -33,11 +32,13 @@ if(MSVC)
 	set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreadedDLL" CACHE STRING "" FORCE)
 endif()
 
+# The libraries of each config in their folder, side by side (lib/<config>), each config's targets in its file (HodEngineTargets-<config>.cmake),
+# a project taking those of its own config (see HodEngineConfig.cmake)
 macro(hod_install_lib TARGET_NAME)
 	install(TARGETS ${TARGET_NAME}
 		EXPORT HodEngineTargets
-		LIBRARY DESTINATION "${HOD_PLATFORM_SUBDIR}/${HOD_LIB_TYPE_SUBDIR}/lib"
-		ARCHIVE DESTINATION "${HOD_PLATFORM_SUBDIR}/${HOD_LIB_TYPE_SUBDIR}/lib"
+		LIBRARY DESTINATION "${HOD_PLATFORM_SUBDIR}/${HOD_LIB_TYPE_SUBDIR}/lib/$<CONFIG>"
+		ARCHIVE DESTINATION "${HOD_PLATFORM_SUBDIR}/${HOD_LIB_TYPE_SUBDIR}/lib/$<CONFIG>"
 		RUNTIME DESTINATION "${HOD_PLATFORM_SUBDIR}/${HOD_LIB_TYPE_SUBDIR}/bin"
 	)
 	install(DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/"
