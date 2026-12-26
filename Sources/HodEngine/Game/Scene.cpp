@@ -21,6 +21,7 @@
 #include "HodEngine/Core/Serialization/Serializer.hpp"
 
 #include "HodEngine/GameSystems/Resource/ResourceManager.hpp"
+#include "HodEngine/GameSystems/Resource/ResourceRef.hpp"
 
 #include "HodEngine/Core/Vector.hpp"
 #include <algorithm>
@@ -271,7 +272,7 @@ namespace hod::inline game
 		}
 		if (mandatoryReferences != nullptr)
 		{
-			sceneSerializer.CollectMandatoryReferences(*mandatoryReferences);
+			sceneSerializer.CollectReferences(*mandatoryReferences, ReferenceFilter::Mandatory);
 		}
 		else
 		{

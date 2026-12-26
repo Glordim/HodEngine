@@ -137,7 +137,7 @@ namespace hod::inline game
 				OUTPUT_ERROR("DataTableResource::Initialize: unable to deserialize row {}", index);
 				return false;
 			}
-			ResourceRefBase::CollectMandatory(*_rowDescriptor, _rows + index * _rowStride, references);
+			ResourceRefBase::CollectReferences(*_rowDescriptor, _rows + index * _rowStride, references, ReferenceFilter::Mandatory);
 
 			rowNode = rowNode->GetNextSibling();
 		}

@@ -12,6 +12,7 @@
 
 #include <atomic>
 #include <functional>
+#include <iterator>
 
 namespace hod::resource_ref_tests
 {
@@ -185,6 +186,59 @@ namespace hod::resource_ref_tests
 		const int loadedCount = ReferencedResource::_loadedCount;
 		EXPECT_NE(holder._mandatory.GetResource(), nullptr);
 		EXPECT_EQ(ReferencedResource::_loadedCount, loadedCount);
+	}
+
+	// Collected without being loaded: the mandatory ones, the soft ones too with All (what a cooker lists), wherever they are in what holds them
+	TEST_F(ResourceRefTest, CollectedByFilter)
+	{
+		Holder holder;
+		Read(holder);
+		ASSERT_EQ(holder._mandatoryArray.Size(), 2u);
+		ASSERT_EQ(holder._softArray.Size(), 2u);
+		ASSERT_EQ(holder._nestedArray.Size(), 2u);
+
+		const ResourceRefBase* mandatoryOnes[] = {
+			&holder._inherited, &holder._mandatory, &holder._mandatoryArray[0], &holder._mandatoryArray[1], &holder._nested._mandatory,
+			&holder._nestedArray[0]._mandatory, &holder._nestedArray[1]._mandatory,
+		};
+		const ResourceRefBase* softOnes[] = {
+			&holder._soft, &holder._softArray[0], &holder._softArray[1], &holder._nested._soft, &holder._nestedArray[0]._soft, &holder._nestedArray[1]._soft,
+		};
+		auto contains = [](const Vector<const ResourceRefBase*>& references, const ResourceRefBase* reference)
+		{
+			for (const ResourceRefBase* collected : references)
+			{
+				if (collected == reference)
+				{
+					return true;
+				}
+			}
+			return false;
+		};
+
+		Vector<const ResourceRefBase*> mandatory;
+		ResourceRefBase::CollectReferences(holder.GetReflectionDescriptorV(), &holder, mandatory, ReferenceFilter::Mandatory);
+		EXPECT_EQ(mandatory.Size(), std::size(mandatoryOnes));
+		for (const ResourceRefBase* reference : mandatoryOnes)
+		{
+			EXPECT_TRUE(contains(mandatory, reference));
+		}
+
+		Vector<const ResourceRefBase*> all;
+		ResourceRefBase::CollectReferences(holder.GetReflectionDescriptorV(), &holder, all, ReferenceFilter::All);
+		EXPECT_EQ(all.Size(), std::size(mandatoryOnes) + std::size(softOnes));
+		for (const ResourceRefBase* reference : mandatoryOnes)
+		{
+			EXPECT_TRUE(contains(all, reference));
+			EXPECT_TRUE(reference->IsMandatory());
+		}
+		for (const ResourceRefBase* reference : softOnes)
+		{
+			EXPECT_TRUE(contains(all, reference));
+			EXPECT_FALSE(reference->IsMandatory()); // Its kind
+		}
+
+		EXPECT_EQ(ReferencedResource::_aliveCount, 0);
 	}
 
 	TEST_F(ResourceRefTest, MandatoryLoadedAsSoonAsSet)

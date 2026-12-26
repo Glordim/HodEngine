@@ -26,6 +26,7 @@ namespace hod::inline core
 namespace hod::inline gamesystems
 {
 	class ResourceRefBase;
+	enum class ReferenceFilter : uint8_t;
 }
 
 namespace hod::inline ui
@@ -330,8 +331,8 @@ namespace hod::inline ui
 
 		// FindByLocalId's search below the scope root: an instance root is found by its id in the containing prefab, and closes its subtree
 		Node*						FindInScope(uint64_t localId);
-		// The mandatory references of this node and its subtree, see LoadMandatoryReferences
-		void						CollectMandatoryReferences(Vector<const ResourceRefBase*>& references);
+		// The references of this node and its subtree (see ResourceRefBase::CollectReferences): the mandatory ones, see LoadMandatoryReferences
+		void						CollectReferences(Vector<const ResourceRefBase*>& references, ReferenceFilter filter);
 		void						LoadResourcesRecursively();
 		// The LayoutParams an entry (see SerializeAsChildInDocument) gives, of the type this node expects
 		LayoutParams*				ReadLayoutParams(const DocumentNode& entry) const;

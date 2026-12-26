@@ -6,12 +6,14 @@
 #include <HodEngine/GameSystems/Resource/ResourceRequest.hpp>
 
 #include "HodEngine/Core/Vector.hpp"
+#include <cstdint>
 #include <map>
 #include <memory>
 
 namespace hod::inline gamesystems
 {
 	class ResourceRefBase;
+	enum class ReferenceFilter : uint8_t;
 }
 
 namespace hod::inline game
@@ -29,8 +31,10 @@ namespace hod::inline game
 		/// @brief Loads the mandatory references (ResourceRef) of the components deserialized, all together, what is inactive included: before they live,
 		/// nothing left to load when they are used
 		void	LoadMandatoryReferences();
-		/// @brief The same references, loaded by the caller (ResourceRefBase::LoadMandatory) before they live: a scene prepared ahead (ScenePreload)
-		void	CollectMandatoryReferences(Vector<const ResourceRefBase*>& references) const;
+		/// @brief The references of the components deserialized, nothing loaded (see ResourceRefBase::CollectReferences)
+		/// @param filter Mandatory: the same as LoadMandatoryReferences, loaded by the caller (ResourceRefBase::LoadMandatory) before they live, a scene
+		/// prepared ahead (ScenePreload). All: the soft ones too
+		void	CollectReferences(Vector<const ResourceRefBase*>& references, ReferenceFilter filter) const;
 
 		const Vector<Entity*>&		GetEntities() const;
 		const Vector<Component*>&	GetComponents() const;

@@ -56,12 +56,14 @@ namespace hod::inline gamesystems
 	/// @param reflectionDescriptor
 	/// @param instance
 	/// @param references
-	void ResourceRefBase::CollectMandatory(const ReflectionDescriptor& reflectionDescriptor, void* instance, Vector<const ResourceRefBase*>& references)
+	/// @param filter
+	void ResourceRefBase::CollectReferences(const ReflectionDescriptor& reflectionDescriptor, void* instance, Vector<const ResourceRefBase*>& references,
+	                                        ReferenceFilter filter)
 	{
 		if (reflectionDescriptor.IsCompatible(ResourceRefBase::GetReflectionDescriptor()))
 		{
 			const ResourceRefBase* resourceRef = static_cast<const ResourceRefBase*>(instance);
-			if (resourceRef->IsMandatory())
+			if (filter == ReferenceFilter::All || resourceRef->IsMandatory())
 			{
 				references.PushBack(resourceRef);
 			}
@@ -75,7 +77,7 @@ namespace hod::inline gamesystems
 				if (property->GetRttiType() == ReflectionPropertyObject::GetRttiTypeStatic())
 				{
 					const ReflectionPropertyObject* objectProperty = static_cast<const ReflectionPropertyObject*>(property);
-					CollectMandatory(*objectProperty->GetReflectionDescriptor(), objectProperty->GetInstance(instance), references);
+					CollectReferences(*objectProperty->GetReflectionDescriptor(), objectProperty->GetInstance(instance), references, filter);
 				}
 				else if (property->GetRttiType() == ReflectionPropertyArray::GetRttiTypeStatic())
 				{
@@ -88,7 +90,7 @@ namespace hod::inline gamesystems
 					const uint32_t elementCount = arrayProperty->GetElementCount(instance);
 					for (uint32_t index = 0; index < elementCount; ++index)
 					{
-						CollectMandatory(*elementDescriptor, arrayProperty->GetValue<void*>(instance, index), references);
+						CollectReferences(*elementDescriptor, arrayProperty->GetValue<void*>(instance, index), references, filter);
 					}
 				}
 			}
@@ -149,7 +151,7 @@ namespace hod::inline gamesystems
 	void ResourceRefBase::LoadMandatory(const ReflectionDescriptor& reflectionDescriptor, void* instance)
 	{
 		Vector<const ResourceRefBase*> references;
-		CollectMandatory(reflectionDescriptor, instance, references);
+		CollectReferences(reflectionDescriptor, instance, references, ReferenceFilter::Mandatory);
 		LoadMandatory(references);
 	}
 

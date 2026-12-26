@@ -8,9 +8,18 @@
 #include <HodEngine/Core/UID.hpp>
 #include <HodEngine/Core/Vector.hpp>
 
+#include <cstdint>
+
 namespace hod::inline gamesystems
 {
 	class ResourceLoadProgress;
+
+	/// @brief Which references ResourceRefBase::CollectReferences adds
+	enum class ReferenceFilter : uint8_t
+	{
+		Mandatory, // The ResourceRef: loaded with what holds them (see ResourceRefBase::LoadMandatory)
+		All,       // The SoftResourceRef too: what it may need at all (the dependencies of a resource, as a cooker lists them)
+	};
 
 	/// @brief A reference to a resource by its asset's UID (serialized as it): mandatory (ResourceRef) or not (SoftResourceRef).
 	/// Not weak: once resolved, it keeps the resource loaded (as a ResourceHandle does) as long as it references it
@@ -28,9 +37,12 @@ namespace hod::inline gamesystems
 		bool operator==(const ResourceRefBase& other) const;
 
 	public:
-		/// @brief Adds the mandatory references among the properties of an instance: its own, its arrays' and those of the objects it holds. For who reads
-		/// what holds references (a scene, a prefab, a UI canvas, a data item, a data table), once it is all read: then loaded together (LoadMandatory)
-		static void CollectMandatory(const ReflectionDescriptor& reflectionDescriptor, void* instance, Vector<const ResourceRefBase*>& references);
+		/// @brief Adds the references among the properties of an instance: its own, its arrays' and those of the objects it holds. Nothing loaded: each one's
+		/// kind is its IsMandatory
+		/// @param filter Mandatory: for who reads what holds references (a scene, a prefab, a UI canvas, a data item, a data table), once it is all read,
+		/// then loaded together (LoadMandatory). All: the soft ones too, what it may need at all
+		static void CollectReferences(const ReflectionDescriptor& reflectionDescriptor, void* instance, Vector<const ResourceRefBase*>& references,
+		                              ReferenceFilter filter);
 		/// @brief Loads the resources of these references and waits for them: asked for all at once, loaded in their order by this thread and the loading ones
 		/// @param priority Of what isn't loaded by this thread: Preloaded for what is prepared ahead (ScenePreload)
 		/// @param progress Follows them as they are there, whatever the thread loading each one, read by another thread meanwhile (a loading screen)

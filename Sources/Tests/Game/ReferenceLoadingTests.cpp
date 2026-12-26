@@ -218,6 +218,52 @@ namespace hod::reference_loading_tests
 		DefaultAllocator::GetInstance().Delete(world);
 	}
 
+	// The references of the components read, nothing loaded: the mandatory ones (loaded by who reads them), the soft ones too with All
+	TEST_F(ReferenceLoadingTest, CollectedFromTheComponentsRead)
+	{
+		const UID mandatory = Cook();
+		const UID soft = Cook();
+		Document  document;
+		WriteEntity(document, mandatory, soft);
+
+		SceneSerializer serializer;
+		ASSERT_TRUE(serializer.Deserialize(*document.GetRootNode().GetChild("Entities")));
+
+		// The component's _mandatory and _mandatoryPrefab (written without a UID: a reference still), then its _soft
+		auto findUid = [](const Vector<const ResourceRefBase*>& references, const UID& uid)
+		{
+			for (const ResourceRefBase* reference : references)
+			{
+				if (reference->GetUid() == uid)
+				{
+					return reference;
+				}
+			}
+			return static_cast<const ResourceRefBase*>(nullptr);
+		};
+
+		Vector<const ResourceRefBase*> mandatoryOnes;
+		serializer.CollectReferences(mandatoryOnes, ReferenceFilter::Mandatory);
+		EXPECT_EQ(mandatoryOnes.Size(), 2u);
+		EXPECT_NE(findUid(mandatoryOnes, mandatory), nullptr);
+		EXPECT_EQ(findUid(mandatoryOnes, soft), nullptr);
+
+		Vector<const ResourceRefBase*> all;
+		serializer.CollectReferences(all, ReferenceFilter::All);
+		EXPECT_EQ(all.Size(), 3u);
+		ASSERT_NE(findUid(all, mandatory), nullptr);
+		ASSERT_NE(findUid(all, soft), nullptr);
+		EXPECT_TRUE(findUid(all, mandatory)->IsMandatory());
+		EXPECT_FALSE(findUid(all, soft)->IsMandatory());
+
+		EXPECT_EQ(ReferencedResource::_aliveCount, 0);
+
+		for (Entity* entity : serializer.GetEntities()) // The caller's, as a Prefab takes them
+		{
+			DefaultAllocator::GetInstance().Delete(entity);
+		}
+	}
+
 	// Read in a scene of a world: before its components are constructed
 	TEST_F(ReferenceLoadingTest, BeforeTheComponentsAreConstructed)
 	{
