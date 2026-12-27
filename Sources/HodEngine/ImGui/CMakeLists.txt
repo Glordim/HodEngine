@@ -51,9 +51,14 @@ assign_source_group(${Srcs}) # for VS
 
 add_library(ImGui ${LIB_TYPE} ${Srcs} ${Includes})
 add_library(HodEngine::ImGui ALIAS ImGui)
-set_target_properties(Renderer PROPERTIES
+set_target_properties(ImGui PROPERTIES
 	FOLDER "HodEngine"
 )
+# In every config but Shipping (see Application): not built in Shipping, where nothing links it (a value per config: single-config generators
+# and Ninja Multi-Config only, the others still build it), nor installed (below)
+if(NOT HOD_IS_MULTI_CONFIG OR CMAKE_GENERATOR STREQUAL "Ninja Multi-Config")
+	set_target_properties(ImGui PROPERTIES EXCLUDE_FROM_ALL $<CONFIG:Shipping>)
+endif()
 
 target_include_directories(ImGui PUBLIC
 	$<BUILD_INTERFACE:${CMAKE_SOURCE_DIR}/Sources>
@@ -87,4 +92,4 @@ else()
 	target_compile_definitions(ImGui PRIVATE HOD_IMGUI_EXPORT)
 endif()
 
-hod_install_lib(ImGui)
+hod_install_lib(ImGui CONFIGURATIONS Debug Development) # Not in Shipping, its headers installed all the same

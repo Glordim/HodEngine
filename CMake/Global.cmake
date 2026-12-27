@@ -33,10 +33,17 @@ if(MSVC)
 endif()
 
 # The libraries of each config in their folder, side by side (lib/<config>), each config's targets in its file (HodEngineTargets-<config>.cmake),
-# a project taking those of its own config (see HodEngineConfig.cmake)
-macro(hod_install_lib TARGET_NAME)
+# a project taking those of its own config (see HodEngineConfig.cmake). CONFIGURATIONS <config>...: its library installed in those configs
+# only, absent from the targets of the others (ImGui: not in Shipping); its headers in every config, the include folder being theirs
+function(hod_install_lib TARGET_NAME)
+	cmake_parse_arguments(PARSE_ARGV 1 _hodInstall "" "" "CONFIGURATIONS")
+	set(_configurations)
+	if(_hodInstall_CONFIGURATIONS)
+		set(_configurations CONFIGURATIONS ${_hodInstall_CONFIGURATIONS})
+	endif()
 	install(TARGETS ${TARGET_NAME}
 		EXPORT HodEngineTargets
+		${_configurations}
 		LIBRARY DESTINATION "${HOD_PLATFORM_SUBDIR}/${HOD_LIB_TYPE_SUBDIR}/lib/$<CONFIG>"
 		ARCHIVE DESTINATION "${HOD_PLATFORM_SUBDIR}/${HOD_LIB_TYPE_SUBDIR}/lib/$<CONFIG>"
 		RUNTIME DESTINATION "${HOD_PLATFORM_SUBDIR}/${HOD_LIB_TYPE_SUBDIR}/bin"
@@ -46,7 +53,7 @@ macro(hod_install_lib TARGET_NAME)
 		FILES_MATCHING PATTERN "*.hpp" PATTERN "*.h" PATTERN "*.inl" PATTERN "*.tpp"
 		PATTERN "Pch.hpp" EXCLUDE
 	)
-endmacro()
+endfunction()
 
 # The manifest of an engine plugin (see PluginManifest in Editor/Plugins/PluginGraph.hpp), copied to <bin>/Plugins/<PluginName>.json where
 # the editor reads them, when target is built. Shared builds only: the editor's (an application build links the runtime modules the editor chose)
