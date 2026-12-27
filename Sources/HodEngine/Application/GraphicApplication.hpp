@@ -39,8 +39,10 @@ namespace hod::inline application
 		bool InitRenderer();
 		bool TerminateRenderer();
 
+#if !defined(HOD_SHIPPING) // ImGui in every config but Shipping, where it isn't linked
 		bool InitImGui();
 		bool TerminateImGui();
+#endif
 
 
 		bool RunGraphicLoop();

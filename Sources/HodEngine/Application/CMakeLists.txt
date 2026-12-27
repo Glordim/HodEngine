@@ -28,8 +28,10 @@ target_include_directories(Application PUBLIC
 )
 target_precompile_headers(Application PRIVATE $<$<COMPILE_LANGUAGE:CXX>:"${CMAKE_CURRENT_SOURCE_DIR}/Pch.hpp">)
 
+# ImGui in every config but Shipping: GraphicApplication creates its ImGuiManager under #if !defined(HOD_SHIPPING). Its name in
+# $<TARGET_NAME:> so that the export names it HodEngine::ImGui
 target_link_libraries(Application
-	PUBLIC Core Window Renderer Input Game ImGui
+	PUBLIC Core Window Renderer Input Game $<$<NOT:$<CONFIG:Shipping>>:$<TARGET_NAME:ImGui>>
 )
 
 if (ANDROID)

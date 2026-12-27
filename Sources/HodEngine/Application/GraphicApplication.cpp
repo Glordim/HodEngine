@@ -12,7 +12,9 @@
 
 #include <HodEngine/Input/InputManager.hpp>
 
+#if !defined(HOD_SHIPPING) // ImGui in every config but Shipping, where it isn't linked
 #include <HodEngine/ImGui/ImGuiManager.hpp>
+#endif
 
 
 #include <HodEngine/GameSystems/Frame/FrameSequencer.hpp>
@@ -35,7 +37,9 @@ namespace hod::inline application
 		if (!initGuard.Push([this]{ return InitWindow(); },      [this]{ TerminateWindow(); }))      return false;
 		if (!initGuard.Push([this]{ return InitInput(); },       [this]{ TerminateInput(); }))       return false;
 		if (!initGuard.Push([this]{ return InitRenderer(); },    [this]{ TerminateRenderer(); }))    return false;
+#if !defined(HOD_SHIPPING)
 		if (!initGuard.Push([this]{ return InitImGui(); },       [this]{ TerminateImGui(); }))       return false;
+#endif
 		if (!initGuard.Push([this]{ return InitModules(); },     [this]{ TerminateModules(); }))     return false;
 		if (!initGuard.Push([this]{ return InitWorld(); },       [this]{ TerminateWorld(); }))       return false;
 
@@ -107,6 +111,7 @@ namespace hod::inline application
 		return true;
 	}
 
+#if !defined(HOD_SHIPPING)
 	bool GraphicApplication::InitImGui()
 	{
 		if (ImGuiManager::CreateInstance()->Init(_window) == false)
@@ -121,6 +126,7 @@ namespace hod::inline application
 		ImGuiManager::DestroyInstance();
 		return true;
 	}
+#endif
 
 	bool GraphicApplication::RunGraphicLoop()
 	{
