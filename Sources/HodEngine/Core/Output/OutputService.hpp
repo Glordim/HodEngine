@@ -65,6 +65,9 @@ namespace hod::inline core
 		static void PushBucket(OutputBucket& bucket);
 		static void PopBucket();
 
+		/// What its destinations still hold written now (stdout is buffered once redirected): before a crash (an assert)
+		static void Flush();
+
 	private:
 		OutputService() = delete;
 		OutputService(const OutputService&) = delete;
@@ -76,6 +79,7 @@ namespace hod::inline core
 
 	private:
 		static void PlatformOutput(Output::Type type, const String& content);
+		static void PlatformFlush();
 	};
 
 	/// @brief

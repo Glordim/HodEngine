@@ -18,4 +18,11 @@ namespace hod::inline core
 			fputs(content.CStr(), stderr);
 		}
 	}
+
+	/// @brief
+	void OutputService::PlatformFlush()
+	{
+		fflush(stdout);
+		fflush(stderr);
+	}
 }

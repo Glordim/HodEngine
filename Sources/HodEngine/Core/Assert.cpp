@@ -17,5 +17,7 @@ namespace hod::inline core
 		{
 			OutputService::AddOutput(file, line, Output::Type::Assert, condition);
 		}
+
+		OutputService::Flush(); // What the outputs still hold written before the crash
 	}
 }

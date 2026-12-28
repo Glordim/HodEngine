@@ -20,4 +20,7 @@ namespace hod::inline core
 			__android_log_print(ANDROID_LOG_ERROR, "HodEngine", "%s", content.CStr());
 		}
 	}
+
+	/// @brief __android_log_print is synchronous, nothing to write
+	void OutputService::PlatformFlush() {}
 }

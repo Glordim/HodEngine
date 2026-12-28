@@ -22,4 +22,11 @@ namespace hod::inline core
 
 		OutputDebugStringA(content.CStr());
 	}
+
+	/// @brief stdout and stderr (OutputDebugString is synchronous)
+	void OutputService::PlatformFlush()
+	{
+		fflush(stdout);
+		fflush(stderr);
+	}
 }

@@ -22,6 +22,12 @@ namespace hod::inline core
 		PlatformOutput(type, content);
 	}
 
+	/// @brief The buckets are in memory, nothing to write
+	void OutputService::Flush()
+	{
+		PlatformFlush();
+	}
+
 	/// @brief
 	/// @param bucket
 	void OutputService::PushBucket(OutputBucket& bucket)
