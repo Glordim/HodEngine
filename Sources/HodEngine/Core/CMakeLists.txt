@@ -75,4 +75,6 @@ if(ENABLE_SUPERLUMINAL_PROFILER)
 	target_link_libraries(Core PRIVATE $<$<NOT:$<CONFIG:Shipping>>:${SuperluminalAPI_LIBS_RELEASE}>)
 	target_include_directories(Core PRIVATE ${SuperluminalAPI_INCLUDE_DIRS})
 	target_compile_definitions(Core PRIVATE $<$<NOT:$<CONFIG:Shipping>>:HOD_USE_SUPERLIMINAL_PROFILER>)
+	# A profiler compiled: the PROFILER_ macros in the code of what links Core (see Profiler.hpp), empty without it
+	target_compile_definitions(Core PUBLIC $<$<NOT:$<CONFIG:Shipping>>:HOD_PROFILER_ENABLED>)
 endif()
