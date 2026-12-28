@@ -42,12 +42,13 @@
 		{
 			"name": "static",
 			"hidden": true,
-			"description": "The static engine installed in Dist, against which the games are built: no editor, no tests",
+			"description": "The static engine installed in Dist, against which the games are built: no editor, no tests, the engine's __FILE__ relative to its root (its libraries used on other machines)",
 			"cacheVariables": {
 				"BUILD_SHARED_LIBS": "OFF",
 				"BUILD_EDITOR": "OFF",
 				"BUILD_UNIT_TESTS": "OFF",
-				"BUILD_BENCHMARKS": "OFF"
+				"BUILD_BENCHMARKS": "OFF",
+				"HOD_RELATIVE_SOURCE_PATHS": "ON"
 			}
 		},
 		{

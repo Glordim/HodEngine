@@ -6,7 +6,8 @@
 # - Development: optimized without LTO (a faster link, code a debugger follows better), with its symbols and what helps to develop (the
 #   validation layers...): to test a build on a real machine
 # - Shipping: what is delivered to the players, optimized with LTO, its symbols generated to be kept aside, none of what helps to develop
-#   (HOD_SHIPPING, defined by Core for what links it)
+#   (HOD_SHIPPING, defined by Core for what links it: no message, the asserts without their file and line), no path of
+#   the build machine in the executable (its PDB named without its folder)
 # What changes the behavior or the layout of the data (a define) is the same for a whole program, only the optimization could differ from
 # one of its libraries to another. NDEBUG in Development and Shipping: the C assert's (ImGui's too), not the engine's Assert
 set(HOD_BUILD_CONFIGS Debug Development Shipping)
@@ -25,6 +26,7 @@ if(MSVC) # cl and clang-cl
 	set(_hodOptimizedFlags "/O2 /Z7 /DNDEBUG") # /Z7: the symbols in the objects, a static library's in itself, gathered by the link
 	set(_hodDebugLinkFlags "/DEBUG")
 	set(_hodOptimizedLinkFlags "/DEBUG /OPT:REF /OPT:ICF /INCREMENTAL:NO") # Without /DEBUG's own defaults: what a link without it does
+	set(_hodShippingLinkFlags "/PDBALTPATH:%_PDB%") # The PDB's name only in the executable, not its path on the build machine
 	if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
 		set(_hodLtoFlags "/clang:-flto=thin") # Bitcode, optimized by lld-link itself
 		set(_hodLtoLinkFlags "")
@@ -39,6 +41,7 @@ else() # clang, gcc
 	set(_hodOptimizedFlags "-O2 -g -DNDEBUG")
 	set(_hodDebugLinkFlags "")
 	set(_hodOptimizedLinkFlags "")
+	set(_hodShippingLinkFlags "")
 	if(CMAKE_CXX_COMPILER_ID MATCHES "Clang") # AppleClang too
 		set(_hodLtoFlags "-flto=thin")
 	else()
@@ -56,7 +59,7 @@ endforeach()
 foreach(_hodBinary EXE SHARED MODULE)
 	set(CMAKE_${_hodBinary}_LINKER_FLAGS_DEBUG "${_hodDebugLinkFlags}")
 	set(CMAKE_${_hodBinary}_LINKER_FLAGS_DEVELOPMENT "${_hodOptimizedLinkFlags}")
-	set(CMAKE_${_hodBinary}_LINKER_FLAGS_SHIPPING "${_hodOptimizedLinkFlags} ${_hodLtoLinkFlags}")
+	set(CMAKE_${_hodBinary}_LINKER_FLAGS_SHIPPING "${_hodOptimizedLinkFlags} ${_hodLtoLinkFlags} ${_hodShippingLinkFlags}")
 endforeach()
 set(CMAKE_STATIC_LINKER_FLAGS_DEBUG "")
 set(CMAKE_STATIC_LINKER_FLAGS_DEVELOPMENT "")
@@ -73,6 +76,7 @@ unset(_hodDebugFlags)
 unset(_hodOptimizedFlags)
 unset(_hodDebugLinkFlags)
 unset(_hodOptimizedLinkFlags)
+unset(_hodShippingLinkFlags)
 unset(_hodLtoFlags)
 unset(_hodLtoLinkFlags)
 unset(_hodLtoStaticLinkFlags)

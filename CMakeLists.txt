@@ -28,6 +28,22 @@ option(BUILD_BENCHMARKS "Enable Benchmarks compilation" ON)
 option(BUILD_UNIT_TESTS "Enable UnitTests compilation" ON)
 option(BUILD_EDITOR "Build Editor modules" ON)
 
+# The engine's __FILE__ (the location its asserts write, see HodEngine/Core/SourceLocation.hpp) relative to its root,
+# Sources\HodEngine\..., the same on every machine: the builds of the Dist (the static presets), whose libraries are used on other machines
+# than the one building them. Off, absolute: the paths of this machine, which an IDE opens. The engine's targets only, never a project's
+option(HOD_RELATIVE_SOURCE_PATHS "The engine's __FILE__ relative to its root (the builds of the Dist)" OFF)
+if(HOD_RELATIVE_SOURCE_PATHS)
+	if(MSVC AND NOT CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+		file(TO_NATIVE_PATH "${CMAKE_SOURCE_DIR}/" _hodSourceRoot)
+		add_compile_options("/d1trimfile:${_hodSourceRoot}") # cl: undocumented (no documented equivalent), the prefix trimmed
+		unset(_hodSourceRoot)
+	elseif(MSVC) # clang-cl
+		add_compile_options("/clang:-fmacro-prefix-map=${CMAKE_SOURCE_DIR}/=")
+	else() # clang, gcc
+		add_compile_options("-fmacro-prefix-map=${CMAKE_SOURCE_DIR}/=")
+	endif()
+endif()
+
 include(Global)
 include(FetchContent)
 include(ExternalProject)
