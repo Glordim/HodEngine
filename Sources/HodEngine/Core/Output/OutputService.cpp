@@ -6,21 +6,19 @@ namespace hod::inline core
 {
 	static thread_local Vector<OutputBucket*> _buckets;
 
-	/// @brief
-	/// @param fileName
+	/// @brief Written "[Type] content", without its location (a console's work to show it)
+	/// @param fileName Where it is written in the sources (HOD_SOURCE_LOCATION, nullptr in Shipping), not written in the text
 	/// @param lineNumber
 	/// @param type
 	/// @param format
-	/// @param
-	void OutputService::AddOutput(const char* fileName, int lineNumber, Output::Type type, const char* format)
+	void OutputService::AddOutput([[maybe_unused]] const char* fileName, [[maybe_unused]] int lineNumber, Output::Type type, const char* format)
 	{
 		for (OutputBucket* bucket : _buckets)
 		{
 			bucket->AddOutput(Output(type, format));
 		}
 
-		String content = fmt::format("{}({}): [{}] {}\n", fileName, lineNumber, Output::GetTypeName(type), format).c_str();
-
+		String content = fmt::format("[{}] {}\n", Output::GetTypeName(type), format).c_str();
 		PlatformOutput(type, content);
 	}
 

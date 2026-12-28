@@ -1,14 +1,29 @@
 #pragma once
 #include "HodEngine/Core/Export.hpp"
 #include <HodEngine/Core/Output/Output.hpp>
+#include <HodEngine/Core/SourceLocation.hpp>
 
 #include "HodEngine/Core/String.hpp"
 #include "HodEngine/Core/Vector.hpp"
 #include <fmt/format.h>
 
-#define OUTPUT_MESSAGE(...) hod::OutputService::AddOutput(__FILE__, __LINE__, hod::Output::Type::Message, __VA_ARGS__);
-#define OUTPUT_WARNING(...) hod::OutputService::AddOutput(__FILE__, __LINE__, hod::Output::Type::Warning, __VA_ARGS__);
-#define OUTPUT_ERROR(...) hod::OutputService::AddOutput(__FILE__, __LINE__, hod::Output::Type::Error, __VA_ARGS__);
+// An output is written "[Type] text", in every config without its location: given to OutputService (HOD_SOURCE_LOCATION), a console's
+// work to show it. In Shipping no message: its arguments compiled (the format checked, a variable only written for it used) but never
+// evaluated, nothing of it left in the executable
+#if defined(HOD_SHIPPING)
+	#define OUTPUT_MESSAGE(...)                                                                              \
+		do                                                                                                   \
+		{                                                                                                    \
+			if constexpr (false)                                                                             \
+			{                                                                                                \
+				hod::OutputService::AddOutput(HOD_SOURCE_LOCATION, hod::Output::Type::Message, __VA_ARGS__); \
+			}                                                                                                \
+		} while (0);
+#else
+	#define OUTPUT_MESSAGE(...) hod::OutputService::AddOutput(HOD_SOURCE_LOCATION, hod::Output::Type::Message, __VA_ARGS__);
+#endif
+#define OUTPUT_WARNING(...) hod::OutputService::AddOutput(HOD_SOURCE_LOCATION, hod::Output::Type::Warning, __VA_ARGS__);
+#define OUTPUT_ERROR(...) hod::OutputService::AddOutput(HOD_SOURCE_LOCATION, hod::Output::Type::Error, __VA_ARGS__);
 
 namespace hod::inline core
 {
@@ -41,6 +56,7 @@ namespace hod::inline core
 	class HOD_CORE_API OutputService
 	{
 	public:
+		/// Written "[Type] content": fileName and lineNumber (HOD_SOURCE_LOCATION, nullptr and 0 in Shipping) aren't written in the text
 		static void AddOutput(const char* fileName, int lineNumber, Output::Type type, const char* format);
 
 		template<typename... Args>

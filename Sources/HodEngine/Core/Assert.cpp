@@ -9,6 +9,13 @@ namespace hod::inline core
 
 	void ReportAssert(const char* condition, const char* file, int line)
 	{
-		OutputService::AddOutput(file, line, hod::Output::Type::Error, condition);
+		if (file != nullptr)
+		{
+			OutputService::AddOutput(file, line, Output::Type::Assert, "{} ({}:{})", condition, file, line);
+		}
+		else
+		{
+			OutputService::AddOutput(file, line, Output::Type::Assert, condition);
+		}
 	}
 }
