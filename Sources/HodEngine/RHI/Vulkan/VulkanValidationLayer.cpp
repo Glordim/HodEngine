@@ -36,7 +36,8 @@ namespace hod::inline rhi
 		return VK_FALSE;
 	}
 
-	VulkanValidationLayer::VulkanValidationLayer()
+	/// @brief
+	void VulkanValidationLayer::Enable()
 	{
 #if !defined(PLATFORM_ANDROID)
 		OS::SetEnv("VK_LAYER_PATH", (FileSystem::GetExecutablePath().ParentPath() / "ValidationLayers").GetString().CStr());

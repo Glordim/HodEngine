@@ -115,7 +115,7 @@ namespace hod::inline rhi
 		MTL::Buffer* CreateUploadBuffer(uint32_t size);
 
 	protected:
-		bool     InitDevice(uint32_t physicalDeviceIdentifier) override;
+		bool     InitDevice(const InitInfo& initInfo) override;
 		Sampler* CreateSampler(const Sampler::CreateInfo& createInfo) override;
 		void FlushDeferredDeletions(uint32_t frameIndex) override;
 

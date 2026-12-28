@@ -89,8 +89,14 @@ namespace hod::inline application
 
 	bool GraphicApplication::InitRenderer()
 	{
+		RendererConfig config;
+		ConfigureRenderer(config);
+
+		RhiDevice::InitInfo initInfo;
+		initInfo._validationLayers = config._rhiValidationLayers;
+
 		Renderer::CreateInstance();
-		if (Renderer::GetInstance()->Init() == false)
+		if (Renderer::GetInstance()->Init(initInfo) == false)
 		{
 			return false;
 		}

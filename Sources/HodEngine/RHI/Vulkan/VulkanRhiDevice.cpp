@@ -735,8 +735,14 @@ namespace hod::inline rhi
 
 	/// @brief
 	/// @return
-	bool VulkanRhiDevice::InitDevice(uint32_t physicalDeviceIdentifier)
+	bool VulkanRhiDevice::InitDevice(const InitInfo& initInfo)
 	{
+#if defined(RHI_ENABLE_VALIDATION_LAYER)
+		if (initInfo._validationLayers)
+		{
+			_validationLayer.Enable();
+		}
+#endif
 
 		if (CreateVkIntance() == false)
 		{
@@ -745,7 +751,7 @@ namespace hod::inline rhi
 
 		EnumeratePhysicalDevice();
 
-		if (SelectPhysicalDevice(physicalDeviceIdentifier) == false)
+		if (SelectPhysicalDevice(initInfo._physicalDeviceIdentifier) == false)
 		{
 			return false;
 		}

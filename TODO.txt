@@ -226,3 +226,23 @@ No console opened, in every config: what it writes goes to the debugger (OutputD
 	- The same program linked a second time with the console subsystem, or a small console program launching <Name>.exe with its handles and
 	  waiting for it (Godot's console wrapper)
 - The answer on every platform is a log file (its folder in the player's data, named by ProductSettings): before these
+
+---------
+
+# Android: the launch arguments, through the extras of the intent starting it
+
+Android has no command line: AndroidApplication gets no argv, so what a desktop program is asked for by its launch arguments can't be there
+- --EnableRhiValidationLayers first: the Development APK packages the Vulkan validation layer (jniLibs), nothing can enable it
+- Read the extras of the activity's intent (getIntent().getExtras() through JNI), given by adb shell am start -n <package>/<activity>
+  --ez EnableRhiValidationLayers true, then AndroidApplication::ConfigureRenderer as DesktopApplication's
+- Maybe the same names as the desktop's arguments (one place reading both), so that each launch argument is asked for the same on every platform
+
+---------
+
+# Editor: a restart keeps the editor's launch arguments
+
+Editor::Restart (Edit > Plugins applied) launches the editor again with -p <project> only: what it was launched with besides is lost
+(--EnableRhiValidationLayers: the restarted editor runs without the validation layers)
+- To decide: the same arguments again, the project replaced (-p, --ProjectPath), or only the ones a restart must keep (a list)
+- The editor keeps them from its start: ArgumentParser can't list its arguments, and it writes in argv (each argument cut at its first space,
+  a path with spaces too: to fix before passing them on)

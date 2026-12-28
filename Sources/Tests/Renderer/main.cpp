@@ -40,8 +40,12 @@ public:
 			desktopWindow->CenterToScreen();
 		}
 
+		// The graphics API's validation on: what it reports fails the tests
+		hod::RhiDevice::InitInfo initInfo;
+		initInfo._validationLayers = true;
+
 		hod::Renderer::CreateInstance();
-		ASSERT_TRUE(hod::Renderer::GetInstance()->Init()) << "Unable to init the Renderer";
+		ASSERT_TRUE(hod::Renderer::GetInstance()->Init(initInfo)) << "Unable to init the Renderer";
 
 		if (visualMode._enabled)
 		{

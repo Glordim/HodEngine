@@ -98,7 +98,7 @@ namespace hod::inline rhi
 		void DeferFree(D3d12DescriptorHeap& descriptorHeap, uint32_t index, uint32_t count = 1);
 
 	protected:
-		bool     InitDevice(uint32_t physicalDeviceIdentifier) override;
+		bool     InitDevice(const InitInfo& initInfo) override;
 		Sampler* CreateSampler(const Sampler::CreateInfo& createInfo) override;
 		void     FlushDeferredDeletions(uint32_t frameIndex) override;
 

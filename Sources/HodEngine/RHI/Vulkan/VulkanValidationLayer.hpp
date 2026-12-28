@@ -11,7 +11,9 @@ namespace hod::inline rhi
 	class HOD_RHI_API VulkanValidationLayer
 	{
 	public:
-		VulkanValidationLayer();
+		/// @brief Asked for (RhiDevice::InitInfo::_validationLayers), before the instance is created: its layers looked for, next to the
+		/// executable first (ValidationLayers); not found, an error and left disabled, the instance created without them
+		void Enable();
 
 		bool CollectInstanceExtensionRequirements(InstanceExtensionCollector& instanceExtensionCollector) const;
 

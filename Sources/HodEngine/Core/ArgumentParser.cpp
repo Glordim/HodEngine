@@ -47,15 +47,17 @@ namespace hod::inline core
 	}
 
 	/// @brief
-	/// @param shortName
-	/// @param longName
+	/// @param shortName '\0' for an argument without one
+	/// @param longName nullptr for an argument without one
 	/// @return
 	const Argument* ArgumentParser::GetArgument(char shortName, const char* longName) const
 	{
 		for (uint8_t index = 0; index < _argumentCount; ++index)
 		{
+			// An argument is given by one of its names: the other one, '\0' or nullptr, matches nothing
 			const Argument* argument = _arguments + index;
-			if (argument->_shortName == shortName || std::strcmp(argument->_longName, longName) == 0)
+			if ((shortName != '\0' && argument->_shortName == shortName) ||
+			    (longName != nullptr && argument->_longName != nullptr && std::strcmp(argument->_longName, longName) == 0))
 			{
 				return argument;
 			}

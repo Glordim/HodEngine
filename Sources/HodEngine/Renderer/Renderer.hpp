@@ -4,6 +4,7 @@
 #include "HodEngine/Core/Vector.hpp"
 
 #include <HodEngine/Core/Singleton.hpp>
+#include <HodEngine/RHI/RhiDevice.hpp>
 
 namespace hod::inline rhi
 {
@@ -48,7 +49,7 @@ namespace hod::inline renderer
 	public:
 		~Renderer();
 
-		bool Init(uint32_t physicalDeviceIdentifier = 0);
+		bool Init(const RhiDevice::InitInfo& initInfo);
 		void Clear();
 
 		FrameResources& GetCurrentFrameResources();

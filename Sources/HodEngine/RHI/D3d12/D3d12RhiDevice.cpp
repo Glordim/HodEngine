@@ -114,21 +114,24 @@ namespace hod::inline rhi
 	//-----------------------------------------------------------------------------
 	//! @brief
 	//-----------------------------------------------------------------------------
-	bool D3d12RhiDevice::InitDevice(uint32_t physicalDeviceIdentifier)
+	bool D3d12RhiDevice::InitDevice(const InitInfo& initInfo)
 	{
 		UINT factoryFlags = 0;
 
 #if defined(RHI_ENABLE_VALIDATION_LAYER)
-		ComPtr<ID3D12Debug> debugInterface;
-		if (SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(&debugInterface))))
+		if (initInfo._validationLayers)
 		{
-			debugInterface->EnableDebugLayer();
-			factoryFlags |= DXGI_CREATE_FACTORY_DEBUG;
-			_validationEnabled = true;
-		}
-		else
-		{
-			OUTPUT_WARNING("D3d12: Validation layer requested, but not available (it comes with the \"Graphics Tools\" optional feature of Windows)");
+			ComPtr<ID3D12Debug> debugInterface;
+			if (SUCCEEDED(D3D12GetDebugInterface(IID_PPV_ARGS(&debugInterface))))
+			{
+				debugInterface->EnableDebugLayer();
+				factoryFlags |= DXGI_CREATE_FACTORY_DEBUG;
+				_validationEnabled = true;
+			}
+			else
+			{
+				OUTPUT_WARNING("D3d12: Validation layer requested, but not available (it comes with the \"Graphics Tools\" optional feature of Windows)");
+			}
 		}
 #endif
 
@@ -140,7 +143,7 @@ namespace hod::inline rhi
 
 		EnumerateGpuDevices();
 
-		if (SelectGpuDevice(physicalDeviceIdentifier) == false)
+		if (SelectGpuDevice(initInfo._physicalDeviceIdentifier) == false)
 		{
 			return false;
 		}

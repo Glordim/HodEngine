@@ -50,11 +50,11 @@ namespace hod::inline renderer
 	}
 
 	/// @brief
-	/// @param physicalDeviceIdentifier
+	/// @param initInfo How its device is created
 	/// @return
-	bool Renderer::Init(uint32_t physicalDeviceIdentifier)
+	bool Renderer::Init(const RhiDevice::InitInfo& initInfo)
 	{
-		return RhiDevice::GetInstance()->Init(physicalDeviceIdentifier);
+		return RhiDevice::GetInstance()->Init(initInfo);
 	}
 
 	/// @brief

@@ -36,6 +36,13 @@ namespace hod::inline application
 		bool InitInput();
 		bool TerminateInput();
 
+		struct RendererConfig
+		{
+			bool _rhiValidationLayers = false; // The graphics API's validation (RhiDevice::InitInfo::_validationLayers): off unless asked
+		};
+
+		virtual void ConfigureRenderer(RendererConfig& /*rendererConfig*/) {}
+
 		bool InitRenderer();
 		bool TerminateRenderer();
 

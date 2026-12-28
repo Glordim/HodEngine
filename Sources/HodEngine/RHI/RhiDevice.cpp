@@ -15,11 +15,11 @@ namespace hod::inline rhi
 	RhiDevice::~RhiDevice() {}
 
 	/// @brief The device does not need a window: presentation surfaces are created afterwards with CreatePresentationSurface
-	/// @param physicalDeviceIdentifier
+	/// @param initInfo
 	/// @return
-	bool RhiDevice::Init(uint32_t physicalDeviceIdentifier)
+	bool RhiDevice::Init(const InitInfo& initInfo)
 	{
-		if (InitDevice(physicalDeviceIdentifier) == false)
+		if (InitDevice(initInfo) == false)
 		{
 			return false;
 		}

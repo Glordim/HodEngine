@@ -73,9 +73,10 @@ if(APPLE)
 	target_link_options(RHI PRIVATE "-Wl,-no_warn_duplicate_libraries")
 endif()
 
-# The validation layers (Vulkan's, D3D12's debug layer) in every config but Shipping (see CMake/BuildConfigs.cmake): Vulkan's next to the
-# libraries (the editor, the tests) and installed with the engine, deployed next to a game's executable by hod_deploy_runtime_files (Android:
-# in the jniLibs of its config, packaged by Gradle)
+# The validation layers (Vulkan's, D3D12's debug layer) compiled in every config but Shipping (see CMake/BuildConfigs.cmake), on when asked
+# (RhiDevice::InitInfo: a program launched with --EnableRhiValidationLayers, the renderer's tests): Vulkan's next to the libraries (the
+# editor, the tests) and installed with the engine, deployed next to a game's executable by hod_deploy_runtime_files (Android: in the
+# jniLibs of its config, packaged by Gradle)
 target_compile_definitions(RHI PRIVATE $<$<NOT:$<CONFIG:Shipping>>:RHI_ENABLE_VALIDATION_LAYER>)
 if(API STREQUAL Vulkan)
 	set(_validationLayerFiles ${VULKAN_KHRONOS_VALIDATION_LAYER_LIB})

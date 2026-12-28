@@ -366,9 +366,9 @@ namespace hod::inline rhi
 	//-----------------------------------------------------------------------------
 	//! @brief
 	//-----------------------------------------------------------------------------
-	bool MetalRhiDevice::InitDevice(uint32_t physicalDeviceIdentifier)
+	bool MetalRhiDevice::InitDevice(const InitInfo& initInfo)
 	{
-		(void)physicalDeviceIdentifier; // TODO
+		(void)initInfo; // TODO: its _physicalDeviceIdentifier; no _validationLayers on Metal (see InitInfo)
 
 		_device = MTL::CreateSystemDefaultDevice();
 

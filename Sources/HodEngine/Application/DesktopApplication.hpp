@@ -12,6 +12,9 @@ namespace hod::inline application
 		bool Run(int argc, char** argv);
 
 	protected:
+		void ConfigureRenderer(RendererConfig& rendererConfig) override;
+
+	protected:
 		int    _argc = 0;
 		char** _argv = nullptr;
 	};

@@ -45,9 +45,20 @@ namespace hod::inline rhi
 		_SingletonAbstract(RhiDevice)
 
 	public:
+		/// @brief How Init creates the device
+		struct InitInfo
+		{
+			uint32_t _physicalDeviceIdentifier = 0; // 0: the recommended one
+			// The graphics API's validation (Vulkan's validation layers, D3D12's debug layer): what it reports written as errors and warnings,
+			// slower. Off unless asked (a program launched with --EnableRhiValidationLayers, the renderer's tests); compiled in every config but
+			// Shipping, asked for there ignored; none on Metal (its API validation is Xcode's, or MTL_DEBUG_LAYER's)
+			bool _validationLayers = false;
+		};
+
+	public:
 		virtual ~RhiDevice();
 
-		bool         Init(uint32_t physicalDeviceIdentifier = 0);
+		bool         Init(const InitInfo& initInfo);
 		virtual void WaitIdle() {}
 		virtual void Clear();
 
@@ -93,7 +104,7 @@ namespace hod::inline rhi
 		uint32_t GetFrameInFlightCount() const;
 
 	protected:
-		virtual bool InitDevice(uint32_t physicalDeviceIdentifier) = 0;
+		virtual bool InitDevice(const InitInfo& initInfo) = 0;
 		virtual Sampler* CreateSampler(const Sampler::CreateInfo& createInfo) = 0;
 		virtual void FlushDeferredDeletions(uint32_t) {}
 
