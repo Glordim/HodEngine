@@ -214,3 +214,15 @@ CameraComponent::_main is a global shared by every world: set in OnAwake only (p
 one is the main, one tab's camera seen by another playing tab. To keep per world in RendererWorldSystem (cameras registered at their
 construction, their activation synchronized by ticks as the physics' bodies)
 
+---------
+
+# Application: the game's output on Windows, a GUI program (hod_add_project_runtime_module)
+
+No console opened, in every config: what it writes goes to the debugger (OutputDebugString) and to what launched it when that redirects it
+- --Console (Windows only, outside Shipping): AllocConsole at startup, stdout and stderr opened on it (CONOUT$), as Unreal's -log
+	- Not AttachConsole(ATTACH_PARENT_PROCESS): cmd doesn't wait for a GUI program, the output would mix with its prompt
+	- Windows only: elsewhere no program is without a console by its kind (Linux, macOS: the terminal launching it; Android, iOS: their system log)
+- Maybe a build option: a <Name>.console.exe next to <Name>.exe (Windows), for what reads its output and waits for it (a script, the CI)
+	- The same program linked a second time with the console subsystem, or a small console program launching <Name>.exe with its handles and
+	  waiting for it (Godot's console wrapper)
+- The answer on every platform is a log file (its folder in the player's data, named by ProductSettings): before these

@@ -284,7 +284,8 @@ endfunction()
 # Project::GenerateProjectCMakeLists): the C++ of the folder (platform files and folders as the engine's, see CollectSourceFiles), the
 # engine and the runtime modules of the plugins the project enables linked (Cache/Generated/HodModules.txt, written by the editor), its
 # export macro <NAME>_EXPORT. A library loaded by the editor (and on Android), the game's executable in an application build: the runtime
-# modules started in their order, its own last. ImGui in every config but Shipping: the project's code using it under
+# modules started in their order, its own last; on Windows a window's program, not a console's, in every config. ImGui in every config but
+# Shipping: the project's code using it under
 # #if !defined(HOD_SHIPPING). What else it needs is added after the call, with the keyword signature (target_link_libraries(<name> PRIVATE ...))
 function(hod_add_project_runtime_module name)
 	CollectSourceFiles("${CMAKE_CURRENT_SOURCE_DIR}" sources includes)
@@ -328,6 +329,15 @@ function(hod_add_project_runtime_module name)
 			)
 		endif()
 		target_link_libraries(${name} PRIVATE HodEngine::Main)
+		if(WIN32)
+			# A game is a window: the GUI subsystem in every config, no console opened. What it writes goes to the debugger (OutputDebugString)
+			# and to what launched it when that redirects it; cmd's prompt doesn't wait for it (a script and start /wait do). A program whose
+			# output is its interface (a dedicated server, a tool) would be a console's, in every config too
+			set_target_properties(${name} PROPERTIES WIN32_EXECUTABLE ON)
+			if(MSVC) # link and lld-link look for WinMain in a GUI executable: main kept, Main's entry point
+				target_link_options(${name} PRIVATE "/ENTRY:mainCRTStartup")
+			endif()
+		endif()
 		hod_deploy_runtime_files(${name})
 	endif()
 
