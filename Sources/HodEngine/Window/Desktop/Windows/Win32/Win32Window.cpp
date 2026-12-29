@@ -38,10 +38,10 @@ namespace hod::inline window
 	/// @return
 	LRESULT Win32Window::WindowProc(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam)
 	{
-		Win32Window* win32Window = reinterpret_cast<Win32Window*>(GetWindowLongPtr(hWnd, GWLP_USERDATA));
+		Win32Window* win32Window = reinterpret_cast<Win32Window*>(GetWindowLongPtrW(hWnd, GWLP_USERDATA));
 		if (win32Window == nullptr)
 		{
-			return ::DefWindowProc(hWnd, msg, wParam, lParam);
+			return ::DefWindowProcW(hWnd, msg, wParam, lParam);
 		}
 		return win32Window->InternalWindowProc(msg, wParam, lParam);
 	}
@@ -62,7 +62,7 @@ namespace hod::inline window
 				::SetCursor(static_cast<Win32Cursor*>(GetCursor())->GetCursorHandle());
 				return 1;
 			}
-			return ::DefWindowProc(_hWnd, msg, wParam, lParam);
+			return ::DefWindowProcW(_hWnd, msg, wParam, lParam);
 		}
 		else if (msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN)
 		{
@@ -78,9 +78,13 @@ namespace hod::inline window
 			EmitKeyReleased(WindowsScanCodeToScanCode(scancode), WindowsVirtualKeyToKey(wParam));
 			return 0;
 		}
-		else if (msg == WM_CHAR)
+		else if (msg == WM_CHAR) // A UTF-16 code unit: a pair of surrogates in two messages (an emoji)
 		{
-			EmitChar(wParam);
+			uint32_t codePoint = 0;
+			if (_charDecoder.Decode(static_cast<uint16_t>(wParam), codePoint))
+			{
+				EmitChar(codePoint);
+			}
 			return 0;
 		}
 		else if (msg == WM_LBUTTONDOWN)
@@ -248,7 +252,7 @@ namespace hod::inline window
 			::ScreenToClient(_hWnd, &point);
 			SetMousePosition(Vector2(point.x, point.y));
 			EmitMouseMoved(point.x, point.y);
-			return ::DefWindowProc(_hWnd, msg, wParam, lParam);
+			return ::DefWindowProcW(_hWnd, msg, wParam, lParam);
 		}
 		else if (msg == WM_MOVE)
 		{
@@ -283,12 +287,12 @@ namespace hod::inline window
 		{
 			HWND hwnd = _hWnd;
 			_hWnd = nullptr;
-			SetWindowLongPtr(nullptr, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
+			SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0); // Its last messages (WM_NCDESTROY) to DefWindowProcW, with its handle (see WindowProc)
 			if (DisplayManager::GetInstance()->GetMainWindow() == this)
 			{
 				PostQuitMessage(0);
 			}
-			return ::DefWindowProc(hwnd, msg, wParam, lParam); // todo ?
+			return ::DefWindowProcW(hwnd, msg, wParam, lParam); // todo ?
 		}
 		else if (msg == WM_USER + 3)
 		{
@@ -302,7 +306,7 @@ namespace hod::inline window
 			return 0;
 		}
 
-		return ::DefWindowProc(_hWnd, msg, wParam, lParam);
+		return ::DefWindowProcW(_hWnd, msg, wParam, lParam);
 	}
 
 	/// @brief
@@ -356,7 +360,7 @@ namespace hod::inline window
 	bool Win32Window::CreateHWND()
 	{
 		Assert(_hWnd == nullptr);
-		_hWnd = CreateWindowExA(0, Win32DisplayManager::_className, "Hod Engine", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, _width, _height, nullptr, nullptr, _hInstance,
+		_hWnd = CreateWindowExW(0, Win32DisplayManager::_className, L"Hod Engine", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, _width, _height, nullptr, nullptr, _hInstance,
 		                        nullptr);
 
 		if (_hWnd == nullptr)
@@ -364,8 +368,8 @@ namespace hod::inline window
 			OUTPUT_ERROR("DesktopWindow: Unable to CreateWindow -> {}", OS::GetLastWin32ErrorMessage());
 			return false;
 		}
-		SetWindowLongPtrA(_hWnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
-		// The WM_SIZE sent by CreateWindowExA came before GWLP_USERDATA, lost: _width/_height kept the size asked for the whole window,
+		SetWindowLongPtrW(_hWnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
+		// The WM_SIZE sent by CreateWindowExW came before GWLP_USERDATA, lost: _width/_height kept the size asked for the whole window,
 		// not its client area (what the swap chain is created at), and the next SetSize to that same size changes nothing
 		SyncClientSize();
 		if (_hidden == false)
@@ -395,10 +399,10 @@ namespace hod::inline window
 		RunOnWin32Thread([this, decoration]() {
 			if (decoration == false)
 			{
-				LONG_PTR style = GetWindowLongPtr(_hWnd, GWL_STYLE);
+				LONG_PTR style = GetWindowLongPtrW(_hWnd, GWL_STYLE);
 				style &= ~(WS_CAPTION | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX | WS_SYSMENU);
 				style |= WS_POPUP;
-				SetWindowLongPtr(_hWnd, GWL_STYLE, style);
+				SetWindowLongPtrW(_hWnd, GWL_STYLE, style);
 				SetWindowPos(_hWnd, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED);
 				SyncClientSize();
 			}
@@ -574,9 +578,9 @@ namespace hod::inline window
 			_runOnWin32ThreadMutex.lock();
 			if (_runOnWin32Thread.Empty())
 			{
-				if (PostMessageA(_hWnd, WM_USER + 3, 0, 0) == FALSE)
+				if (PostMessageW(_hWnd, WM_USER + 3, 0, 0) == FALSE)
 				{
-					OUTPUT_ERROR("RunOnWin32Thread PostMessageA: {}", OS::GetLastWin32ErrorMessage());
+					OUTPUT_ERROR("RunOnWin32Thread PostMessageW: {}", OS::GetLastWin32ErrorMessage());
 				}
 			}
 			_runOnWin32Thread.push_back(codeToRun);

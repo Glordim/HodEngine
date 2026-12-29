@@ -30,7 +30,7 @@ namespace hod::inline window
     public:
         static void EmitKeyPressed(MacOsWindow* window, uint16_t keyCode);
         static void EmitKeyReleased(MacOsWindow* window, uint16_t keyCode);
-        static void EmitChar(MacOsWindow* window, char c);
+        static void EmitChar(MacOsWindow* window, uint32_t codePoint);
 
         static void EmitMouseButtonPressed(MacOsWindow* window, MouseButton button);
         static void EmitMouseButtonReleased(MacOsWindow* window, MouseButton button);

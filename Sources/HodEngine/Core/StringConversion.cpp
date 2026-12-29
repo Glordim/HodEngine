@@ -11,6 +11,33 @@ namespace hod::inline core
 {
 	namespace StringConversion
 	{
+		/// @brief
+		/// @param unit
+		/// @param codePoint
+		/// @return
+		bool Utf16Decoder::Decode(uint16_t unit, uint32_t& codePoint)
+		{
+			if (unit >= 0xD800 && unit <= 0xDBFF) // A first half
+			{
+				_highSurrogate = unit;
+				return false;
+			}
+			if (unit >= 0xDC00 && unit <= 0xDFFF) // A second half
+			{
+				const uint16_t highSurrogate = _highSurrogate;
+				_highSurrogate = 0;
+				if (highSurrogate == 0)
+				{
+					return false;
+				}
+				codePoint = 0x10000 + ((static_cast<uint32_t>(highSurrogate) - 0xD800) << 10) + (static_cast<uint32_t>(unit) - 0xDC00);
+				return true;
+			}
+			_highSurrogate = 0;
+			codePoint = unit;
+			return true;
+		}
+
 #if defined(PLATFORM_WINDOWS)
 		/// @brief
 		/// @param str

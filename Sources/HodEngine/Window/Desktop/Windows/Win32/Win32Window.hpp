@@ -3,6 +3,7 @@
 
 #include "HodEngine/Window/Desktop/DesktopWindow.hpp"
 
+#include <HodEngine/Core/StringConversion.hpp>
 #include <HodEngine/Core/Thread/Thread.hpp>
 
 #include <mutex>
@@ -68,6 +69,8 @@ namespace hod::inline window
 	private:
 		HINSTANCE _hInstance = nullptr;
 		HWND      _hWnd = nullptr;
+
+		StringConversion::Utf16Decoder _charDecoder; // WM_CHAR's code units, a pair of surrogates in two messages
 
 		Thread::Id _hWndThreadId;
 

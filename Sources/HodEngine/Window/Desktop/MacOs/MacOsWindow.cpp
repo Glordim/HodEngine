@@ -27,9 +27,9 @@ namespace hod::inline window
         window->EmitKeyReleased(MacOSKeyCodeToScanCode(keyCode), MacOSKeyCodeToKey(keyCode));
     }
 
-    void MacOsWindowEventCaller::EmitChar(MacOsWindow* window, char c)
+    void MacOsWindowEventCaller::EmitChar(MacOsWindow* window, uint32_t codePoint)
     {
-        window->EmitChar(c);
+        window->EmitChar(codePoint);
     }
 
     void MacOsWindowEventCaller::EmitMouseButtonPressed(MacOsWindow* window, MouseButton button)

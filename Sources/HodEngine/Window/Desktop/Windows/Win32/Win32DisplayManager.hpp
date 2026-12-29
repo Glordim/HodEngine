@@ -16,7 +16,8 @@ namespace hod::inline window
 		_SingletonOverride(Win32DisplayManager)
 
 	public:
-		static constexpr const char* _className = "HodWin32Window";
+		// Its windows are Unicode ones (the W functions, whatever UNICODE says): their title and the text typed in UTF-16, every language
+		static constexpr const wchar_t* _className = L"HodWin32Window";
 
 	public:
 		bool Initialize() override;

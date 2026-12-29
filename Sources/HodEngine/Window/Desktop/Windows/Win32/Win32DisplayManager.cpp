@@ -36,23 +36,23 @@ namespace hod::inline window
 
 		_hInstance = ::GetModuleHandle(NULL);
 
-		WNDCLASSEX windowClass;
-		ZeroMemory(&windowClass, sizeof(WNDCLASSEX));
-		windowClass.cbSize = sizeof(WNDCLASSEX);
+		WNDCLASSEXW windowClass;
+		ZeroMemory(&windowClass, sizeof(WNDCLASSEXW));
+		windowClass.cbSize = sizeof(WNDCLASSEXW);
 		windowClass.style = CS_HREDRAW | CS_VREDRAW;
 		windowClass.lpfnWndProc = &Win32Window::WindowProc;
 		windowClass.cbClsExtra = 0;
 		windowClass.cbWndExtra = 0;
 		windowClass.hInstance = _hInstance;
-		windowClass.hCursor = ::LoadCursor(_hInstance, IDC_ARROW);
+		windowClass.hCursor = ::LoadCursorW(_hInstance, MAKEINTRESOURCEW(32512)); // IDC_ARROW
 		windowClass.hbrBackground = ::CreateSolidBrush(RGB(0, 0, 0));
 		windowClass.lpszMenuName = NULL;
 		windowClass.lpszClassName = _className;
-		windowClass.hIcon = LoadIcon(_hInstance, MAKEINTRESOURCE(101));
-		windowClass.hIconSm = LoadIcon(_hInstance, MAKEINTRESOURCE(101));
+		windowClass.hIcon = LoadIconW(_hInstance, MAKEINTRESOURCEW(101));
+		windowClass.hIconSm = LoadIconW(_hInstance, MAKEINTRESOURCEW(101));
 		windowClass.hbrBackground = NULL;
 
-		_class = ::RegisterClassEx(&windowClass);
+		_class = ::RegisterClassExW(&windowClass);
 		if (_class == INVALID_ATOM)
 		{
 			OUTPUT_ERROR("Win32DisplayManager: Unable to RegisterClass -> {}", OS::GetLastWin32ErrorMessage());
@@ -61,7 +61,7 @@ namespace hod::inline window
 
 		MSG msg = {};
 		// Use PeekMessage with PM_NOREMOVE to ensure WindowMessageQueue creation
-		PeekMessageA(&msg, NULL, 0, 0, PM_NOREMOVE);
+		PeekMessageW(&msg, NULL, 0, 0, PM_NOREMOVE);
 
 		_mainThreadId = Thread::GetCurrentThreadId();
 		// Hidden until the app has sized/placed it and rendered a first frame (no blank window during renderer init)
@@ -72,7 +72,7 @@ namespace hod::inline window
 	void Win32DisplayManager::Update()
 	{
 		MSG msg = {};
-		while (PeekMessageA(&msg, nullptr, 0, 0, PM_REMOVE) == TRUE)
+		while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE) == TRUE) // W: a Unicode window's characters stay UTF-16
 		{
 			if (msg.hwnd == nullptr)
 			{
@@ -90,7 +90,7 @@ namespace hod::inline window
 			else
 			{
 				TranslateMessage(&msg);
-				DispatchMessage(&msg);
+				DispatchMessageW(&msg);
 			}
 		}
 
@@ -105,7 +105,7 @@ namespace hod::inline window
 	{
 		if (_class != INVALID_ATOM)
 		{
-			::UnregisterClass(_className, _hInstance);
+			::UnregisterClassW(_className, _hInstance);
 			_class = INVALID_ATOM;
 		}
 
@@ -125,7 +125,7 @@ namespace hod::inline window
 		}
 		else
 		{
-			if (PostThreadMessageA(_mainThreadId, WM_CREATE_WINDOW, reinterpret_cast<WPARAM>(window), 0) == FALSE)
+			if (PostThreadMessageW(_mainThreadId, WM_CREATE_WINDOW, reinterpret_cast<WPARAM>(window), 0) == FALSE)
 			{
 				OUTPUT_ERROR("CreateWindow PostThreadMessageA: {}", OS::GetLastWin32ErrorMessage());
 				DefaultAllocator::GetInstance().Delete(window);
@@ -151,7 +151,7 @@ namespace hod::inline window
 		}
 		else
 		{
-			if (PostThreadMessageA(_mainThreadId, WM_DESTROY_WINDOW, reinterpret_cast<WPARAM>(window), 0) == FALSE)
+			if (PostThreadMessageW(_mainThreadId, WM_DESTROY_WINDOW, reinterpret_cast<WPARAM>(window), 0) == FALSE)
 			{
 				OUTPUT_ERROR("DestroyWindow PostThreadMessageA: {}", OS::GetLastWin32ErrorMessage());
 			}

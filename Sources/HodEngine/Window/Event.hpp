@@ -49,7 +49,7 @@ namespace hod::inline window
 
 	struct CharEventData
 	{
-		char c;
+		uint32_t codePoint; // The character typed, a Unicode code point
 	};
 
 	struct MouseButtonEventData

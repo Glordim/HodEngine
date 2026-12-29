@@ -1,5 +1,6 @@
 #include "MacOsWindow.hpp"
 #include "HodEngine/Window/Pch.hpp"
+#include "HodEngine/Core/StringConversion.hpp"
 
 #include <Cocoa/Cocoa.h>
 
@@ -131,13 +132,18 @@ static const NSRange kEmptyRange = {NSNotFound, 0};
                               ? [(NSAttributedString *)string string]
                               : (NSString *)string;
 
+  // UTF-16: a pair of surrogates is one character (an emoji)
+  hod::StringConversion::Utf16Decoder decoder;
   NSUInteger length = [characters length];
   for (NSUInteger i = 0; i < length; ++i) {
     unichar c = [characters characterAtIndex:i];
     if (c >= 0xF700 && c <= 0xF8FF) {
       continue;
     }
-    hod::MacOsWindowEventCaller::EmitChar(window, static_cast<char>(c));
+    uint32_t codePoint = 0;
+    if (decoder.Decode(c, codePoint)) {
+      hod::MacOsWindowEventCaller::EmitChar(window, codePoint);
+    }
   }
 }
 

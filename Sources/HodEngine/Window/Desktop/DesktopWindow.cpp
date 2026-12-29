@@ -117,11 +117,11 @@ namespace hod::inline window
 		EnqueueEvent(event);
 	}
 
-	void DesktopWindow::EmitChar(char c)
+	void DesktopWindow::EmitChar(uint32_t codePoint)
 	{
 		Event event;
 		event.type = EventType::Char;
-		event.data.character.c = c;
+		event.data.character.codePoint = codePoint;
 		EnqueueEvent(event);
 	}
 

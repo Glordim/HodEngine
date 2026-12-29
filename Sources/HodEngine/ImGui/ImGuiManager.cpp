@@ -915,7 +915,7 @@ namespace hod::inline imgui
 			}
 			else if (event.type == EventType::Char)
 			{
-				io.AddInputCharacter(event.data.character.c);
+				io.AddInputCharacter(event.data.character.codePoint);
 			}
 		}
 	}

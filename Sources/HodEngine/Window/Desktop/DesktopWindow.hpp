@@ -64,7 +64,7 @@ namespace hod::inline window
 
 		void EmitKeyPressed(ScanCode scanCode, Key key);
 		void EmitKeyReleased(ScanCode scanCode, Key key);
-		void EmitChar(char c);
+		void EmitChar(uint32_t codePoint); // A character typed, a Unicode code point
 
 		void EmitMouseButtonPressed(MouseButton button);
 		void EmitMouseButtonReleased(MouseButton button);
