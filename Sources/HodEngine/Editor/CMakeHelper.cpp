@@ -166,8 +166,19 @@ namespace hod::inline editor
 		return RunCMake({"--build", buildDir.GetString(), "--config", String(config.data(), static_cast<uint32_t>(config.size())), "--parallel"});
 	}
 
-	bool CMakeHelper::Install(const Path& buildDir, std::string_view config)
+	bool CMakeHelper::Install(const Path& buildDir, std::string_view config, std::string_view component, const Path& prefix)
 	{
-		return RunCMake({"--install", buildDir.GetString(), "--config", String(config.data(), static_cast<uint32_t>(config.size()))});
+		Vector<String> arguments = {"--install", buildDir.GetString(), "--config", String(config.data(), static_cast<uint32_t>(config.size()))};
+		if (component.empty() == false)
+		{
+			arguments.PushBack("--component");
+			arguments.PushBack(String(component.data(), static_cast<uint32_t>(component.size())));
+		}
+		if (prefix.Empty() == false)
+		{
+			arguments.PushBack("--prefix");
+			arguments.PushBack(prefix.GetString());
+		}
+		return RunCMake(std::move(arguments));
 	}
 }

@@ -246,3 +246,22 @@ Editor::Restart (Edit > Plugins applied) launches the editor again with -p <proj
 - To decide: the same arguments again, the project replaced (-p, --ProjectPath), or only the ones a restart must keep (a list)
 - The editor keeps them from its start: ArgumentParser can't list its arguments, and it writes in argv (each argument cut at its first space,
   a path with spaces too: to fix before passing them on)
+
+---------
+
+# Build: Shipping's symbols kept aside on the other platforms (Windows done: its PDB in the Symbols component, Build/<Platform>/Shipping-Symbols)
+
+Development and Shipping are built with -O2 -g there, nothing stripped. To do per platform once its application builds end to end (only
+Windows does on the engine's machine), on the same model: the Symbols component, Build/<Platform>/<Config>-Symbols (ApplicationBuild)
+- Linux: the DWARF is in the binary, so Shipping delivers the game with all its symbols (size, function names, the build machine's paths).
+  objcopy --only-keep-debug into <Name>.debug (Symbols), then strip, then objcopy --add-gnu-debuglink; -Wl,--build-id explicit (the id a
+  crash reporter matches, as the PDB's GUID)
+- Android: Gradle strips the .so when it packages them (the unstripped ones stay in its build folder). ndk.debugSymbolLevel in the template's
+  build.gradle.kts (the Play Console's symbols), or a Gradle task copying the unstripped .so into Build/Android/<Config>-Symbols
+- macOS, iOS: the DWARF stays in the .o files, the executable only has a debug map pointing to them (the build machine's paths), lost once the
+  build folder is cleaned. dsymutil into a .dSYM (Symbols, by the Mach-O UUID), then strip; with LTO -Wl,-object_path_lto, or the linker
+  deletes the temporary LTO object and dsymutil finds nothing
+- The build machine's paths in the DWARF (Linux, Android): HOD_RELATIVE_SOURCE_PATHS only maps __FILE__ (-fmacro-prefix-map); -ffile-prefix-map
+  covers the debug info too. Shipping's rule "no path of the build machine" only holds on Windows so far
+- Later, with ProductSettings (the version) and the crash reporter: the symbols archived per version (a symbol store) or sent at release
+  (Sentry...): <Config>-Symbols only keeps the last build's

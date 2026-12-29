@@ -36,6 +36,8 @@ namespace hod::inline editor
 		/// built in it, see HodEngineConfig.cmake), with Ninja
 		static bool Configure(const Path& sourceDir, const Path& buildDir, const Path& installDir, Target target, std::string_view config);
 		static bool Build(const Path& buildDir, std::string_view config);
-		static bool Install(const Path& buildDir, std::string_view config);
+		/// @brief What buildDir installs in config: only component when given (Runtime, Symbols: see HodEngineConfig.cmake), into prefix when given
+		/// (its CMAKE_INSTALL_PREFIX otherwise)
+		static bool Install(const Path& buildDir, std::string_view config, std::string_view component = {}, const Path& prefix = Path());
 	};
 }

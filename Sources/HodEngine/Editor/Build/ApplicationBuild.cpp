@@ -121,6 +121,15 @@ namespace hod::inline editor
 	}
 
 	/// @brief
+	/// @param platform
+	/// @param config
+	/// @return
+	Path ApplicationBuild::GetSymbolsDirPath(Platform platform, Config config)
+	{
+		return Project::GetInstance()->GetBuildDirPath() / GetPlatformName(platform) / fmt::format("{}-Symbols", ToString(config)).c_str();
+	}
+
+	/// @brief
 	/// @return
 	Path ApplicationBuild::GetOutputPath() const
 	{
@@ -216,9 +225,11 @@ namespace hod::inline editor
 
 		if (_platform != Platform::Android)
 		{
+			// What is delivered, then what is kept aside (nothing but in Shipping, see HodEngineConfig.cmake)
+			auto install = [&]()
+			{ return CMakeHelper::Install(intermediateDir, config, "Runtime") && CMakeHelper::Install(intermediateDir, config, "Symbols", GetSymbolsDirPath(_platform, _config)); };
 			if (RunStep(_configureStep, [&]() { return CMakeHelper::Configure(projectDir, intermediateDir, buildDir, CMakeHelper::Target::Application, config); }) == false ||
-			    RunStep(_buildStep, [&]() { return CMakeHelper::Build(intermediateDir, config); }) == false ||
-			    RunStep(_installStep, [&]() { return CMakeHelper::Install(intermediateDir, config); }) == false)
+			    RunStep(_buildStep, [&]() { return CMakeHelper::Build(intermediateDir, config); }) == false || RunStep(_installStep, install) == false)
 			{
 				return;
 			}

@@ -18,9 +18,10 @@ namespace hod::inline editor
 	/// it is built against, see CMake/BuildConfigs.cmake, and the one its resources are cooked in), in Build/<Platform>/<Config> (see GetDirPath), as a
 	/// BuildJob: its startup scene checked (on the main thread: the asset database), its CMakeLists generated, the assets reachable from its project
 	/// settings cooked for the platform in its config (those up to date kept: the editor's own for its platform in Development, the same folder),
-	/// configured in its config against the installed engine (see CMakeHelper::Configure) in Cache/Build/<platform>-<Config>, built, installed (its
-	/// executable), its data made (Datas: the resources cooked, the project settings); for Android, its data made then an Android Studio project,
-	/// built by Android Studio. By Editor::Build
+	/// configured in its config against the installed engine (see CMakeHelper::Configure) in Cache/Build/<platform>-<Config>, built, installed (what
+	/// is delivered, the Runtime component: its executable, its runtime files, its symbols in Development; then what is kept aside, the Symbols
+	/// component, in GetSymbolsDirPath: Shipping's), its data made (Datas: the resources cooked, the project settings); for Android, its data made
+	/// then an Android Studio project, built by Android Studio. By Editor::Build
 	class HOD_EDITOR_API ApplicationBuild : public BuildJob
 	{
 	public:
@@ -37,6 +38,9 @@ namespace hod::inline editor
 		/// @brief Where an application of the project is built for one platform in one config: Build/<Platform>/<Config> (the platform as the users
 		/// read it, see GetPlatformName)
 		static Path GetDirPath(Platform platform, Config config);
+		/// @brief Where what is kept aside of it goes, never delivered: Build/<Platform>/<Config>-Symbols, next to its folder (Shipping's symbols, a
+		/// Windows PDB so far; Development keeps them next to its executable)
+		static Path GetSymbolsDirPath(Platform platform, Config config);
 		/// @brief What it makes once it succeeded: its folder (see GetDirPath), its Android Studio project for Android
 		Path GetOutputPath() const;
 
