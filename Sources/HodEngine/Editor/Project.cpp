@@ -347,7 +347,7 @@ namespace hod::inline editor
 
 		_codeDirPath = _projectPath.ParentPath() / "Code";
 
-		ResourceManager::GetInstance()->SetResourceDirectory(GetCookedDirPath(GetEditorPlatform(), Config::Debug)); // What it cooks itself (see below)
+		ResourceManager::GetInstance()->SetResourceDirectory(GetCookedDirPath(GetEditorPlatform(), Config::Development)); // What it cooks itself (see below)
 		ResourceManager::GetInstance()->SetFileNotFoundCallback(+[](const UID& uid) {
 			std::shared_ptr<Asset> asset = AssetDatabase::GetInstance()->FindSnapshot(uid); // By the thread loading the resource
 			if (asset == nullptr)
@@ -360,7 +360,7 @@ namespace hod::inline editor
 			{
 				return false;
 			}
-			bool result = cooker->Cook(*asset, std::to_underlying(GetEditorPlatform()), std::to_underlying(Config::Debug), std::to_underlying(ResourceVariant::Language::All), 0);
+			bool result = cooker->Cook(*asset, std::to_underlying(GetEditorPlatform()), std::to_underlying(Config::Development), std::to_underlying(ResourceVariant::Language::All), 0);
 			AssetDatabase::GetInstance()->ReleaseCooker(cooker);
 			return result;
 		});
@@ -381,7 +381,7 @@ namespace hod::inline editor
 				AssetDatabase::GetInstance()->ReleaseCooker(cooker);
 				return true;
 			}
-			bool result = cooker->Cook(*asset, std::to_underlying(GetEditorPlatform()), std::to_underlying(Config::Debug), std::to_underlying(ResourceVariant::Language::All), 0);
+			bool result = cooker->Cook(*asset, std::to_underlying(GetEditorPlatform()), std::to_underlying(Config::Development), std::to_underlying(ResourceVariant::Language::All), 0);
 			AssetDatabase::GetInstance()->ReleaseCooker(cooker);
 			return result;
 		});

@@ -40,13 +40,14 @@ namespace hod::inline editor
 		All = std::numeric_limits<std::underlying_type_t<Platform>>::max()
 	};
 
-	/// @brief Config only affects what gets baked into a cooked Resource (e.g. debug metadata); the runtime
-	/// ResourceManager never needs to pick between variants of it, unlike Language, so it lives here rather
-	/// than in GameSystems/Resource/ResourceVariant.hpp.
+	/// @brief What a resource is cooked for, named as the build config of the application it goes in (see CMake/BuildConfigs.cmake): Development
+	/// keeps what helps to develop (a texture's name), Shipping is what is delivered to the players. It only affects what gets baked into a cooked
+	/// Resource; the runtime ResourceManager never needs to pick between variants of it, unlike Language, so it lives here rather than in
+	/// GameSystems/Resource/ResourceVariant.hpp.
 	enum class Config : uint8_t
 	{
-		Debug = (1 << 0),
-		Retail = (1 << 1),
+		Development = (1 << 0),
+		Shipping = (1 << 1),
 
 		All = std::numeric_limits<std::underlying_type_t<Config>>::max()
 	};
@@ -60,7 +61,7 @@ namespace hod::inline editor
 
 	/// @brief Where the cookers write what they cook for one platform and one config (Project::GetResourceDirPath()/<platform>/<config>), each variant in
 	/// its folder (ResourceVariant::UnlocalizedName, a language's name), each resource as <uid>.res: the editor's ResourceManager loads its platform's
-	/// Debug (see Project), an application build takes its platform's Retail (see ApplicationBuild)
+	/// Development (see Project), an application build takes its platform's Shipping (see ApplicationBuild)
 	HOD_EDITOR_API Path GetCookedDirPath(Platform platform, Config config);
 
 	/// @brief

@@ -14,8 +14,8 @@ namespace hod::inline editor
 	public:
 		enum class Target : uint8_t
 		{
-			Editor,
-			Retail,
+			Editor,      // The project's modules loaded by the editor, against the engine running it (HOD_PROJECT_BUILD_TYPE=Editor)
+			Application, // The game's executable, against the installed engine (HOD_PROJECT_BUILD_TYPE=Application)
 		};
 
 		static std::string_view GetCurrentPlatform();

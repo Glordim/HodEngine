@@ -127,7 +127,7 @@ namespace hod::inline editor
 		String projectBuildType;
 		switch (target)
 		{
-			case Target::Retail:
+			case Target::Application:
 				engineDirPath = GetInstalledCmakeDirPath();
 				toolchainPath = GetInstalledToolchainPath();
 				projectBuildType = "Application";

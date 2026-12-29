@@ -41,8 +41,8 @@ namespace hod::inline editor
 		};
 
 		constexpr ConfigEntry configEntries[] = {
-			{Config::Debug, "Debug"},
-			{Config::Retail, "Retail"},
+			{Config::Development, "Development"},
+			{Config::Shipping, "Shipping"},
 		};
 
 		struct LanguageVariant

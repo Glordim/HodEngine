@@ -153,7 +153,7 @@ namespace hod::inline editor
 
 		if (_platform != Platform::Android)
 		{
-			if (RunStep(_configureStep, [&]() { return CMakeHelper::Configure(projectDir, intermediateDir, buildDir, CMakeHelper::Target::Retail, BuildConfig); }) == false ||
+			if (RunStep(_configureStep, [&]() { return CMakeHelper::Configure(projectDir, intermediateDir, buildDir, CMakeHelper::Target::Application, BuildConfig); }) == false ||
 			    RunStep(_buildStep, [&]() { return CMakeHelper::Build(intermediateDir, BuildConfig); }) == false ||
 			    RunStep(_installStep, [&]() { return CMakeHelper::Install(intermediateDir, BuildConfig); }) == false)
 			{
@@ -254,7 +254,7 @@ namespace hod::inline editor
 			return false;
 		}
 
-		const Path cookedDirPath = GetCookedDirPath(_platform, Config::Retail);
+		const Path cookedDirPath = GetCookedDirPath(_platform, Config::Shipping);
 		uint32_t   cookedCount = 0;
 		uint32_t   upToDateCount = 0;
 		uint32_t   failedCount = 0;
@@ -322,7 +322,7 @@ namespace hod::inline editor
 					});
 
 				OUTPUT_MESSAGE("Cook {}", asset->GetPath());
-				if (cooker->Cook(*asset, std::to_underlying(_platform), std::to_underlying(Config::Retail), std::to_underlying(ResourceVariant::Language::All), 0) == false)
+				if (cooker->Cook(*asset, std::to_underlying(_platform), std::to_underlying(Config::Shipping), std::to_underlying(ResourceVariant::Language::All), 0) == false)
 				{
 					OUTPUT_ERROR("Build error : {} couldn't be cooked", asset->GetPath());
 					++failedCount; // The others cooked still: every error seen at once. Its dependencies not known: not followed
@@ -358,7 +358,7 @@ namespace hod::inline editor
 	bool ApplicationBuild::CopyDatas(const Path& buildDir, const Vector<UID>& cooked) const
 	{
 		const Path dataDirPath = buildDir / "Datas";
-		const Path cookedDirPath = GetCookedDirPath(_platform, Config::Retail);
+		const Path cookedDirPath = GetCookedDirPath(_platform, Config::Shipping);
 
 		try
 		{

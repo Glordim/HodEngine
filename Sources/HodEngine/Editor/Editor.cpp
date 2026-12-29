@@ -1570,7 +1570,7 @@ namespace hod::inline editor
 	void Editor::Cook(const Path& asset)
 	{
 		CookJob* cookJob =
-			DefaultAllocator::GetInstance().New<CookJob>(asset, std::to_underlying(GetEditorPlatform()), std::to_underlying(Config::Debug), std::to_underlying(ResourceVariant::Language::All));
+			DefaultAllocator::GetInstance().New<CookJob>(asset, std::to_underlying(GetEditorPlatform()), std::to_underlying(Config::Development), std::to_underlying(ResourceVariant::Language::All));
 		BackgroundScheduler::GetInstance()->Push(*cookJob, BackgroundJob::Priority::Normal);
 		_jobs.PushBack(cookJob); // Deleted once done (see DeleteDoneJobs)
 	}

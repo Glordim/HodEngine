@@ -91,9 +91,10 @@ namespace hod::inline editor
 			return false;
 		}
 
-		if (configs & std::to_underlying(Config::Debug))
+		// What helps to develop, never delivered: its asset's name
+		if (configs & std::to_underlying(Config::Development))
 		{
-			Stream& outDebugStream = AddDataBlockStream("Debug", false, std::to_underlying(Platform::All), std::to_underlying(Config::Debug), std::to_underlying(ResourceVariant::Language::All));
+			Stream& outDebugStream = AddDataBlockStream("Debug", false, std::to_underlying(Platform::All), std::to_underlying(Config::Development), std::to_underlying(ResourceVariant::Language::All));
 
 			Document debugDocument;
 			debugDocument.GetRootNode().AddChild("Name").SetValue(asset.GetName());

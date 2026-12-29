@@ -16,7 +16,7 @@ namespace hod::inline editor
 {
 	/// @brief The project built into an application for one platform, in its Build folder (see Project::GetBuildDirPath), as a BuildJob: its startup
 	/// scene checked (on the main thread: the asset database), its CMakeLists generated, the assets reachable from its project settings cooked for the
-	/// platform in Retail (those up to date kept), configured in Shipping against the installed engine (see CMakeHelper::Configure), built, installed (its
+	/// platform in Shipping (those up to date kept), configured in Shipping against the installed engine (see CMakeHelper::Configure), built, installed (its
 	/// executable), its data made (Datas: the resources cooked, the project settings); for Android, its data made then an Android Studio project,
 	/// built by Android Studio. By Editor::Build
 	class HOD_EDITOR_API ApplicationBuild : public BuildJob
@@ -46,7 +46,7 @@ namespace hod::inline editor
 	private:
 		/// @brief The application starts on it (see Application::InitWorld): refused here rather than once launched
 		bool        CheckStartupScene();
-		/// @brief Each asset reachable from the project settings (see CollectSettingsReferences, WalkDependencies) cooked for its platform in Retail (see
+		/// @brief Each asset reachable from the project settings (see CollectSettingsReferences, WalkDependencies) cooked for its platform in Shipping (see
 		/// GetCookedDirPath), unless its resource is up to date (its header: the asset's content hash, its cooker's version), as the editor's
 		/// ResourceManager checks them; then its dependencies followed, read in its resource. From the files: what isn't saved isn't in it. A reference
 		/// to an asset not in the project, an asset of a type not known (its plugin disabled): a warning, left out
