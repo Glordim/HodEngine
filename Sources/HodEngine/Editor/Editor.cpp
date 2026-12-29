@@ -646,17 +646,18 @@ namespace hod::inline editor
 			return;
 		}
 
-		const Platform platform = _applicationBuild->GetPlatform();
-		const char*    platformName = ApplicationBuild::GetPlatformName(platform);
-		std::string    building = fmt::format("Building the application for {}...", platformName);
-		std::string    failed = fmt::format("The application for {} isn't built", platformName);
-		const Path     outputPath = _applicationBuild->GetOutputPath(); // Opened by its window once built
-		std::string    succeeded =
-			(platform == Platform::Android) ? fmt::format("Android Studio project made in {}", outputPath) : fmt::format("Built in {}", outputPath);
-		const char* retryDisabledReason = _hotReloadBuilding ? "Hot Reload is building the project's modules: one build at a time" : nullptr;
+		const Platform         platform = _applicationBuild->GetPlatform();
+		const Config           config = _applicationBuild->GetConfig();
+		const char*            platformName = ApplicationBuild::GetPlatformName(platform);
+		const std::string_view configName = ToString(config);
+		std::string            building = fmt::format("Building the application for {} in {}...", platformName, configName);
+		std::string            failed = fmt::format("The application for {} in {} isn't built", platformName, configName);
+		const Path             outputPath = _applicationBuild->GetOutputPath(); // Opened by its window once built
+		std::string            succeeded = (platform == Platform::Android) ? fmt::format("Android Studio project made in {}", outputPath) : fmt::format("Built in {}", outputPath);
+		const char*            retryDisabledReason = _hotReloadBuilding ? "Hot Reload is building the project's modules: one build at a time" : nullptr;
 		if (_applicationBuildWindow.Draw(*_applicationBuild, building, failed, succeeded, retryDisabledReason, outputPath))
 		{
-			Build(platform); // Its window drawn: it may go
+			Build(platform, config); // Its window drawn: it may go
 		}
 	}
 
@@ -902,30 +903,38 @@ namespace hod::inline editor
 
 						ImGui::Separator();
 
-						// One build at a time (see IsBuilding), followed by its window
+						// One build at a time (see IsBuilding), followed by its window: for the editor's platform or Android, in a config the engine is
+						// installed in
 						const bool building = IsBuilding();
-						auto       buildingTooltip = [building]()
+						if (ImGui::BeginMenu("Build", building == false))
 						{
-							if (building && ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_AllowWhenDisabled))
+							for (Platform platform : {GetEditorPlatform(), Platform::Android})
 							{
-								ImGui::SetTooltip("A build goes on: see its task");
+								if (ImGui::BeginMenu(ApplicationBuild::GetPlatformName(platform)))
+								{
+									for (Config config : {Config::Development, Config::Shipping})
+									{
+										String            notInstalledReason;
+										const bool        installed = ApplicationBuild::IsInstalled(platform, config, notInstalledReason);
+										const std::string configName(ToString(config));
+										if (ImGui::MenuItem(configName.c_str(), nullptr, false, installed))
+										{
+											Build(platform, config);
+										}
+										if (installed == false && ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_AllowWhenDisabled))
+										{
+											ImGui::SetTooltip("%s", notInstalledReason.CStr());
+										}
+									}
+									ImGui::EndMenu();
+								}
 							}
-						};
-						if (ImGui::MenuItem("Build", nullptr, false, building == false) == true)
-						{
-							Build(Platform::Windows);
+							ImGui::EndMenu();
 						}
-						buildingTooltip();
-						if (ImGui::MenuItem("Build Android", nullptr, false, building == false) == true)
+						if (building && ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip | ImGuiHoveredFlags_AllowWhenDisabled))
 						{
-							Build(Platform::Android);
+							ImGui::SetTooltip("A build goes on: see its task");
 						}
-						buildingTooltip();
-						if (ImGui::MenuItem("Build and Run", nullptr, false, building == false) == true)
-						{
-							BuildAndRun();
-						}
-						buildingTooltip();
 
 						ImGui::Separator();
 
@@ -1504,7 +1513,8 @@ namespace hod::inline editor
 
 	/// @brief
 	/// @param platform
-	void Editor::Build(Platform platform)
+	/// @param config
+	void Editor::Build(Platform platform, Config config)
 	{
 		if (IsBuilding())
 		{
@@ -1513,21 +1523,14 @@ namespace hod::inline editor
 		}
 
 		DefaultAllocator::GetInstance().Delete(_applicationBuild); // Over: its window shows the new one
-		_applicationBuild = DefaultAllocator::GetInstance().New<ApplicationBuild>(platform);
+		_applicationBuild = DefaultAllocator::GetInstance().New<ApplicationBuild>(platform, config);
 
 		TaskTracker& taskTracker = GetTaskTracker();
-		uint64_t     task = taskTracker.CreateTask(fmt::format("Build {}", ApplicationBuild::GetPlatformName(platform)), "Building the application", nullptr,
+		uint64_t     task = taskTracker.CreateTask(fmt::format("Build {} {}", ApplicationBuild::GetPlatformName(platform), ToString(config)), "Building the application", nullptr,
 		                                           [this]() { ShowBuildWindow(_applicationBuildWindow); }); // The last build's
 		_applicationBuild->Start(&taskTracker, task);
 		_applicationBuilding = true;
 		_applicationBuildWindow.Open();
-	}
-
-	/// @brief
-	void Editor::BuildAndRun()
-	{
-		Build(Platform::Windows);
-		// todo run, once built
 	}
 
 	void Editor::OpenImportDialog(const Path& path)

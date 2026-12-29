@@ -77,10 +77,9 @@ namespace hod::inline editor
 
 		void Cook(const Path& asset);
 
-		/// @brief The application built in the background (ApplicationBuild, a task of the TaskTracker), its window opened (see DrawApplicationBuild). Not
-		/// while another build goes on (see IsBuilding)
-		void Build(Platform platform);
-		void BuildAndRun();
+		/// @brief The application built in the background for one platform in one config (ApplicationBuild, a task of the TaskTracker), its window
+		/// opened (see DrawApplicationBuild). Not while another build goes on (see IsBuilding)
+		void Build(Platform platform, Config config);
 
 		template<typename _EditorTabType_>
 		_EditorTabType_* OpenAsset(std::shared_ptr<Asset> asset);

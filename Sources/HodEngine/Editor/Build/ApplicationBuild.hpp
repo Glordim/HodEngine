@@ -14,24 +14,36 @@
 
 namespace hod::inline editor
 {
-	/// @brief The project built into an application for one platform, in its Build folder (see Project::GetBuildDirPath), as a BuildJob: its startup
-	/// scene checked (on the main thread: the asset database), its CMakeLists generated, the assets reachable from its project settings cooked for the
-	/// platform in Shipping (those up to date kept), configured in Shipping against the installed engine (see CMakeHelper::Configure), built, installed (its
+	/// @brief The project built into an application for one platform in one config (Development, Shipping: the build config of the engine installed
+	/// it is built against, see CMake/BuildConfigs.cmake, and the one its resources are cooked in), in Build/<Platform>/<Config> (see GetDirPath), as a
+	/// BuildJob: its startup scene checked (on the main thread: the asset database), its CMakeLists generated, the assets reachable from its project
+	/// settings cooked for the platform in its config (those up to date kept: the editor's own for its platform in Development, the same folder),
+	/// configured in its config against the installed engine (see CMakeHelper::Configure) in Cache/Build/<platform>-<Config>, built, installed (its
 	/// executable), its data made (Datas: the resources cooked, the project settings); for Android, its data made then an Android Studio project,
 	/// built by Android Studio. By Editor::Build
 	class HOD_EDITOR_API ApplicationBuild : public BuildJob
 	{
 	public:
 		/// @param platform One of them (Platform::Windows, Platform::Android...)
-		explicit ApplicationBuild(Platform platform);
+		/// @param config Config::Development or Config::Shipping
+		ApplicationBuild(Platform platform, Config config);
 
 	public:
-		Platform           GetPlatform() const;
+		Platform GetPlatform() const;
+		Config   GetConfig() const;
 		/// @brief As the users read it
 		static const char* GetPlatformName(Platform platform);
 
-		/// @brief What it makes once it succeeded: the Build folder, its Android Studio project for Android
+		/// @brief Where an application of the project is built for one platform in one config: Build/<Platform>/<Config> (the platform as the users
+		/// read it, see GetPlatformName)
+		static Path GetDirPath(Platform platform, Config config);
+		/// @brief What it makes once it succeeded: its folder (see GetDirPath), its Android Studio project for Android
 		Path GetOutputPath() const;
+
+		/// @brief Whether the engine it is built against is installed for the platform in the config (its HodEngineTargets-<config>.cmake, as
+		/// HodEngineConfig.cmake checks it; Android: each ABI it is built for)
+		/// @param reason Why not, as the users read it
+		static bool IsInstalled(Platform platform, Config config, String& reason);
 
 		/// @brief Where the walk of what it cooks starts (see WalkDependencies): each UID written in a settings file of the folder (see
 		/// ResourceRefBase::CollectUids: a ResourceRef, a SoftResourceRef, a UID), in the order of their names, the file its referrer. The startup scene
@@ -45,21 +57,24 @@ namespace hod::inline editor
 
 	private:
 		/// @brief The application starts on it (see Application::InitWorld): refused here rather than once launched
-		bool        CheckStartupScene();
-		/// @brief Each asset reachable from the project settings (see CollectSettingsReferences, WalkDependencies) cooked for its platform in Shipping (see
-		/// GetCookedDirPath), unless its resource is up to date (its header: the asset's content hash, its cooker's version), as the editor's
+		bool CheckStartupScene();
+		/// @brief Each asset reachable from the project settings (see CollectSettingsReferences, WalkDependencies) cooked for its platform in its config
+		/// (see GetCookedDirPath), unless its resource is up to date (its header: the asset's content hash, its cooker's version), as the editor's
 		/// ResourceManager checks them; then its dependencies followed, read in its resource. From the files: what isn't saved isn't in it. A reference
-		/// to an asset not in the project, an asset of a type not known (its plugin disabled): a warning, left out
+		/// to an asset not in the project, an asset of a type not known (its plugin disabled): a warning, left out. Once cooked again, its variants of
+		/// before it doesn't make anymore removed (its header not the new one's): the folder is the editor's too for its platform in Development, a
+		/// resource it loads never missing meanwhile
 		/// @param cooked Those with a resource now, for CopyDatas
 		/// @return false (with an error each) if one couldn't be cooked
-		bool        Cook(Vector<UID>& cooked) const;
+		bool Cook(Vector<UID>& cooked) const;
 		/// @brief Datas emptied, then the resources of cooked copied there, each variant in its folder (Datas/<variant>/<uid>.res, as the application
 		/// loads them), then the project settings
-		bool        CopyDatas(const Path& buildDir, const Vector<UID>& cooked) const;
-		static bool MakeAndroidStudioProject(const Path& buildDir);
+		bool CopyDatas(const Path& buildDir, const Vector<UID>& cooked) const;
+		bool MakeAndroidStudioProject(const Path& buildDir) const;
 
 	private:
 		Platform _platform = Platform::Windows;
+		Config   _config = Config::Shipping;
 
 		// Read on the main thread (see CheckStartupScene)
 		UID    _startupScene;

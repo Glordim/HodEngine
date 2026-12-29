@@ -20,6 +20,7 @@
 #include <fmt/format.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cstring>
 #include <filesystem>
 #include <vector>
@@ -31,8 +32,8 @@ namespace hod::inline editor
 {
 	namespace
 	{
-		/// @brief The build config of the application (see CMake/BuildConfigs.cmake): what is delivered to the players, the engine installed in it
-		constexpr std::string_view BuildConfig = "Shipping";
+		/// @brief The ABIs its Android Studio project builds (abiFilters of AndroidStudioTemplate/app/build.gradle.kts)
+		constexpr std::string_view AndroidAbis[] = {"arm64-v8a", "x86_64"};
 
 		/// @brief The folders of a resource's variants (see Cooker::Cook): the one of what doesn't vary per language, then each language's
 		template<typename Function>
@@ -53,8 +54,10 @@ namespace hod::inline editor
 
 	/// @brief
 	/// @param platform
-	ApplicationBuild::ApplicationBuild(Platform platform)
+	/// @param config
+	ApplicationBuild::ApplicationBuild(Platform platform, Config config)
 	: _platform(platform)
+	, _config(config)
 	{
 		_checkStep = AddStep("Check");
 		_prepareStep = AddStep("Prepare");
@@ -80,6 +83,13 @@ namespace hod::inline editor
 	}
 
 	/// @brief
+	/// @return
+	Config ApplicationBuild::GetConfig() const
+	{
+		return _config;
+	}
+
+	/// @brief
 	/// @param platform
 	/// @return
 	const char* ApplicationBuild::GetPlatformName(Platform platform)
@@ -102,15 +112,66 @@ namespace hod::inline editor
 	}
 
 	/// @brief
+	/// @param platform
+	/// @param config
+	/// @return
+	Path ApplicationBuild::GetDirPath(Platform platform, Config config)
+	{
+		return Project::GetInstance()->GetBuildDirPath() / GetPlatformName(platform) / Path(ToString(config));
+	}
+
+	/// @brief
 	/// @return
 	Path ApplicationBuild::GetOutputPath() const
 	{
-		Path buildDir = Project::GetInstance()->GetBuildDirPath();
+		Path dirPath = GetDirPath(_platform, _config);
 		if (_platform == Platform::Android)
 		{
-			return buildDir / "AndroidStudioProject";
+			return dirPath / "AndroidStudioProject";
 		}
-		return buildDir;
+		return dirPath;
+	}
+
+	/// @brief
+	/// @param platform
+	/// @param config
+	/// @param reason
+	/// @return
+	bool ApplicationBuild::IsInstalled(Platform platform, Config config, String& reason)
+	{
+		const Path             distDirPath = CMakeHelper::GetInstalledCmakeDirPath().ParentPath();
+		const std::string_view configName = ToString(config);
+		std::string            lowerConfigName(configName);
+		for (char& character : lowerConfigName)
+		{
+			character = static_cast<char>(std::tolower(static_cast<unsigned char>(character)));
+		}
+
+		auto isInstalledFor = [&](std::string_view abi)
+		{
+			const Path targetsPath =
+				distDirPath / "platforms" / Path(ToString(platform)) / Path(abi) / "static" / "cmake" / fmt::format("HodEngineTargets-{}.cmake", lowerConfigName).c_str();
+			if (FileSystem::GetInstance()->Exists(targetsPath))
+			{
+				return true;
+			}
+			reason = fmt::format("The engine isn't installed for {} {} in {}: install it, its preset *-{}-static ({} missing)", GetPlatformName(platform), abi, configName,
+			                     lowerConfigName, targetsPath)
+			             .c_str();
+			return false;
+		};
+		if (platform == Platform::Android)
+		{
+			for (std::string_view abi : AndroidAbis)
+			{
+				if (isInstalledFor(abi) == false)
+				{
+					return false;
+				}
+			}
+			return true;
+		}
+		return isInstalledFor(CMakeHelper::GetCurrentAbi()); // A desktop platform: the editor's
 	}
 
 	/// @brief
@@ -123,10 +184,12 @@ namespace hod::inline editor
 	/// @brief
 	void ApplicationBuild::ExecuteSteps()
 	{
-		const Project& project = *Project::GetInstance();
-		const Path     buildDir = project.GetBuildDirPath();
-		const Path     projectDir = project.GetProjectPath().ParentPath();
-		const Path     intermediateDir = project.GetCacheBuildDirPath() / Path(CMakeHelper::GetCurrentPlatform());
+		const Project&         project = *Project::GetInstance();
+		const Path             buildDir = GetDirPath(_platform, _config);
+		const Path             projectDir = project.GetProjectPath().ParentPath();
+		const std::string_view config = ToString(_config); // Its CMAKE_BUILD_TYPE
+		// One per config: Ninja builds one, alternating them in one folder would build everything again each time
+		const Path intermediateDir = project.GetCacheBuildDirPath() / fmt::format("{}-{}", ToString(_platform), config).c_str();
 
 		auto prepare = [&]()
 		{
@@ -153,9 +216,9 @@ namespace hod::inline editor
 
 		if (_platform != Platform::Android)
 		{
-			if (RunStep(_configureStep, [&]() { return CMakeHelper::Configure(projectDir, intermediateDir, buildDir, CMakeHelper::Target::Application, BuildConfig); }) == false ||
-			    RunStep(_buildStep, [&]() { return CMakeHelper::Build(intermediateDir, BuildConfig); }) == false ||
-			    RunStep(_installStep, [&]() { return CMakeHelper::Install(intermediateDir, BuildConfig); }) == false)
+			if (RunStep(_configureStep, [&]() { return CMakeHelper::Configure(projectDir, intermediateDir, buildDir, CMakeHelper::Target::Application, config); }) == false ||
+			    RunStep(_buildStep, [&]() { return CMakeHelper::Build(intermediateDir, config); }) == false ||
+			    RunStep(_installStep, [&]() { return CMakeHelper::Install(intermediateDir, config); }) == false)
 			{
 				return;
 			}
@@ -254,7 +317,7 @@ namespace hod::inline editor
 			return false;
 		}
 
-		const Path cookedDirPath = GetCookedDirPath(_platform, Config::Shipping);
+		const Path cookedDirPath = GetCookedDirPath(_platform, _config);
 		uint32_t   cookedCount = 0;
 		uint32_t   upToDateCount = 0;
 		uint32_t   failedCount = 0;
@@ -310,19 +373,8 @@ namespace hod::inline editor
 			}
 			else
 			{
-				// Its variants of before removed: it may vary otherwise now
-				ForEachVariant(
-					[&](std::string_view variant)
-					{
-						const Path path = GetResourcePath(cookedDirPath, variant, link._uid);
-						if (FileSystem::GetInstance()->Exists(path) && FileSystem::GetInstance()->Remove(path) == false)
-						{
-							OUTPUT_WARNING("Cook: {} couldn't be removed", path);
-						}
-					});
-
 				OUTPUT_MESSAGE("Cook {}", asset->GetPath());
-				if (cooker->Cook(*asset, std::to_underlying(_platform), std::to_underlying(Config::Shipping), std::to_underlying(ResourceVariant::Language::All), 0) == false)
+				if (cooker->Cook(*asset, std::to_underlying(_platform), std::to_underlying(_config), std::to_underlying(ResourceVariant::Language::All), 0) == false)
 				{
 					OUTPUT_ERROR("Build error : {} couldn't be cooked", asset->GetPath());
 					++failedCount; // The others cooked still: every error seen at once. Its dependencies not known: not followed
@@ -331,6 +383,27 @@ namespace hod::inline editor
 				++cookedCount;
 				mandatory = cooker->GetMandatoryDependencies(); // As written in its resource
 				soft = cooker->GetSoftDependencies();
+
+				// Its variants of before it doesn't make anymore (it may vary otherwise now) removed once the new ones are written, each replacing its
+				// file at once: the folder is the editor's too for its platform in Development (see Project), a resource it loads never missing
+				ForEachVariant(
+					[&](std::string_view variant)
+					{
+						const Path path = GetResourcePath(cookedDirPath, variant, link._uid);
+						if (FileSystem::GetInstance()->Exists(path) == false)
+						{
+							return;
+						}
+						ResourceContainer resource;
+						if (resource.LoadHeader(path) && resource.GetAssetContentHash() == asset->GetContentHash() && resource.GetCookerVersion() == cooker->GetCookerVersion())
+						{
+							return; // Written by this cook
+						}
+						if (FileSystem::GetInstance()->Remove(path) == false)
+						{
+							OUTPUT_WARNING("Cook: {} couldn't be removed", path);
+						}
+					});
 			}
 
 			cooked.PushBack(link._uid);
@@ -358,7 +431,7 @@ namespace hod::inline editor
 	bool ApplicationBuild::CopyDatas(const Path& buildDir, const Vector<UID>& cooked) const
 	{
 		const Path dataDirPath = buildDir / "Datas";
-		const Path cookedDirPath = GetCookedDirPath(_platform, Config::Shipping);
+		const Path cookedDirPath = GetCookedDirPath(_platform, _config);
 
 		try
 		{
@@ -409,7 +482,7 @@ namespace hod::inline editor
 	/// @brief
 	/// @param buildDir
 	/// @return
-	bool ApplicationBuild::MakeAndroidStudioProject(const Path& buildDir)
+	bool ApplicationBuild::MakeAndroidStudioProject(const Path& buildDir) const
 	{
 		Path projectDir = Project::GetInstance()->GetProjectPath().ParentPath();
 		Path source = FileSystem::GetExecutablePath().ParentPath() / "Templates" / "AndroidStudio";
@@ -432,14 +505,15 @@ namespace hod::inline editor
 
 		Path   installDir(HOD_INSTALL_PREFIX);
 		Path   externalJarDirPath = installDir / "platforms" / "android" / "jar";
-		Path   jniLibsDirPath = installDir / "platforms" / "android" / "jniLibs" / Path(BuildConfig); // What its config packages (none in Shipping)
+		Path   jniLibsDirPath = installDir / "platforms" / "android" / "jniLibs" / Path(ToString(_config)); // What its config packages (none in Shipping)
 		Path   engineDirPath = installDir / "cmake";
 		String projectBuildType = "Application";
 
 		engineDirPath.PortableSeparator();
 
 		// Its config whatever Gradle's build type (debug, release: the APK's signature), which gives CMake its own
-		std::string cmakeArgs = fmt::format("\"-DHodEngine_DIR={}\", \"-DHOD_PROJECT_BUILD_TYPE={}\", \"-DCMAKE_BUILD_TYPE={}\"", engineDirPath, projectBuildType, BuildConfig);
+		std::string cmakeArgs =
+			fmt::format("\"-DHodEngine_DIR={}\", \"-DHOD_PROJECT_BUILD_TYPE={}\", \"-DCMAKE_BUILD_TYPE={}\"", engineDirPath, projectBuildType, ToString(_config));
 
 		{
 			Path   buildGradlePath = buildDir / "AndroidStudioProject" / "app" / "build.gradle.kts";
