@@ -31,6 +31,7 @@
 #include "FileTemplates/Module.cpp.hpp"
 #include "HodEngine/Core/FileSystem/FileSystem.hpp"
 #include "HodEngine/Core/Hash.hpp"
+#include "HodEngine/Editor/Build/ApplicationBuild.hpp"
 #include "HodEngine/Editor/CMakeHelper.hpp"
 #include "HodEngine/Editor/VersionControl/VersionControl.hpp"
 #include "HodEngine/Editor/Cooker/Cooker.hpp"
@@ -803,9 +804,10 @@ namespace hod::inline editor
 		return result;
 	}
 
-	/// @brief The project's CMakePresets.json, written only if missing (the project's afterwards, versioned: editor, application, Android), and what it
-	/// includes, the engine's paths on this machine (Cache/Generated/HodEnginePresets.json, written again when they change: the engine running the editor
-	/// for its modules, in its config, the installed one for the applications): the IDEs configure the project as the editor does (see CMakeHelper::Configure)
+	/// @brief The project's CMakePresets.json, written only if missing (the project's afterwards, versioned: editor, application per config, Android per ABI
+	/// and config), and what it includes, the engine's paths on this machine (Cache/Generated/HodEnginePresets.json, written again when they change: the
+	/// engine running the editor for its modules, in its config, the installed one for the applications; the platform's folder in Build, as the users read
+	/// it, HOD_PLATFORM_FOLDER): the IDEs configure the project as the editor does, in its folders (see CMakeHelper::Configure, ApplicationBuild)
 	/// @return
 	bool Project::GenerateCMakePresets() const
 	{
@@ -828,10 +830,12 @@ namespace hod::inline editor
 			                   "\t\t\t\"environment\": {{\n"
 			                   "\t\t\t\t\"HOD_ENGINE_DIR\": \"{}\",\n"
 			                   "\t\t\t\t\"HOD_PLATFORM\": \"{}\",\n"
+			                   "\t\t\t\t\"HOD_PLATFORM_FOLDER\": \"{}\",\n"
 			                   "\t\t\t\t\"HOD_ABI\": \"{}\"\n"
 			                   "\t\t\t}}{}\n"
 			                   "\t\t}}",
-			                   name, engineDirPath, CMakeHelper::GetCurrentPlatform(), CMakeHelper::GetCurrentAbi(), cacheVariables);
+			                   name, engineDirPath, CMakeHelper::GetCurrentPlatform(), ApplicationBuild::GetPlatformName(GetEditorPlatform()), CMakeHelper::GetCurrentAbi(),
+			                   cacheVariables);
 		};
 		std::string enginePresets = fmt::format("{{\n"
 		                                        "\t\"version\": 6,\n"

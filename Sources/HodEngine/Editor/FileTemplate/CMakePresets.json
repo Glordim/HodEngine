@@ -29,43 +29,86 @@
 			"name": "hod-application",
 			"hidden": true,
 			"inherits": ["hod-engine-installed", "hod-base"],
-			"binaryDir": "${sourceDir}/Cache/Build/$env{HOD_PLATFORM}",
 			"environment": {
 				"HOD_LIB_TYPE": "static"
 			},
 			"cacheVariables": {
-				"HOD_PROJECT_BUILD_TYPE": "Application",
+				"HOD_PROJECT_BUILD_TYPE": "Application"
+			}
+		},
+		{
+			"name": "hod-development",
+			"hidden": true,
+			"cacheVariables": {
+				"CMAKE_BUILD_TYPE": "Development"
+			}
+		},
+		{
+			"name": "hod-shipping",
+			"hidden": true,
+			"cacheVariables": {
 				"CMAKE_BUILD_TYPE": "Shipping"
 			}
 		},
 		{
-			"name": "application",
-			"displayName": "Application",
-			"description": "The game's executable for this machine, against the installed engine",
-			"inherits": "hod-application",
-			"installDir": "${sourceDir}/Build"
+			"name": "application-development",
+			"displayName": "Application Development",
+			"description": "The game's executable for this machine in Development, against the installed engine: the build folder of the editor's File > Build, installed where it builds (Build/<Platform>/Development)",
+			"inherits": ["hod-development", "hod-application"],
+			"binaryDir": "${sourceDir}/Cache/Build/$env{HOD_PLATFORM}-Development",
+			"installDir": "${sourceDir}/Build/$env{HOD_PLATFORM_FOLDER}/Development"
 		},
 		{
-			"name": "application-android-arm64-v8a",
-			"displayName": "Application Android arm64-v8a",
-			"description": "The game's library for Android, against the installed engine (needs ANDROID_NDK_ROOT)",
-			"inherits": "hod-application",
-			"binaryDir": "${sourceDir}/Cache/Build/android-arm64-v8a",
+			"name": "application-shipping",
+			"displayName": "Application Shipping",
+			"description": "The game's executable for this machine in Shipping, against the installed engine: the build folder of the editor's File > Build, installed where it builds (Build/<Platform>/Shipping; the editor puts its symbols aside, a plain install doesn't)",
+			"inherits": ["hod-shipping", "hod-application"],
+			"binaryDir": "${sourceDir}/Cache/Build/$env{HOD_PLATFORM}-Shipping",
+			"installDir": "${sourceDir}/Build/$env{HOD_PLATFORM_FOLDER}/Shipping"
+		},
+		{
+			"name": "hod-android-arm64-v8a",
+			"hidden": true,
 			"environment": {
 				"HOD_PLATFORM": "android",
 				"HOD_ABI": "arm64-v8a"
 			}
 		},
 		{
-			"name": "application-android-x86_64",
-			"displayName": "Application Android x86_64",
-			"description": "The game's library for Android, against the installed engine (needs ANDROID_NDK_ROOT)",
-			"inherits": "hod-application",
-			"binaryDir": "${sourceDir}/Cache/Build/android-x86_64",
+			"name": "hod-android-x86_64",
+			"hidden": true,
 			"environment": {
 				"HOD_PLATFORM": "android",
 				"HOD_ABI": "x86_64"
 			}
+		},
+		{
+			"name": "application-android-arm64-v8a-development",
+			"displayName": "Application Android arm64-v8a Development",
+			"description": "The game's library for Android in Development, against the installed engine, for the IDE (Android Studio builds the game, from the editor's File > Build; needs ANDROID_NDK_ROOT)",
+			"inherits": ["hod-android-arm64-v8a", "hod-development", "hod-application"],
+			"binaryDir": "${sourceDir}/Cache/Build/android-arm64-v8a-Development"
+		},
+		{
+			"name": "application-android-arm64-v8a-shipping",
+			"displayName": "Application Android arm64-v8a Shipping",
+			"description": "The game's library for Android in Shipping, against the installed engine, for the IDE (Android Studio builds the game, from the editor's File > Build; needs ANDROID_NDK_ROOT)",
+			"inherits": ["hod-android-arm64-v8a", "hod-shipping", "hod-application"],
+			"binaryDir": "${sourceDir}/Cache/Build/android-arm64-v8a-Shipping"
+		},
+		{
+			"name": "application-android-x86_64-development",
+			"displayName": "Application Android x86_64 Development",
+			"description": "The game's library for Android in Development, against the installed engine, for the IDE (Android Studio builds the game, from the editor's File > Build; needs ANDROID_NDK_ROOT)",
+			"inherits": ["hod-android-x86_64", "hod-development", "hod-application"],
+			"binaryDir": "${sourceDir}/Cache/Build/android-x86_64-Development"
+		},
+		{
+			"name": "application-android-x86_64-shipping",
+			"displayName": "Application Android x86_64 Shipping",
+			"description": "The game's library for Android in Shipping, against the installed engine, for the IDE (Android Studio builds the game, from the editor's File > Build; needs ANDROID_NDK_ROOT)",
+			"inherits": ["hod-android-x86_64", "hod-shipping", "hod-application"],
+			"binaryDir": "${sourceDir}/Cache/Build/android-x86_64-Shipping"
 		}
 	]
 }
