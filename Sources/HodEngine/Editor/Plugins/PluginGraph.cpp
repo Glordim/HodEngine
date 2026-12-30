@@ -3,6 +3,8 @@
 
 #include <HodEngine/Core/Document/Document.hpp>
 #include <HodEngine/Core/Document/DocumentReaderJson.hpp>
+#include <HodEngine/Core/FileSystem/FileSystem.hpp>
+#include <HodEngine/Core/FileSystem/StdPath.hpp>
 #include <HodEngine/Core/Reflection/Properties/ReflectionPropertyArray.hpp>
 #include <HodEngine/Core/Reflection/ReflectionProperty.hpp>
 #include <HodEngine/Core/Serialization/Serializer.hpp>
@@ -57,18 +59,18 @@ namespace hod::inline editor
 		bool result = true;
 		try
 		{
-			if (std::filesystem::is_directory(directory.GetString().CStr()) == false)
+			if (FileSystem::GetInstance()->IsDirectory(directory) == false)
 			{
 				OUTPUT_ERROR("No plugin manifests: {} doesn't exist", directory);
 				return false;
 			}
 			// Sorted by name: the same result whatever the file system's order (Build sorts anyway)
 			Vector<Path> paths;
-			for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(directory.GetString().CStr()))
+			for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(ToStdPath(directory)))
 			{
 				if (entry.is_regular_file() && entry.path().extension() == ".json")
 				{
-					paths.PushBack(Path(entry.path().string().c_str()));
+					paths.PushBack(FromStdPath(entry.path()));
 				}
 			}
 			std::sort(paths.begin(), paths.end(), [](const Path& left, const Path& right) { return left.GetString() < right.GetString(); });

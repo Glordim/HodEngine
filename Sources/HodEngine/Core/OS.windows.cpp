@@ -3,7 +3,9 @@
 #include "HodEngine/Core/Output/OutputService.hpp"
 #include "HodEngine/Core/StringConversion.hpp"
 
+#include <string>
 #include <string_view>
+#include <win32/io.h>
 #include <win32/misc.h>
 #include <win32/window.h>
 
@@ -13,7 +15,8 @@
 
 extern "C"
 {
-	HINSTANCE ShellExecuteA(_In_opt_ HWND hwnd, _In_opt_ LPCSTR lpOperation, _In_ LPCSTR lpFile, _In_opt_ LPCSTR lpParameters, _In_opt_ LPCSTR lpDirectory, _In_ INT nShowCmd);
+	HINSTANCE ShellExecuteW(_In_opt_ HWND hwnd, _In_opt_ LPCWSTR lpOperation, _In_ LPCWSTR lpFile, _In_opt_ LPCWSTR lpParameters, _In_opt_ LPCWSTR lpDirectory, _In_ INT nShowCmd);
+	LPWSTR*   CommandLineToArgvW(_In_ LPCWSTR lpCmdLine, _Out_ int* pNumArgs);
 	HANDLE    LocalFree(HANDLE hMem);
 
 	BOOL      IsClipboardFormatAvailable(_In_ UINT format);
@@ -39,15 +42,23 @@ namespace hod::inline core
 	/// @return
 	String OS::GetLastWin32ErrorMessage()
 	{
-		LPVOID lpMsgBuf;
+		LPWSTR buffer = nullptr;
 		DWORD  dw = GetLastError();
 
-		::FormatMessageA(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL, dw, MAKELANGID(LANG_ENGLISH, SUBLANG_ENGLISH_US),
-		                 (LPTSTR)&lpMsgBuf, 0, NULL);
+		DWORD length = ::FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, NULL, dw,
+		                                MAKELANGID(LANG_ENGLISH, SUBLANG_ENGLISH_US), reinterpret_cast<LPWSTR>(&buffer), 0, NULL);
 
-		String message = (char*)lpMsgBuf;
-
-		::LocalFree(lpMsgBuf);
+		String message;
+		if (buffer != nullptr)
+		{
+			while (length > 0 && (buffer[length - 1] == L'\r' || buffer[length - 1] == L'\n' || buffer[length - 1] == L' '))
+			{
+				--length; // Its end of line: the message goes in a sentence
+			}
+			buffer[length] = L'\0';
+			StringConversion::WStringToString(buffer, message);
+			::LocalFree(buffer);
+		}
 
 		return message;
 	}
@@ -56,7 +67,9 @@ namespace hod::inline core
 	/// @param filePath
 	bool OS::OpenFileWithDefaultApp(const char* filePath)
 	{
-		HINSTANCE result = ShellExecuteA(NULL, "open", filePath, NULL, NULL, SW_SHOWNORMAL);
+		std::wstring widePath;
+		StringConversion::StringToWString(std::string_view(filePath), widePath);
+		HINSTANCE result = ShellExecuteW(NULL, L"open", widePath.c_str(), NULL, NULL, SW_SHOWNORMAL);
 		if ((INT_PTR)result <= 32)
 		{
 			OUTPUT_ERROR("OS::OpenFileWithDefaultApp: ShellExecute open {} fail ({})", filePath, OS::GetLastWin32ErrorMessage());
@@ -67,9 +80,11 @@ namespace hod::inline core
 
 	bool OS::SetEnv(const char* name, const char* value)
 	{
-		// todo A -> W
-
-		if (SetEnvironmentVariableA(name, value) == FALSE)
+		std::wstring wideName;
+		std::wstring wideValue;
+		StringConversion::StringToWString(std::string_view(name), wideName);
+		StringConversion::StringToWString(std::string_view(value), wideValue);
+		if (SetEnvironmentVariableW(wideName.c_str(), wideValue.c_str()) == FALSE)
 		{
 			OUTPUT_ERROR("OS::SetEnv: SetEnvironmentVariable set {}={} fail ({})", name, value, OS::GetLastWin32ErrorMessage());
 			return false;
@@ -129,5 +144,34 @@ namespace hod::inline core
 
 		CloseClipboard();
 		return success;
+	}
+
+	/// @brief
+	/// @param argc
+	/// @param argv
+	/// @return
+	Vector<String> OS::GetLaunchArguments(int argc, char** argv)
+	{
+		// Split as the C runtime splits it for argv (what Process::Run quotes for)
+		Vector<String> arguments;
+		int            count = 0;
+		LPWSTR*        wideArguments = CommandLineToArgvW(GetCommandLineW(), &count);
+		if (wideArguments != nullptr)
+		{
+			for (int index = 0; index < count; ++index)
+			{
+				String argument;
+				StringConversion::WStringToString(wideArguments[index], argument);
+				arguments.PushBack(std::move(argument));
+			}
+			LocalFree(wideArguments);
+			return arguments;
+		}
+
+		for (int index = 0; index < argc; ++index)
+		{
+			arguments.PushBack(argv[index]); // Not read again: as given
+		}
+		return arguments;
 	}
 }

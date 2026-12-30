@@ -34,7 +34,7 @@ namespace hod::inline window
 			OUTPUT_ERROR("Win32DisplayManager: OleInitialize failed (0x{:08X}), the UI thread must be a single-threaded apartment", static_cast<uint32_t>(oleResult));
 		}
 
-		_hInstance = ::GetModuleHandle(NULL);
+		_hInstance = ::GetModuleHandleW(NULL);
 
 		WNDCLASSEXW windowClass;
 		ZeroMemory(&windowClass, sizeof(WNDCLASSEXW));
@@ -160,11 +160,14 @@ namespace hod::inline window
 
 	Cursor* Win32DisplayManager::CreateBuiltinCursor(BuiltinCursor builtinCursor)
 	{
-		static const char* builtinWin32CursorNames[static_cast<uint32_t>(BuiltinCursor::Count)] = {
-			IDC_ARROW, IDC_IBEAM, IDC_WAIT, IDC_CROSS, IDC_NO, IDC_HAND, IDC_SIZEWE, IDC_SIZENS, IDC_SIZENESW, IDC_SIZENWSE,
+		// A resource's number (MAKEINTRESOURCE), not a text: the same for the W function
+		static const LPCWSTR builtinWin32CursorNames[static_cast<uint32_t>(BuiltinCursor::Count)] = {
+			reinterpret_cast<LPCWSTR>(IDC_ARROW),    reinterpret_cast<LPCWSTR>(IDC_IBEAM),    reinterpret_cast<LPCWSTR>(IDC_WAIT),   reinterpret_cast<LPCWSTR>(IDC_CROSS),
+			reinterpret_cast<LPCWSTR>(IDC_NO),       reinterpret_cast<LPCWSTR>(IDC_HAND),     reinterpret_cast<LPCWSTR>(IDC_SIZEWE), reinterpret_cast<LPCWSTR>(IDC_SIZENS),
+			reinterpret_cast<LPCWSTR>(IDC_SIZENESW), reinterpret_cast<LPCWSTR>(IDC_SIZENWSE),
 		};
 
-		HCURSOR cursorHandle = LoadCursorA(nullptr, builtinWin32CursorNames[static_cast<uint32_t>(builtinCursor)]);
+		HCURSOR cursorHandle = LoadCursorW(nullptr, builtinWin32CursorNames[static_cast<uint32_t>(builtinCursor)]);
 		return DefaultAllocator::GetInstance().New<Win32Cursor>(cursorHandle);
 	}
 
@@ -179,7 +182,7 @@ namespace hod::inline window
 			{
 				MONITORINFO info = {};
 				info.cbSize = sizeof(MONITORINFO);
-				if (GetMonitorInfoA(monitorHandle, &info) == FALSE)
+				if (GetMonitorInfoW(monitorHandle, &info) == FALSE)
 				{
 					return TRUE;
 				}

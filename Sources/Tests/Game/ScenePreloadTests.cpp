@@ -5,6 +5,7 @@
 
 #include <HodEngine/Core/Document/Document.hpp>
 #include <HodEngine/Core/Document/DocumentWriterJson.hpp>
+#include <HodEngine/Core/FileSystem/FileSystem.hpp>
 #include <HodEngine/Core/Memory/DefaultAllocator.hpp>
 #include <HodEngine/Core/Serialization/Serializer.hpp>
 #include <HodEngine/Core/Stream/MemoryStream.hpp>
@@ -25,7 +26,6 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
-#include <filesystem>
 #include <functional>
 #include <mutex>
 #include <thread>
@@ -971,7 +971,7 @@ namespace hod::scene_preload_tests
 			~SettingsDirectory()
 			{
 				ProjectSettingsManager::DestroyInstance();
-				std::filesystem::remove_all(_path.GetString().CStr());
+				FileSystem::GetInstance()->RemoveAll(_path);
 			}
 
 			Path _path = FileSystem::GetTemporaryPath() / ("HodStartupSettings_" + UID::GenerateUID().ToString());

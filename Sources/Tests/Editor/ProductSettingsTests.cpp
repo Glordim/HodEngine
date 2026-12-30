@@ -9,8 +9,6 @@
 #include <HodEngine/GameSystems/ProductIdentity.hpp>
 #include <HodEngine/GameSystems/ProjectSettings/ProjectSettingsManager.hpp>
 
-#include <filesystem>
-
 namespace hod
 {
 	TEST(ProductSettings, ExecutableNameFromItsName)
@@ -115,7 +113,7 @@ namespace hod
 			ASSERT_TRUE(FileSystem::CreateInstance()->Init());
 		}
 		const Path directory = FileSystem::GetTemporaryPath() / "HodProductSettingsTests";
-		std::filesystem::remove_all(directory.GetString().CStr());
+		FileSystem::GetInstance()->RemoveAll(directory);
 
 		ProductSettings saved;
 		saved._name = "Circle";
@@ -139,7 +137,7 @@ namespace hod
 		EXPECT_EQ(loaded->_buildNumber, 7u);
 
 		ProjectSettingsManager::DestroyInstance();
-		std::filesystem::remove_all(directory.GetString().CStr());
+		FileSystem::GetInstance()->RemoveAll(directory);
 		if (ownsFileSystem)
 		{
 			FileSystem::DestroyInstance();

@@ -1,6 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <HodEngine/Core/FileSystem/FileSystem.hpp>
 #include <HodEngine/Core/FileSystem/Path.hpp>
+#include <HodEngine/Core/FileSystem/StdPath.hpp>
+#include <HodEngine/Core/OS.hpp>
 #include <HodEngine/Core/Process/Process.hpp>
 #include <HodEngine/Core/String.hpp>
 #include <HodEngine/Core/Vector.hpp>
@@ -29,7 +32,7 @@ namespace
 	Process::Desc ChildDesc(std::initializer_list<const char*> childArguments)
 	{
 		Process::Desc desc;
-		desc._program = String(::testing::internal::GetArgvs()[0].c_str());
+		desc._program = FileSystem::GetExecutablePath().GetString(); // Absolute, in UTF-8: not argv[0], in the ANSI code page on Windows
 		desc._arguments.PushBack("--gtest_filter=ProcessChild.DISABLED_Main");
 		desc._arguments.PushBack("--gtest_also_run_disabled_tests");
 		desc._arguments.PushBack("--");
@@ -81,6 +84,28 @@ TEST(ProcessChild, DISABLED_Main)
 			std::cout << "[" << arguments[index] << "]\n";
 		}
 	}
+	else if (command == "launchArguments") // Those after its own read by OS::GetLaunchArguments, in UTF-8 (Windows: argv is in the ANSI code page)
+	{
+		std::vector<std::string> argvs = ::testing::internal::GetArgvs();
+		std::vector<char*>       argv;
+		for (std::string& argument : argvs)
+		{
+			argv.push_back(argument.data());
+		}
+		const Vector<String> launchArguments = OS::GetLaunchArguments(static_cast<int>(argv.size()), argv.data());
+		bool                 afterCommand = false;
+		for (const String& argument : launchArguments)
+		{
+			if (afterCommand)
+			{
+				std::cout << "[" << argument.CStr() << "]\n";
+			}
+			else if (argument == "launchArguments")
+			{
+				afterCommand = true;
+			}
+		}
+	}
 	else if (command == "outputs") // outputs <stdout> <stderr> <exit code>
 	{
 		std::cout << arguments[1] << "\n";
@@ -100,7 +125,7 @@ TEST(ProcessChild, DISABLED_Main)
 	}
 	else if (command == "cwd")
 	{
-		std::cout << std::filesystem::current_path().string();
+		std::cout << Path::Current().GetString().CStr(); // UTF-8, as the engine's texts
 	}
 	else if (command == "partial") // Its last line without end of line, no end marker
 	{
@@ -188,16 +213,24 @@ TEST(Process, RunRemovesEnvironmentVariable)
 	EXPECT_EQ(Between(result._output), "<unset>");
 }
 
+// Given to the child in UTF-8, read by it in UTF-8 (Process::Run quotes them for the C runtime, OS::GetLaunchArguments splits them the same way)
+TEST(Process, LaunchArgumentsInUtf8)
+{
+	const char*     text = "\xC3\x89t\xC3\xA9 \xE3\x82\xB2\xE3\x83\xBC\xE3\x83\xA0 \xF0\x9F\x98\x80"; // Été ゲーム 😀: no ANSI code page has them all
+	Process::Result result;
+	ASSERT_TRUE(Process::Run(ChildDesc({"launchArguments", text, "plain"}), result));
+	EXPECT_EQ(Between(result._output), std::string("[") + text + "]\n[plain]\n");
+}
+
 TEST(Process, RunInWorkingDirectory)
 {
 	const std::filesystem::path directory = std::filesystem::canonical(std::filesystem::temp_directory_path());
 
 	Process::Desc desc = ChildDesc({"cwd"});
-	desc._program = String(std::filesystem::absolute(::testing::internal::GetArgvs()[0]).string().c_str()); // Relative to the current one
-	desc._workingDirectory = Path(directory.string().c_str());
+	desc._workingDirectory = FromStdPath(directory);
 	Process::Result result;
 	ASSERT_TRUE(Process::Run(desc, result));
-	EXPECT_EQ(std::filesystem::path(Between(result._output)), directory);
+	EXPECT_EQ(ToStdPath(Path(Between(result._output))), directory);
 }
 
 TEST(Process, RunReadsBothBigOutputs)

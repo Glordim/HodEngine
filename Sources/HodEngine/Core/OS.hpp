@@ -2,6 +2,7 @@
 #include "HodEngine/Core/Export.hpp"
 
 #include "HodEngine/Core/String.hpp"
+#include "HodEngine/Core/Vector.hpp"
 
 namespace hod::inline core
 {
@@ -13,6 +14,11 @@ namespace hod::inline core
 
 		static bool OpenFileWithDefaultApp(const char* filePath);
 		static bool SetEnv(const char* name, const char* value);
+
+		/// @brief The arguments the program was launched with, in UTF-8 as every text of the engine: argv elsewhere, read again on Windows from its
+		/// command line (GetCommandLineW), its argv being in the ANSI code page
+		/// @param argc, argv main's
+		static Vector<String> GetLaunchArguments(int argc, char** argv);
 
 #if defined(PLATFORM_WINDOWS)
 		static String GetLastWin32ErrorMessage();

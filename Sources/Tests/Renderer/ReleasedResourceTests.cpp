@@ -21,8 +21,6 @@
 #include <HodEngine/Renderer/Resource/TextureResource.hpp>
 #include <HodEngine/RHI/RhiDevice.hpp>
 
-#include <filesystem>
-
 namespace hod
 {
 	/// @brief Texture resources as cooked, loaded by the ResourceManager
@@ -38,7 +36,7 @@ namespace hod
 				ASSERT_TRUE(FileSystem::CreateInstance()->Init());
 			}
 			_directory = FileSystem::GetTemporaryPath() / "HodReleasedResourceTests";
-			std::filesystem::remove_all(_directory.GetString().CStr());
+			FileSystem::GetInstance()->RemoveAll(_directory);
 			ASSERT_TRUE(FileSystem::GetInstance()->CreateDirectories(_directory / ResourceVariant::UnlocalizedName));
 			ResourceManager::CreateInstance()->SetResourceDirectory(_directory);
 			ResourceManager::GetInstance()->SetReleaseDelay(0);
@@ -51,7 +49,7 @@ namespace hod
 			RhiDevice::GetInstance()->WaitIdle();
 			_renderTarget.Clear();
 			ResourceManager::DestroyInstance();
-			std::filesystem::remove_all(_directory.GetString().CStr());
+			FileSystem::GetInstance()->RemoveAll(_directory);
 			if (_ownsFileSystem)
 			{
 				FileSystem::DestroyInstance();

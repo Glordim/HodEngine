@@ -11,6 +11,7 @@
 #include <HodEngine/Core/Document/Document.hpp>
 #include <HodEngine/Core/Document/DocumentReaderJson.hpp>
 #include <HodEngine/Core/FileSystem/FileSystem.hpp>
+#include <HodEngine/Core/FileSystem/StdPath.hpp>
 #include <HodEngine/Core/Output/OutputService.hpp>
 #include <HodEngine/Core/ScopedGuard.hpp>
 #include <HodEngine/Game/StartupSettings.hpp>
@@ -53,17 +54,18 @@ namespace hod::inline editor
 			return dirPath / variant / (uid.ToString() + ".res").CStr();
 		}
 
-		/// @brief What it holds removed, the folder kept (an explorer may show it); nothing to do without it. Through std::filesystem, its path read
-		/// as UTF-8: what it holds may have any name (an executable named as the game)
+		/// @brief What it holds removed, the folder kept (an explorer may show it); nothing to do without it. Through std::filesystem: what it holds
+		/// may have any name (an executable named as the game)
 		/// @return false (with an error) if something can't be removed: a file in use, the game launched from there
 		bool EmptyDirectory(const Path& directory)
 		{
-			const std::filesystem::path path(reinterpret_cast<const char8_t*>(directory.GetString().CStr()));
-			std::error_code             error;
-			if (std::filesystem::exists(path, error) == false)
+			if (FileSystem::GetInstance()->Exists(directory) == false)
 			{
 				return true;
 			}
+			// What it holds listed and the reason of a failure: std::filesystem, FileSystem has neither
+			const std::filesystem::path path = ToStdPath(directory);
+			std::error_code             error;
 			for (std::filesystem::directory_iterator entry(path, error); error.value() == 0 && entry != std::filesystem::directory_iterator(); entry.increment(error))
 			{
 				if (std::filesystem::remove_all(entry->path(), error) == static_cast<std::uintmax_t>(-1))
@@ -351,7 +353,7 @@ namespace hod::inline editor
 		std::vector<std::filesystem::path> files;
 		try
 		{
-			for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(projectSettingsDirPath.GetString().CStr()))
+			for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(ToStdPath(projectSettingsDirPath)))
 			{
 				if (entry.is_regular_file() && entry.path().extension() == ".json")
 				{
@@ -368,7 +370,7 @@ namespace hod::inline editor
 
 		for (const std::filesystem::path& file : files)
 		{
-			const Path         path(file.string().c_str());
+			const Path         path = FromStdPath(file);
 			Document           document;
 			DocumentReaderJson documentReader;
 			if (documentReader.Read(document, path) == false)
@@ -510,51 +512,76 @@ namespace hod::inline editor
 	/// @return
 	bool ApplicationBuild::CopyDatas(const Path& buildDir, const Vector<UID>& cooked) const
 	{
-		const Path dataDirPath = buildDir / "Datas";
-		const Path cookedDirPath = GetCookedDirPath(_platform, _config);
+		const Path  dataDirPath = buildDir / "Datas";
+		const Path  cookedDirPath = GetCookedDirPath(_platform, _config);
+		FileSystem* fileSystem = FileSystem::GetInstance();
 
-		try
+		// Without what was removed since: a resource, a settings file
+		if ((fileSystem->Exists(dataDirPath) && fileSystem->RemoveAll(dataDirPath) == false) || fileSystem->CreateDirectories(dataDirPath) == false)
 		{
-			std::filesystem::remove_all(dataDirPath.GetString().CStr()); // Without what was removed since: a resource, a settings file
-			std::filesystem::create_directories(dataDirPath.GetString().CStr());
+			OUTPUT_ERROR("Build error : {} can't be emptied", dataDirPath);
+			return false;
+		}
 
-			// Those of the project only: the platform's folder also keeps those of the assets removed
-			for (const UID& uid : cooked)
-			{
-				ForEachVariant(
-					[&](std::string_view variant)
-					{
-						const Path source = GetResourcePath(cookedDirPath, variant, uid);
-						if (FileSystem::GetInstance()->Exists(source) == false)
-						{
-							return;
-						}
-						const Path destination = GetResourcePath(dataDirPath, variant, uid);
-						std::filesystem::create_directories(destination.ParentPath().GetString().CStr());
-						std::filesystem::copy_file(source.GetString().CStr(), destination.GetString().CStr(), std::filesystem::copy_options::overwrite_existing);
-					});
-			}
-
-			// Loaded by Application::InitModules, absent when every setting has its default value. Not ProductSettings, the editor's: the game's identity is
-			// in its executable (ProductIdentity, hod_add_product_identity, from Cache/Generated/ProductSettings.cmake)
-			Path projectSettingsDirPath = Project::GetInstance()->GetProjectSettingsDirPath();
-			if (FileSystem::GetInstance()->Exists(projectSettingsDirPath))
-			{
-				const std::filesystem::path dataProjectSettingsDirPath = (dataDirPath / "ProjectSettings").GetString().CStr();
-				const std::string productSettingsFileName = ProjectSettingsManager::GetFilePath(Path(), ProductSettings::GetReflectionDescriptor()).Filename().GetString().CStr();
-				std::filesystem::create_directories(dataProjectSettingsDirPath);
-				for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(projectSettingsDirPath.GetString().CStr()))
+		// Those of the project only: the platform's folder also keeps those of the assets removed. Every failure seen
+		bool copied = true;
+		for (const UID& uid : cooked)
+		{
+			ForEachVariant(
+				[&](std::string_view variant)
 				{
-					if (entry.path().filename().string() != productSettingsFileName)
+					const Path source = GetResourcePath(cookedDirPath, variant, uid);
+					if (fileSystem->Exists(source) == false)
 					{
-						std::filesystem::copy(entry.path(), dataProjectSettingsDirPath / entry.path().filename(), std::filesystem::copy_options::recursive);
+						return;
+					}
+					const Path destination = GetResourcePath(dataDirPath, variant, uid);
+					if (fileSystem->CreateDirectories(destination.ParentPath()) == false || fileSystem->CopyFile(source, destination, true) == false)
+					{
+						OUTPUT_ERROR("Build error : {} can't be copied to {}", source, destination);
+						copied = false;
+					}
+				});
+		}
+
+		// Loaded by Application::InitModules, absent when every setting has its default value: one file per settings class (see
+		// ProjectSettingsManager::GetFilePath). Not ProductSettings, the editor's: the game's identity is in its executable (ProductIdentity,
+		// hod_add_product_identity, from Cache/Generated/ProductSettings.cmake)
+		Path projectSettingsDirPath = Project::GetInstance()->GetProjectSettingsDirPath();
+		if (fileSystem->Exists(projectSettingsDirPath))
+		{
+			const Path   dataProjectSettingsDirPath = dataDirPath / "ProjectSettings";
+			const String productSettingsFileName = ProjectSettingsManager::GetFilePath(Path(), ProductSettings::GetReflectionDescriptor()).Filename().GetString();
+			if (fileSystem->CreateDirectories(dataProjectSettingsDirPath) == false)
+			{
+				OUTPUT_ERROR("Build error : {} can't be created", dataProjectSettingsDirPath);
+				return false;
+			}
+			try
+			{
+				// Listed through std::filesystem: FileSystem doesn't list a folder
+				for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(ToStdPath(projectSettingsDirPath)))
+				{
+					const Path file = FromStdPath(entry.path());
+					if (entry.is_regular_file() == false || file.Filename().GetString() == productSettingsFileName)
+					{
+						continue;
+					}
+					if (fileSystem->CopyFile(file, dataProjectSettingsDirPath / file.Filename(), true) == false)
+					{
+						OUTPUT_ERROR("Build error : {} can't be copied to {}", file, dataProjectSettingsDirPath);
+						copied = false;
 					}
 				}
 			}
+			catch (const std::exception& e)
+			{
+				OUTPUT_ERROR("Build error : {}", e.what());
+				return false;
+			}
 		}
-		catch (const std::exception& e)
+		if (copied == false)
 		{
-			OUTPUT_ERROR("Build error : {}", e.what());
 			return false;
 		}
 
@@ -581,7 +608,7 @@ namespace hod::inline editor
 		{
 			const auto copyOptions = std::filesystem::copy_options::recursive | std::filesystem::copy_options::overwrite_existing;
 
-			std::filesystem::copy(source.GetString().CStr(), destination.GetString().CStr(), copyOptions);
+			std::filesystem::copy(ToStdPath(source), ToStdPath(destination), copyOptions);
 		}
 		catch (std::filesystem::filesystem_error& e)
 		{

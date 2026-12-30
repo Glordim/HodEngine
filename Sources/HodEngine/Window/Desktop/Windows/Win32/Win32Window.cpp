@@ -316,7 +316,7 @@ namespace hod::inline window
 	{
 		_hWndThreadId = Thread::GetCurrentThreadId();
 
-		_hInstance = ::GetModuleHandle(NULL);
+		_hInstance = ::GetModuleHandleW(NULL);
 	}
 
 	/// @brief

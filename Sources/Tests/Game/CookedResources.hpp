@@ -9,8 +9,6 @@
 #include <HodEngine/GameSystems/Resource/ResourceManager.hpp>
 #include <HodEngine/GameSystems/Resource/ResourceVariant.hpp>
 
-#include <filesystem>
-
 namespace hod
 {
 	/// @brief Resources cooked in a directory of their own, loaded by a ResourceManager as an application's (on the threads of a BackgroundScheduler): a
@@ -42,7 +40,7 @@ namespace hod
 			{
 				BackgroundScheduler::DestroyInstance();
 			}
-			std::filesystem::remove_all(_directory.GetString().CStr());
+			FileSystem::GetInstance()->RemoveAll(_directory);
 			if (_ownsFileSystem)
 			{
 				FileSystem::DestroyInstance();
@@ -75,7 +73,7 @@ namespace hod
 		/// @brief Can't be loaded anymore; loaded, it stays
 		void DeleteFile(const UID& uid)
 		{
-			EXPECT_TRUE(std::filesystem::remove(GetPath(uid).GetString().CStr()));
+			EXPECT_TRUE(FileSystem::GetInstance()->Remove(GetPath(uid)));
 		}
 
 	private:

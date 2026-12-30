@@ -2,9 +2,13 @@
 #include "HodEngine/Core/FileSystem/FileSystem.hpp"
 #include "HodEngine/Core/OS.hpp"
 #include "HodEngine/Core/Output/OutputService.hpp"
+#include "HodEngine/Core/StringConversion.hpp"
 
 #include <shlobj.h>
 #include <win32/file.h>
+
+#include <cwchar>
+#include <string>
 
 extern "C"
 {
@@ -18,6 +22,60 @@ namespace hod::inline core
 	static_assert(static_cast<DWORD>(FileSystem::SeekMode::Begin) == FILE_BEGIN);
 	static_assert(static_cast<DWORD>(FileSystem::SeekMode::Current) == FILE_CURRENT);
 	static_assert(static_cast<DWORD>(FileSystem::SeekMode::End) == FILE_END);
+
+	// The W functions only: a path is UTF-8 (a Path's text), the A functions would read it in the ANSI code page
+	namespace
+	{
+		/// @brief path as the W functions take it
+		std::wstring ToWide(const char* path)
+		{
+			std::wstring wide;
+			StringConversion::StringToWString(std::string_view(path), wide);
+			return wide;
+		}
+
+		/// @brief What path is removed, a folder with what it holds; a link (a junction, a symbolic link) removed, never what it leads to
+		bool RemoveAllNative(const std::wstring& path)
+		{
+			DWORD attr = GetFileAttributesW(path.c_str());
+			if (attr == INVALID_FILE_ATTRIBUTES)
+			{
+				return false;
+			}
+
+			if ((attr & FILE_ATTRIBUTE_DIRECTORY) == 0)
+			{
+				return DeleteFileW(path.c_str()) != FALSE;
+			}
+
+			if ((attr & FILE_ATTRIBUTE_REPARSE_POINT) == 0)
+			{
+				std::wstring prefix = path;
+				if (prefix.back() != L'\\' && prefix.back() != L'/')
+				{
+					prefix += L'\\';
+				}
+				const std::wstring searchPath = prefix + L'*';
+
+				WIN32_FIND_DATAW findData;
+				HANDLE           hFind = FindFirstFileW(searchPath.c_str(), &findData);
+				if (hFind != INVALID_HANDLE_VALUE)
+				{
+					do
+					{
+						if (std::wcscmp(findData.cFileName, L".") == 0 || std::wcscmp(findData.cFileName, L"..") == 0)
+						{
+							continue;
+						}
+						RemoveAllNative(prefix + findData.cFileName);
+					} while (FindNextFileW(hFind, &findData));
+
+					FindClose(hFind);
+				}
+			}
+			return RemoveDirectoryW(path.c_str()) != FALSE;
+		}
+	}
 
 	Path FileSystem::_temporaryPath;
 	Path FileSystem::_userSettingsPath;
@@ -57,10 +115,22 @@ namespace hod::inline core
 	{
 		if (FileSystem::_executablePath.Empty() == true)
 		{
-			char executablePath[MAX_PATH];
-			if (GetModuleFileNameA(nullptr, executablePath, MAX_PATH) != 0)
+			// Cut to the buffer's size: a longer one until it fits
+			std::wstring executablePath(MAX_PATH, L'\0');
+			while (executablePath.size() <= 32768)
 			{
-				FileSystem::_executablePath = executablePath;
+				DWORD length = GetModuleFileNameW(nullptr, executablePath.data(), static_cast<DWORD>(executablePath.size()));
+				if (length == 0)
+				{
+					break;
+				}
+				if (length < executablePath.size())
+				{
+					executablePath.resize(length);
+					FileSystem::_executablePath = Path::FromNative(executablePath.c_str());
+					break;
+				}
+				executablePath.resize(executablePath.size() * 2);
 			}
 		}
 		return FileSystem::_executablePath;
@@ -81,7 +151,7 @@ namespace hod::inline core
 
 	bool FileSystem::SetWorkingDirectory(const Path& path)
 	{
-		if (SetCurrentDirectoryA(path.GetString().CStr()) == FALSE)
+		if (SetCurrentDirectoryW(path.ToNative().c_str()) == FALSE)
 		{
 			OUTPUT_ERROR("Unable to set working directory");
 			return false;
@@ -118,7 +188,7 @@ namespace hod::inline core
 		}
 
 		FileSystem::Handle handle;
-		handle._handle = CreateFileA(path, access, shareMode, NULL, creation, FILE_ATTRIBUTE_NORMAL, NULL);
+		handle._handle = CreateFileW(ToWide(path).c_str(), access, shareMode, NULL, creation, FILE_ATTRIBUTE_NORMAL, NULL);
 		if (handle._handle == INVALID_HANDLE_VALUE)
 		{
 			OUTPUT_ERROR("Unable to open file at : {}, {}", path, OS::GetLastWin32ErrorMessage());
@@ -206,13 +276,13 @@ namespace hod::inline core
 
 	bool FileSystem::Exists(const char* path)
 	{
-		DWORD attr = GetFileAttributesA(path);
+		DWORD attr = GetFileAttributesW(ToWide(path).c_str());
 		return attr != INVALID_FILE_ATTRIBUTES;
 	}
 
 	bool FileSystem::IsDirectory(const char* path)
 	{
-		DWORD attr = GetFileAttributesA(path);
+		DWORD attr = GetFileAttributesW(ToWide(path).c_str());
 		if (attr == INVALID_FILE_ATTRIBUTES)
 		{
 			return false;
@@ -249,7 +319,7 @@ namespace hod::inline core
 			}
 		}
 
-		if (CreateDirectoryA(cleaned.CStr(), nullptr))
+		if (CreateDirectoryW(ToWide(cleaned.CStr()).c_str(), nullptr))
 		{
 			return true;
 		}
@@ -270,7 +340,8 @@ namespace hod::inline core
 			return false;
 		}
 
-		DWORD attr = GetFileAttributesA(path);
+		const std::wstring widePath = ToWide(path);
+		DWORD              attr = GetFileAttributesW(widePath.c_str());
 		if (attr == INVALID_FILE_ATTRIBUTES)
 		{
 			return false;
@@ -278,21 +349,9 @@ namespace hod::inline core
 
 		if (attr & FILE_ATTRIBUTE_DIRECTORY)
 		{
-			if (RemoveDirectoryA(path))
-			{
-				return true;
-			}
-			return false;
+			return RemoveDirectoryW(widePath.c_str()) != FALSE;
 		}
-		else
-		{
-			if (DeleteFileA(path))
-			{
-				return true;
-			}
-
-			return false;
-		}
+		return DeleteFileW(widePath.c_str()) != FALSE;
 	}
 
 	bool FileSystem::RemoveAll(const char* path)
@@ -301,66 +360,7 @@ namespace hod::inline core
 		{
 			return false;
 		}
-
-		DWORD attr = GetFileAttributesA(path);
-		if (attr == INVALID_FILE_ATTRIBUTES)
-		{
-			return false;
-		}
-
-		if (attr & FILE_ATTRIBUTE_DIRECTORY)
-		{
-			String searchPath = path;
-			if (searchPath.Back() != '\\' && searchPath.Back() != '/')
-			{
-				searchPath += '\\';
-			}
-			searchPath += '*';
-
-			WIN32_FIND_DATAA findData;
-			HANDLE           hFind = FindFirstFileA(searchPath.CStr(), &findData);
-
-			if (hFind != INVALID_HANDLE_VALUE)
-			{
-				do
-				{
-					const char* name = findData.cFileName;
-
-					if (strcmp(name, ".") == 0 || strcmp(name, "..") == 0)
-					{
-						continue;
-					}
-
-					std::string childPath = path;
-					if (childPath.back() != '\\' && childPath.back() != '/')
-					{
-						childPath += '\\';
-					}
-					childPath += name;
-
-					RemoveAll(childPath.c_str());
-
-				} while (FindNextFileA(hFind, &findData));
-
-				FindClose(hFind);
-			}
-
-			if (!RemoveDirectoryA(path))
-			{
-				return false;
-			}
-
-			return true;
-		}
-		else
-		{
-			if (!DeleteFileA(path))
-			{
-				return false;
-			}
-
-			return true;
-		}
+		return RemoveAllNative(ToWide(path));
 	}
 
 	bool FileSystem::CopyFile(const char* pathSrc, const char* pathDst, bool overwrite)
@@ -370,7 +370,8 @@ namespace hod::inline core
 			return false;
 		}
 
-		DWORD srcAttr = GetFileAttributesA(pathSrc);
+		const std::wstring widePathSrc = ToWide(pathSrc);
+		DWORD              srcAttr = GetFileAttributesW(widePathSrc.c_str());
 		if (srcAttr == INVALID_FILE_ATTRIBUTES)
 		{
 			return false;
@@ -381,7 +382,7 @@ namespace hod::inline core
 			return false;
 		}
 
-		BOOL ok = CopyFileA(pathSrc, pathDst, overwrite ? FALSE : TRUE);
+		BOOL ok = CopyFileW(widePathSrc.c_str(), ToWide(pathDst).c_str(), overwrite ? FALSE : TRUE);
 		return ok != 0;
 	}
 
@@ -392,7 +393,7 @@ namespace hod::inline core
 			return false;
 		}
 
-		DWORD attr = GetFileAttributesA(path);
+		DWORD attr = GetFileAttributesW(ToWide(path).c_str());
 		if (attr == INVALID_FILE_ATTRIBUTES)
 		{
 			return false;
@@ -413,13 +414,14 @@ namespace hod::inline core
 			return false;
 		}
 
-		DWORD attr = GetFileAttributesA(pathSrc);
+		const std::wstring widePathSrc = ToWide(pathSrc);
+		DWORD              attr = GetFileAttributesW(widePathSrc.c_str());
 		if (attr == INVALID_FILE_ATTRIBUTES)
 		{
 			return false;
 		}
 
-		BOOL ok = MoveFileExA(pathSrc, pathDst, MOVEFILE_COPY_ALLOWED | MOVEFILE_REPLACE_EXISTING);
+		BOOL ok = MoveFileExW(widePathSrc.c_str(), ToWide(pathDst).c_str(), MOVEFILE_COPY_ALLOWED | MOVEFILE_REPLACE_EXISTING);
 
 		return ok != 0;
 	}

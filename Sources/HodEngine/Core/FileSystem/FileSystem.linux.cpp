@@ -257,8 +257,9 @@ namespace hod::inline core
 			return false;
 		}
 
+		// lstat: a symbolic link is removed, never what it leads to
 		struct stat info;
-		if (stat(path, &info) != 0)
+		if (lstat(path, &info) != 0)
 			return false;
 
 		if (S_ISDIR(info.st_mode))

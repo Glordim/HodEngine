@@ -9,7 +9,6 @@
 
 #include <cstdint>
 #include <cstring>
-#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -34,7 +33,7 @@ namespace hod::resource_container_tests
 
 		void TearDown() override
 		{
-			std::filesystem::remove_all(_directory.GetString().CStr());
+			FileSystem::GetInstance()->RemoveAll(_directory);
 			if (_ownsFileSystem)
 			{
 				FileSystem::DestroyInstance();

@@ -39,13 +39,13 @@ namespace hod::inline input
 	/// @return
 	bool XInputApi::Initialize()
 	{
-		_hInstance = LoadLibrary(TEXT("xinput1_4.dll"));
+		_hInstance = LoadLibraryW(L"xinput1_4.dll");
 		if (_hInstance == nullptr)
 		{
-			_hInstance = LoadLibrary(TEXT("xinput9_1_0.dll"));
+			_hInstance = LoadLibraryW(L"xinput9_1_0.dll");
 			if (_hInstance == nullptr)
 			{
-				_hInstance = LoadLibrary(TEXT("xinput1_3.dll"));
+				_hInstance = LoadLibraryW(L"xinput1_3.dll");
 				if (_hInstance == nullptr)
 				{
 					return false;

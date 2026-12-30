@@ -13,7 +13,6 @@
 #include <HodEngine/GameSystems/Resource/SoftResourceRef.hpp>
 #include <HodEngine/Renderer/Resource/TextureResource.hpp>
 
-#include <filesystem>
 #include <map>
 #include <string>
 
@@ -177,7 +176,7 @@ namespace hod::dependency_walk_tests
 		EXPECT_TRUE(ApplicationBuild::CollectSettingsReferences(directory / "Missing", none)); // Every setting with its default value
 		EXPECT_TRUE(none.Empty());
 
-		std::filesystem::remove_all(directory.GetString().CStr());
+		FileSystem::GetInstance()->RemoveAll(directory);
 		if (ownsFileSystem)
 		{
 			FileSystem::DestroyInstance();

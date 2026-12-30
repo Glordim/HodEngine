@@ -1,5 +1,6 @@
 #include "HodEngine/Editor/Pch.hpp"
 #include "HodEngine/Core/FileSystem/FileSystem.hpp"
+#include "HodEngine/Core/FileSystem/StdPath.hpp"
 #include "HodEngine/Editor/AssetDatabase.hpp"
 
 #include "HodEngine/Editor/Asset.hpp"
@@ -18,8 +19,8 @@
 
 #include <cctype>
 #include <cstdint>
-#include <cstdio>
 #include <filesystem> // todo remove
+#include <fstream>
 #include <memory>
 
 namespace hod::inline editor
@@ -173,15 +174,14 @@ namespace hod::inline editor
 
 			if (FileSystem::GetInstance()->Exists(pendingChange._path) && FileSystem::GetInstance()->IsDirectory(pendingChange._path) == false)
 			{
-				// Not FileSystem::Open(), it logs an error on failure (std::fopen() on Windows fails with a sharing violation the same way)
-				std::FILE* file = std::fopen(pendingChange._path.GetString().CStr(), "rb");
-				if (file == nullptr)
+				// Not FileSystem::Open(), it logs an error on failure (a std::ifstream on Windows fails with a sharing violation the same way)
+				std::ifstream file(ToStdPath(pendingChange._path), std::ios::binary);
+				if (file.is_open() == false)
 				{
 					pendingChange._lastEventTime = now;
 					++index;
 					continue;
 				}
-				std::fclose(file);
 			}
 
 			Path path = pendingChange._path;
@@ -301,11 +301,11 @@ namespace hod::inline editor
 	/// @param dir
 	void AssetDatabase::ExploreAndDetectAsset(FileSystemMapping* fileSystemMapping)
 	{
-		std::filesystem::directory_iterator entries(fileSystemMapping->_path.CStr());
+		std::filesystem::directory_iterator entries(ToStdPath(fileSystemMapping->_path));
 
 		for (const std::filesystem::directory_entry& entry : entries)
 		{
-			Path path = entry.path().string().c_str();
+			Path path = FromStdPath(entry.path());
 
 			if (entry.is_directory() == true)
 			{

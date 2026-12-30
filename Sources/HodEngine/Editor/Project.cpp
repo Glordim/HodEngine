@@ -32,6 +32,7 @@
 #include "FileTemplates/Export.hpp.hpp"
 #include "FileTemplates/Module.cpp.hpp"
 #include "HodEngine/Core/FileSystem/FileSystem.hpp"
+#include "HodEngine/Core/FileSystem/StdPath.hpp"
 #include "HodEngine/Core/Hash.hpp"
 #include "HodEngine/Editor/Build/ApplicationBuild.hpp"
 #include "HodEngine/Editor/CMakeHelper.hpp"
@@ -191,7 +192,7 @@ namespace hod::inline editor
 			return String::Format("%s is a file", directory.GetString().CStr());
 		}
 		std::error_code errorCode;
-		bool            empty = std::filesystem::is_empty(directory.GetString().CStr(), errorCode);
+		bool            empty = std::filesystem::is_empty(ToStdPath(directory), errorCode); // FileSystem doesn't list a folder
 		if (errorCode)
 		{
 			return String::Format("%s can't be read: %s", directory.GetString().CStr(), errorCode.message().c_str());
@@ -578,15 +579,15 @@ namespace hod::inline editor
 		String            libraryExtension = DynamicLibrary::GetFilePath(Path("Name")).Extension().GetString(); // ".dll"...
 		Vector<String>    entries;
 		std::error_code   error;
-		for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(binDirectory.GetString().CStr(), error))
+		for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(ToStdPath(binDirectory), error))
 		{
-			if (entry.is_regular_file(error) == false || entry.path().extension().string() != libraryExtension.CStr())
+			if (entry.is_regular_file(error) == false || FromStdPath(entry.path().extension()).GetString() != libraryExtension)
 			{
 				continue;
 			}
 			uint64_t size = static_cast<uint64_t>(entry.file_size(error));
 			int64_t  writeTime = static_cast<int64_t>(entry.last_write_time(error).time_since_epoch().count());
-			entries.PushBack(String::Format("%s %llu %lld", entry.path().filename().string().c_str(), static_cast<unsigned long long>(size), static_cast<long long>(writeTime)));
+			entries.PushBack(String::Format("%s %llu %lld", FromStdPath(entry.path().filename()).GetString().CStr(), static_cast<unsigned long long>(size), static_cast<long long>(writeTime)));
 		}
 		std::sort(entries.begin(), entries.end()); // The directory's order isn't guaranteed
 

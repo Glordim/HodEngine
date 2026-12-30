@@ -13,7 +13,7 @@ extern "C"
 
 	typedef void* HKL;
 
-	UINT WINAPI MapVirtualKeyExA(_In_ UINT uCode, _In_ UINT uMapType, _In_opt_ HKL dwhkl);
+	UINT WINAPI MapVirtualKeyExW(_In_ UINT uCode, _In_ UINT uMapType, _In_opt_ HKL dwhkl);
 	HKL WINAPI  GetKeyboardLayout(_In_ DWORD idThread);
 }
 
@@ -29,7 +29,7 @@ namespace hod::inline input
 			HKL hKeyboardLayout = GetKeyboardLayout(0);
 
 			UINT scanCode = static_cast<UINT>(inputId) - static_cast<UINT>(InputId::KeyboardStartEnum);
-			UINT virtualKey = MapVirtualKeyExA(scanCode, MAPVK_VSC_TO_VK_EX, hKeyboardLayout);
+			UINT virtualKey = MapVirtualKeyExW(scanCode, MAPVK_VSC_TO_VK_EX, hKeyboardLayout);
 
 			InputId virtualInputId = static_cast<InputId>(InputId::KeyboardVirtualStartEnum + (virtualKey - 'A') + 1);
 			if (virtualInputId > InputId::KeyboardVirtualStartEnum && virtualInputId < InputId::KeyboardVirtualEndEnum)
@@ -51,7 +51,7 @@ namespace hod::inline input
 			HKL hKeyboardLayout = GetKeyboardLayout(0);
 
 			UINT virtualKey = static_cast<UINT>(inputId) - static_cast<UINT>(InputId::KeyboardVirtualStartEnum) + 'A' - 1;
-			UINT scanCode = MapVirtualKeyExA(virtualKey, MAPVK_VK_TO_VSC_EX, hKeyboardLayout);
+			UINT scanCode = MapVirtualKeyExW(virtualKey, MAPVK_VK_TO_VSC_EX, hKeyboardLayout);
 
 			return static_cast<InputId>(scanCode + static_cast<UINT>(InputId::KeyboardStartEnum));
 		}

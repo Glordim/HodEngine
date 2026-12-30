@@ -5,8 +5,6 @@
 #include <HodEngine/GameSystems/ProjectSettings/ProjectSettingsManager.hpp>
 #include <HodEngine/Core/Reflection/ReflectionDescriptor.hpp>
 
-#include <filesystem>
-
 namespace hod
 {
 	class TestSettings : public ProjectSettings
@@ -33,7 +31,7 @@ namespace hod
 				ASSERT_TRUE(FileSystem::CreateInstance()->Init());
 			}
 			_directory = FileSystem::GetTemporaryPath() / "HodProjectSettingsTests";
-			std::filesystem::remove_all(_directory.GetString().CStr());
+			FileSystem::GetInstance()->RemoveAll(_directory);
 
 			ProjectSettingsManager::CreateInstance();
 		}
@@ -41,7 +39,7 @@ namespace hod
 		void TearDown() override
 		{
 			ProjectSettingsManager::DestroyInstance();
-			std::filesystem::remove_all(_directory.GetString().CStr());
+			FileSystem::GetInstance()->RemoveAll(_directory);
 			if (_ownsFileSystem)
 			{
 				FileSystem::DestroyInstance();

@@ -47,7 +47,10 @@ namespace hod::inline core
 		{
 			size_t sizeNeeded = StringToWStringSize(str);
 			if (sizeNeeded == 0)
+			{
+				result.clear();
 				return str.empty();
+			}
 			result.resize(sizeNeeded, L'\0');
 			return StringToWString(str, &result[0], sizeNeeded);
 		}
@@ -59,7 +62,10 @@ namespace hod::inline core
 		bool WStringToString(const std::wstring& str, String& result)
 		{
 			if (str.empty())
+			{
+				result.Clear(); // Empty, not what it held
 				return true;
+			}
 			size_t sizeNeeded = WStringToStringSize(str.c_str(), str.size());
 			if (sizeNeeded == 0)
 				return false;
@@ -70,7 +76,10 @@ namespace hod::inline core
 		bool WStringToString(const wchar_t* str, String& result)
 		{
 			if (str == nullptr || str[0] == L'\0')
+			{
+				result.Clear();
 				return str != nullptr;
+			}
 			size_t len = std::char_traits<wchar_t>::length(str);
 			size_t sizeNeeded = WStringToStringSize(str, len);
 			if (sizeNeeded == 0)

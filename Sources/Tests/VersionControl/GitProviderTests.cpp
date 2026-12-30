@@ -3,6 +3,7 @@
 #include <HodEngine/VersionControlEditor/Git/GitProvider.hpp>
 
 #include <HodEngine/Core/FileSystem/FileSystem.hpp>
+#include <HodEngine/Core/FileSystem/StdPath.hpp>
 #include <HodEngine/Core/Process/Process.hpp>
 #include <HodEngine/Core/UID.hpp>
 
@@ -87,15 +88,14 @@ namespace
 			_provider.Disconnect();
 			if (_base.Empty() == false)
 			{
-				// Git's objects are read-only: made writable first, FileSystem::RemoveAll would leave them
-				const std::string_view      utf8 = _base.GetString();
-				const std::filesystem::path base(std::u8string(reinterpret_cast<const char8_t*>(utf8.data()), utf8.size()));
-				std::error_code             error;
-				for (const std::filesystem::directory_entry& entry : std::filesystem::recursive_directory_iterator(base, error))
+				// Git's objects are read-only: made writable first (std::filesystem, FileSystem neither lists a folder nor changes permissions), then
+				// removed by FileSystem::RemoveAll, which leaves a read-only file
+				std::error_code error;
+				for (const std::filesystem::directory_entry& entry : std::filesystem::recursive_directory_iterator(ToStdPath(_base), error))
 				{
 					std::filesystem::permissions(entry.path(), std::filesystem::perms::owner_write, std::filesystem::perm_options::add, error);
 				}
-				std::filesystem::remove_all(base, error);
+				FileSystem::GetInstance()->RemoveAll(_base);
 			}
 			if (_ownsFileSystem)
 			{
@@ -117,16 +117,6 @@ namespace
 		static bool Write(const Path& path, const char* content)
 		{
 			return FileSystem::GetInstance()->WriteAllText(path, content);
-		}
-
-		/// @brief FileSystem opens the files with the ANSI functions on Windows: a non ASCII name is written through std::filesystem
-		static bool WriteUtf8Name(const Path& path, const char* content)
-		{
-			const std::string_view      utf8 = path.GetString();
-			const std::filesystem::path nativePath(std::u8string(reinterpret_cast<const char8_t*>(utf8.data()), utf8.size()));
-			std::ofstream               file(nativePath, std::ios::binary);
-			file << content;
-			return file.good();
 		}
 
 		bool Commit(const char* message = "Commit")
@@ -252,7 +242,7 @@ TEST_F(GitProviderTest, States)
 	const Path renamedTo = _projectDir / "Asset" / "Moved" / "Renamed.texture";
 	ASSERT_TRUE(Write(modified, "changed"));
 	ASSERT_TRUE(FileSystem::GetInstance()->Remove(deleted));
-	ASSERT_TRUE(WriteUtf8Name(untracked, "e"));
+	ASSERT_TRUE(Write(untracked, "e"));
 	ASSERT_TRUE(Write(added, "f"));
 	ASSERT_TRUE(Write(ignored, "g"));
 	ASSERT_TRUE(FileSystem::GetInstance()->CreateDirectories(renamedTo.ParentPath()));
@@ -662,9 +652,9 @@ TEST_F(GitProviderTest, CapabilityHints)
 TEST_F(GitProviderTest, SubmitNonAsciiName)
 {
 	const Path file = _projectDir / "Asset" / "Ch\xC3\xA2teau.scene";
-	ASSERT_TRUE(WriteUtf8Name(file, "v1"));
+	ASSERT_TRUE(Write(file, "v1"));
 	ASSERT_TRUE(Commit());
-	ASSERT_TRUE(WriteUtf8Name(file, "v2"));
+	ASSERT_TRUE(Write(file, "v2"));
 
 	Connect();
 	VersionControlProvider::Result result = _provider.Submit(Vector<Path> {file}, "Accent");

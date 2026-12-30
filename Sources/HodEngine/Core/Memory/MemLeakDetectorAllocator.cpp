@@ -10,6 +10,7 @@
 	#include <cstdio>
 	#include <cstdlib>
 	#include <cstring>
+	#include <cwchar>
 
 	#if defined(PLATFORM_WINDOWS)
 		#include <Windows.h>
@@ -19,41 +20,70 @@
 
 namespace hod::inline core
 {
-	/// @brief Build the report path using only OS APIs.
-	/// DumpReport runs after every other static is destroyed (FileSystem, OutputService, ...), so it can't rely on them
+	/// @brief Build the report path (UTF-8) using only OS APIs.
+	/// DumpReport runs after every other static is destroyed (FileSystem, OutputService, ...), so it can't rely on them: no allocation either
 	/// @param buffer
 	/// @param bufferSize
 	/// @return
 	static bool BuildMemleakReportPath(char* buffer, uint32_t bufferSize)
 	{
 	#if defined(PLATFORM_WINDOWS)
-		DWORD length = GetTempPathA(bufferSize, buffer); // ends with a '\'
-		if (length == 0 || length >= bufferSize)
+		// The W functions: the temporary folder is the user's, a name of any language
+		wchar_t widePath[1024];
+		DWORD   length = GetTempPathW(1024, widePath); // ends with a '\'
+		if (length == 0 || length >= 1024 || length + std::wcslen(L"HodEngine\\MemleakReport.txt") + 1 > 1024)
 		{
 			return false;
 		}
-		const char* directoryName = "HodEngine";
-		const char* fileName = "\\MemleakReport.txt";
+		std::wcscat(widePath, L"HodEngine");
+		CreateDirectoryW(widePath, nullptr); // fail if already exist, fopen will report real errors
+		std::wcscat(widePath, L"\\MemleakReport.txt");
+		return WideCharToMultiByte(CP_UTF8, 0, widePath, -1, buffer, static_cast<int>(bufferSize), nullptr, nullptr) > 0;
 	#else
 		buffer[0] = '\0';
 		const char* directoryName = "/tmp/HodEngine";
 		const char* fileName = "/MemleakReport.txt";
-	#endif
 
-		size_t prefixLength = std::strlen(buffer);
-		if (prefixLength + std::strlen(directoryName) + std::strlen(fileName) + 1 > bufferSize)
+		if (std::strlen(directoryName) + std::strlen(fileName) + 1 > bufferSize)
 		{
 			return false;
 		}
 
 		std::strcat(buffer, directoryName);
-	#if defined(PLATFORM_WINDOWS)
-		CreateDirectoryA(buffer, nullptr); // fail if already exist, fopen will report real errors
-	#else
 		mkdir(buffer, 0755);
-	#endif
 		std::strcat(buffer, fileName);
 		return true;
+	#endif
+	}
+
+	/// @brief The report opened for writing at path (UTF-8), without allocating (see BuildMemleakReportPath)
+	static FILE* OpenMemleakReport(const char* path)
+	{
+	#if defined(PLATFORM_WINDOWS)
+		wchar_t widePath[1024];
+		if (MultiByteToWideChar(CP_UTF8, 0, path, -1, widePath, 1024) == 0)
+		{
+			return nullptr;
+		}
+		return _wfopen(widePath, L"w");
+	#else
+		return std::fopen(path, "w");
+	#endif
+	}
+
+	/// @brief The report (UTF-8 path) shown by the app opening its type, without allocating (see BuildMemleakReportPath): not OS::OpenFileWithDefaultApp
+	/// on Windows, its text converted to call the W function
+	static void ShowMemleakReport(const char* path)
+	{
+	#if defined(PLATFORM_WINDOWS)
+		wchar_t widePath[1024];
+		if (MultiByteToWideChar(CP_UTF8, 0, path, -1, widePath, 1024) != 0)
+		{
+			ShellExecuteW(nullptr, L"open", widePath, nullptr, nullptr, SW_SHOWNORMAL);
+		}
+	#else
+		OS::OpenFileWithDefaultApp(path);
+	#endif
 	}
 
 	/// @brief
@@ -211,7 +241,7 @@ namespace hod::inline core
 			FILE* memleakReport = nullptr;
 			if (BuildMemleakReportPath(memleakReportPath, sizeof(memleakReportPath)))
 			{
-				memleakReport = std::fopen(memleakReportPath, "w");
+				memleakReport = OpenMemleakReport(memleakReportPath);
 			}
 
 			if (memleakReport == nullptr)
@@ -245,7 +275,7 @@ namespace hod::inline core
 				fclose(memleakReport);
 
 				std::fprintf(stderr, "MemoryManagerLeakDetector: Memleak detected, report available here %s\n", memleakReportPath);
-				OS::OpenFileWithDefaultApp(memleakReportPath);
+				ShowMemleakReport(memleakReportPath);
 			}
 		}
 		_stopAllocationCollect = false;

@@ -20,4 +20,18 @@ namespace hod::inline core
 		}
 		return true;
 	}
+
+	/// @brief
+	/// @param argc
+	/// @param argv
+	/// @return
+	Vector<String> OS::GetLaunchArguments(int argc, char** argv)
+	{
+		Vector<String> arguments; // UTF-8 already
+		for (int index = 0; index < argc; ++index)
+		{
+			arguments.PushBack(argv[index]);
+		}
+		return arguments;
+	}
 }

@@ -1,8 +1,11 @@
 #include "HodEngine/Core/Pch.hpp"
 #include "HodEngine/Core/Output/OutputBucket.hpp"
 #include "HodEngine/Core/Output/OutputService.hpp"
+#include "HodEngine/Core/StringConversion.hpp"
 
 #include <win32/dbghelp.h>
+
+#include <string>
 
 namespace hod::inline core
 {
@@ -20,7 +23,10 @@ namespace hod::inline core
 			fputs(content.CStr(), stderr);
 		}
 
-		OutputDebugStringA(content.CStr());
+		// W: the debugger reads the A function's text in the ANSI code page
+		std::wstring wideContent;
+		StringConversion::StringToWString(std::string_view(content.CStr(), content.Length()), wideContent);
+		OutputDebugStringW(wideContent.c_str());
 	}
 
 	/// @brief stdout and stderr (OutputDebugString is synchronous)

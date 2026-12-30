@@ -1,97 +1,115 @@
 #include "HodEngine/Window/Pch.hpp"
 #include <HodEngine/Core/FileSystem/FileSystem.hpp>
+#include <HodEngine/Core/StringConversion.hpp>
 #include <HodEngine/Window/Dialog/PlatformDialog.hpp>
 
 #include <Windows.h>
 #include <shlobj_core.h>
 
+#include <string>
+
+// The W functions only: the engine's texts are UTF-8, the A functions would read and give them in the ANSI code page
 namespace hod::inline window
 {
+	namespace
+	{
+		std::wstring ToWide(std::string_view text)
+		{
+			std::wstring wide;
+			StringConversion::StringToWString(text, wide);
+			return wide;
+		}
+
+		Path FromWide(const wchar_t* text)
+		{
+			return Path::FromNative(text);
+		}
+	}
+
 	/// @brief
 	/// @return
 	Path GetOpenFileDialog()
 	{
-		char buffer[4096] = {'\0'};
+		wchar_t buffer[4096] = {L'\0'};
 
-		OPENFILENAMEA openFileName;
+		OPENFILENAMEW openFileName;
 		ZeroMemory(&openFileName, sizeof(openFileName));
 		openFileName.lStructSize = sizeof(openFileName);
 		openFileName.hwndOwner = NULL;
 		openFileName.lpstrFile = buffer;
-		openFileName.nMaxFile = sizeof(buffer);
-		openFileName.lpstrFilter = "Hod Project\0*.hod\0";
+		openFileName.nMaxFile = static_cast<DWORD>(std::size(buffer));
+		openFileName.lpstrFilter = L"Hod Project\0*.hod\0";
 		openFileName.nFilterIndex = 1;
 		openFileName.lpstrFileTitle = NULL;
 		openFileName.nMaxFileTitle = 0;
 		openFileName.lpstrInitialDir = NULL;
 		openFileName.Flags = OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST;
 
-		GetOpenFileNameA(&openFileName);
-
-		return buffer;
+		if (GetOpenFileNameW(&openFileName) == FALSE)
+		{
+			return Path();
+		}
+		return FromWide(buffer);
 	}
 
 	/// @brief
 	/// @return
 	Path GetSaveFileDialog(const std::string_view& typeName, const std::string_view& typeExtension, const Path& initialFolder)
 	{
-		char buffer[4096] = {'\0'};
+		std::wstring fileName = L"EditMe." + ToWide(typeExtension);
+		wchar_t      buffer[4096] = {L'\0'};
+		fileName.copy(buffer, std::size(buffer) - 1);
 
-		strcpy(buffer, "EditMe.");
-		strcat(buffer, typeExtension.data());
+		// Its name then its pattern, each ended by a null, the list by another one
+		std::wstring filter = ToWide(typeName);
+		filter.push_back(L'\0');
+		filter += L"*." + ToWide(typeExtension);
+		filter.push_back(L'\0');
 
-		char filter[4096] = {'\0'};
-		strcpy(filter, typeName.data());
-		strcpy(filter + typeName.size() + 1, typeExtension.data());
+		const std::wstring initialFolderPath = initialFolder.ToNative();
 
-		String initialFolderPath = initialFolder.GetString().CStr();
-
-		OPENFILENAMEA openFileName;
+		OPENFILENAMEW openFileName;
 		ZeroMemory(&openFileName, sizeof(openFileName));
 		openFileName.lStructSize = sizeof(openFileName);
 		openFileName.hwndOwner = NULL;
 		openFileName.lpstrFile = buffer;
-		openFileName.nMaxFile = sizeof(buffer);
-		openFileName.lpstrFilter = filter;
+		openFileName.nMaxFile = static_cast<DWORD>(std::size(buffer));
+		openFileName.lpstrFilter = filter.c_str();
 		openFileName.nFilterIndex = 1;
 		openFileName.lpstrFileTitle = NULL;
 		openFileName.nMaxFileTitle = 0;
-		if (initialFolder.Empty() == true)
-		{
-			openFileName.lpstrInitialDir = NULL;
-		}
-		else
-		{
-			openFileName.lpstrInitialDir = initialFolderPath.CStr();
-		}
+		openFileName.lpstrInitialDir = initialFolderPath.empty() ? NULL : initialFolderPath.c_str();
 		openFileName.Flags = 0; // OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST;
 
-		GetSaveFileNameA(&openFileName);
-
-		return buffer;
+		if (GetSaveFileNameW(&openFileName) == FALSE)
+		{
+			return Path();
+		}
+		return FromWide(buffer);
 	}
 
 	/// @brief
 	/// @return
 	Path GetFolderDialog()
 	{
-		char        buffer[MAX_PATH] = {'\0'};
-		BROWSEINFOA browseInfo;
+		wchar_t     buffer[MAX_PATH] = {L'\0'};
+		BROWSEINFOW browseInfo;
+		ZeroMemory(&browseInfo, sizeof(browseInfo));
 		browseInfo.hwndOwner = NULL;
 		browseInfo.pidlRoot = NULL;
 		browseInfo.pszDisplayName = buffer;
-		browseInfo.lpszTitle = "Select a folder";
+		browseInfo.lpszTitle = L"Select a folder";
 		browseInfo.ulFlags = BIF_NEWDIALOGSTYLE;
 		browseInfo.lpfn = NULL;
 		browseInfo.lParam = 0;
 		browseInfo.iImage = -1;
-		LPITEMIDLIST itemIdLists = SHBrowseForFolderA(&browseInfo);
+		LPITEMIDLIST itemIdLists = SHBrowseForFolderW(&browseInfo);
 		if (itemIdLists != NULL)
 		{
-			CHAR dirPaths[MAX_PATH];
-			SHGetPathFromIDListA(itemIdLists, dirPaths);
+			wchar_t dirPaths[MAX_PATH] = {L'\0'};
+			BOOL    found = SHGetPathFromIDListW(itemIdLists, dirPaths);
 			CoTaskMemFree(itemIdLists);
-			return dirPaths;
+			return found ? FromWide(dirPaths) : Path();
 		}
 
 		return Path();
@@ -103,12 +121,12 @@ namespace hod::inline window
 	{
 		if (FileSystem::GetInstance()->IsDirectory(path))
 		{
-			ShellExecute(NULL, "open", path.GetString().CStr(), NULL, NULL, SW_SHOWDEFAULT);
+			ShellExecuteW(NULL, L"open", path.ToNative().c_str(), NULL, NULL, SW_SHOWDEFAULT);
 		}
 		else if (FileSystem::GetInstance()->IsRegularFile(path))
 		{
-			String param = String::Format("/select,\"%s\"", path.GetString().CStr());
-			ShellExecute(NULL, "open", "explorer.exe", param.CStr(), NULL, SW_SHOWDEFAULT);
+			const std::wstring param = L"/select,\"" + path.ToNative() + L"\"";
+			ShellExecuteW(NULL, L"open", L"explorer.exe", param.c_str(), NULL, SW_SHOWDEFAULT);
 		}
 		else
 		{
@@ -125,6 +143,6 @@ namespace hod::inline window
 	bool ShowYesNoDialog(const std::string_view& title, const std::string_view& description, const std::string_view& /*yesChoice*/,
 	                     [[maybe_unused]] const std::string_view& /*noChoice*/)
 	{
-		return MessageBox(NULL, description.data(), title.data(), MB_YESNO) == IDYES;
+		return MessageBoxW(NULL, ToWide(description).c_str(), ToWide(title).c_str(), MB_YESNO) == IDYES;
 	}
 }

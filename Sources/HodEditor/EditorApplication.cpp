@@ -3,13 +3,12 @@
 #include <HodEngine/Editor/Editor.hpp>
 
 #include <HodEngine/Core/ArgumentParser.hpp>
+#include <HodEngine/Core/FileSystem/FileSystem.hpp>
 #include <HodEngine/Core/FileSystem/Path.hpp>
 #include <HodEngine/Core/Math.hpp>
 #include <HodEngine/Core/Output/OutputService.hpp>
 #include <HodEngine/Core/SystemInfo.hpp>
 #include <HodEngine/GameSystems/Job/BackgroundScheduler.hpp>
-
-#include <filesystem> // todo remove
 
 #include <HodEngine/Application/InitGuard.hpp>
 
@@ -42,14 +41,7 @@ namespace hod
 		if (projectPathArgument != nullptr && projectPathArgument->_values[0] != nullptr)
 		{
 			hod::Path projectPath(projectPathArgument->_values[0]);
-			try
-			{
-				std::filesystem::current_path(projectPath.ParentPath().GetString().CStr());
-			}
-			catch (const std::exception& e)
-			{
-				OUTPUT_ERROR(e.what());
-			}
+			FileSystem::SetWorkingDirectory(projectPath.ParentPath());
 		}
 
 		hod::Editor::CreateInstance();

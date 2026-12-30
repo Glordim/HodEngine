@@ -11,7 +11,6 @@
 
 #include <atomic>
 #include <chrono>
-#include <filesystem>
 #include <functional>
 #include <mutex>
 #include <thread>
@@ -69,7 +68,7 @@ namespace hod
 				ASSERT_TRUE(FileSystem::CreateInstance()->Init());
 			}
 			_directory = FileSystem::GetTemporaryPath() / "HodResourceManagerTests";
-			std::filesystem::remove_all(_directory.GetString().CStr());
+			FileSystem::GetInstance()->RemoveAll(_directory);
 			ASSERT_TRUE(FileSystem::GetInstance()->CreateDirectories(_directory / ResourceVariant::UnlocalizedName));
 
 			TestResource::_loadedCount = 0;
@@ -89,7 +88,7 @@ namespace hod
 				ResourceManager::DestroyInstance();
 			}
 			TestResource::_onInitialize = nullptr;
-			std::filesystem::remove_all(_directory.GetString().CStr());
+			FileSystem::GetInstance()->RemoveAll(_directory);
 			if (_ownsFileSystem)
 			{
 				FileSystem::DestroyInstance();

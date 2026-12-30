@@ -4,6 +4,7 @@
 #include <HodEngine/Core/Document/Document.hpp>
 #include <HodEngine/Core/Document/DocumentReaderJson.hpp>
 #include <HodEngine/Core/FileSystem/FileSystem.hpp>
+#include <HodEngine/Core/FileSystem/StdPath.hpp>
 #include <HodEngine/Core/UID.hpp>
 
 #include <cstdlib>
@@ -1405,8 +1406,7 @@ namespace hod::inline editor
 		{
 			const Path      path = FromGitPath(file);
 			std::error_code error;
-			std::filesystem::permissions(std::filesystem::path(reinterpret_cast<const char8_t*>(path.GetString().CStr())), std::filesystem::perms::owner_write,
-			                             std::filesystem::perm_options::add, error);
+			std::filesystem::permissions(ToStdPath(path), std::filesystem::perms::owner_write, std::filesystem::perm_options::add, error);
 			if (error)
 			{
 				errors.PushBack(fmt::format("Can't make {} writable: {}", path, error.message()).c_str());
