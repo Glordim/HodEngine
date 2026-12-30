@@ -50,7 +50,7 @@ namespace hod::inline editor
 		UIPrefabEditorTab::NamePrefabRootAfterAsset(document, asset.GetName());
 
 		Stream& nodesStream = AddDataBlockStream("Nodes", false, std::to_underlying(Platform::All), std::to_underlying(Config::All), std::to_underlying(ResourceVariant::Language::All));
-		DocumentWriterJson documentWriter;
+		DocumentWriterJson documentWriter(DocumentWriterJson::Style::Compact);
 		if (documentWriter.Write(document, nodesStream) == false)
 		{
 			OUTPUT_ERROR("UIPrefabCooker: unable to write 'Nodes' data block");

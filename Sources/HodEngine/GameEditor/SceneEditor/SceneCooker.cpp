@@ -57,7 +57,7 @@ namespace hod::inline editor
 		AddDependencies(document.GetRootNode(), DependencyKind::Soft); // Its components' references, its instances' overrides
 		
 		Stream& entitiesStream = AddDataBlockStream("Entities", false, std::to_underlying(Platform::All), std::to_underlying(Config::All), std::to_underlying(ResourceVariant::Language::All));
-		DocumentWriterJson documentWriter;
+		DocumentWriterJson documentWriter(DocumentWriterJson::Style::Compact);
 		if (documentWriter.Write(document, entitiesStream) == false)
 		{
 			OUTPUT_ERROR("SceneCooker: unable to write 'Entities' data block");

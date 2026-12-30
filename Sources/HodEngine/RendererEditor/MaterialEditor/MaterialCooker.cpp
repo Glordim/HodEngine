@@ -2,6 +2,7 @@
 #include "HodEngine/Core/Output/OutputService.hpp"
 #include <HodEngine/Core/Document/Document.hpp>
 #include <HodEngine/Core/Document/DocumentReaderJson.hpp>
+#include <HodEngine/Core/Document/DocumentWriterJson.hpp>
 
 #include <cstring>
 #include "HodEngine/RendererEditor/MaterialEditor/MaterialCooker.hpp"
@@ -167,8 +168,9 @@ namespace hod::inline editor
 			}
 			AddDependencies(settingsDocument.GetRootNode(), DependencyKind::Mandatory);
 
-			Stream& settingsStream = AddDataBlockStream("Settings", false, std::to_underlying(Platform::All), std::to_underlying(Config::All), std::to_underlying(ResourceVariant::Language::All));
-			if (settingsStream.Write(settingsData.Data(), settingsData.Size()) != settingsData.Size())
+			Stream&            settingsStream = AddDataBlockStream("Settings", false, std::to_underlying(Platform::All), std::to_underlying(Config::All), std::to_underlying(ResourceVariant::Language::All));
+			DocumentWriterJson documentWriter(DocumentWriterJson::Style::Compact); // Only read by MaterialResource, the asset's own text indented
+			if (documentWriter.Write(settingsDocument, settingsStream) == false)
 			{
 				OUTPUT_ERROR("MaterialCooker: unable to write 'Settings' data block");
 				return false;

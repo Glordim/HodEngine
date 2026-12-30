@@ -141,7 +141,7 @@ namespace hod::inline editor
 			}
 		}
 
-		DocumentWriterJson documentWriter;
+		DocumentWriterJson documentWriter(DocumentWriterJson::Style::Compact);
 		if (documentWriter.Write(cookedDocument, settingsStream) == false)
 		{
 			OUTPUT_ERROR("DataTableCooker: unable to write 'Settings' data block");

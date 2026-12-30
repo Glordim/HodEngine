@@ -14,7 +14,8 @@
 
 namespace hod
 {
-	static const char* expectedJson = "{\"bools\":{\"true\":true,\"false\":false,\"array\":[true,false]},\"integers\":{\"uint8\":{\"min\":0,\"max\":255,\"array\":[0,255]},\"uint16\":{\"min\":0,\"max\":65535,\"array\":[0,65535]},\"uint32\":{\"min\":0,\"max\":4294967295,\"array\":[0,4294967295]},\"uint64\":{\"min\":0,\"max\":18446744073709551615,\"array\":[0,18446744073709551615]},\"int8\":{\"min\":-128,\"max\":127,\"array\":[-128,127]},\"int16\":{\"min\":-32768,\"max\":32767,\"array\":[-32768,32767]},\"int32\":{\"min\":-2147483648,\"max\":2147483647,\"array\":[-2147483648,2147483647]},\"int64\":{\"min\":-9223372036854775808,\"max\":9223372036854775807,\"array\":[-9223372036854775808,9223372036854775807]}},\"floatings\":{\"float32\":{\"min\":1.1754944e-38,\"max\":3.4028235e+38,\"array\":[1.1754944e-38,3.4028235e+38]},\"float64\":{\"min\":2.2250738585072014e-308,\"max\":1.7976931348623157e+308,\"array\":[2.2250738585072014e-308,1.7976931348623157e+308]}},\"strings\":{\"basic\":\"Hello World\",\"escaped\":\"a\\tb\\nc\\bd\\\"e\\rf\\fg\\\\h\",\"array\":[\"Item 0\",\"Item 1\"]},\"objects\":{\"toto\":{},\"tata\":{},\"array\":[{\"toto\":{},\"tata\":{}},{\"toto\":{},\"tata\":{}}]}}";
+	// FillDocument's document as compact JSON: what DocumentWriterJson writes with Style::Compact
+	static const char* compactJson = "{\"bools\":{\"true\":true,\"false\":false,\"array\":[true,false]},\"integers\":{\"uint8\":{\"min\":0,\"max\":255,\"array\":[0,255]},\"uint16\":{\"min\":0,\"max\":65535,\"array\":[0,65535]},\"uint32\":{\"min\":0,\"max\":4294967295,\"array\":[0,4294967295]},\"uint64\":{\"min\":0,\"max\":18446744073709551615,\"array\":[0,18446744073709551615]},\"int8\":{\"min\":-128,\"max\":127,\"array\":[-128,127]},\"int16\":{\"min\":-32768,\"max\":32767,\"array\":[-32768,32767]},\"int32\":{\"min\":-2147483648,\"max\":2147483647,\"array\":[-2147483648,2147483647]},\"int64\":{\"min\":-9223372036854775808,\"max\":9223372036854775807,\"array\":[-9223372036854775808,9223372036854775807]}},\"floatings\":{\"float32\":{\"min\":1.1754944e-38,\"max\":3.4028235e+38,\"array\":[1.1754944e-38,3.4028235e+38]},\"float64\":{\"min\":2.2250738585072014e-308,\"max\":1.7976931348623157e+308,\"array\":[2.2250738585072014e-308,1.7976931348623157e+308]}},\"strings\":{\"basic\":\"Hello World\",\"escaped\":\"a\\tb\\nc\\bd\\\"e\\rf\\fg\\\\h\",\"array\":[\"Item 0\",\"Item 1\"]},\"objects\":{\"toto\":{},\"tata\":{},\"array\":[{\"toto\":{},\"tata\":{}},{\"toto\":{},\"tata\":{}}]}}";
 
 	void FillDocument(Document& document)
 	{
@@ -541,11 +542,45 @@ namespace hod
 
 		MemoryStream output;
 
-		DocumentWriterJson writer;
+		DocumentWriterJson writer(DocumentWriterJson::Style::Compact);
 		EXPECT_TRUE(writer.Write(document, output));
 
-		EXPECT_EQ(output.GetSize(), strlen(expectedJson));
-		EXPECT_EQ(memcmp(output.GetBuffer(), expectedJson, output.GetSize()), 0);
+		EXPECT_EQ(output.GetSize(), strlen(compactJson));
+		EXPECT_EQ(memcmp(output.GetBuffer(), compactJson, output.GetSize()), 0);
+	}
+
+	// A line per value, a tab per level, a space after the names; nothing inside what is empty
+	TEST(Document, JsonWriterIndented)
+	{
+		Document      document;
+		DocumentNode& root = document.GetRootNode();
+		root.AddChild("name").SetString("Hod");
+		root.AddChild("emptyObject");
+		root.AddChild("emptyArray").SetType(DocumentNode::Type::Array);
+		DocumentNode& arrayNode = root.AddChild("array");
+		arrayNode.AddChild("").SetUInt32(1);
+		arrayNode.AddChild("").AddChild("flag").SetBool(true);
+		root.AddChild("object").AddChild("value").SetInt32(-2);
+
+		String             output;
+		DocumentWriterJson writer; // Indented by default
+		EXPECT_TRUE(writer.Write(document, output));
+
+		const char* expected = "{\n"
+							   "\t\"name\": \"Hod\",\n"
+							   "\t\"emptyObject\": {},\n"
+							   "\t\"emptyArray\": [],\n"
+							   "\t\"array\": [\n"
+							   "\t\t1,\n"
+							   "\t\t{\n"
+							   "\t\t\t\"flag\": true\n"
+							   "\t\t}\n"
+							   "\t],\n"
+							   "\t\"object\": {\n"
+							   "\t\t\"value\": -2\n"
+							   "\t}\n"
+							   "}";
+		EXPECT_STREQ(output.CStr(), expected);
 	}
 
 	// JSON has no infinity: written as 1e999, read back as one. The largest finite values stay finite.
@@ -580,7 +615,7 @@ namespace hod
 	{
 		Document document;
 		DocumentReaderJson reader;
-		EXPECT_TRUE(reader.Read(document, expectedJson, sizeof(expectedJson)));
+		EXPECT_TRUE(reader.Read(document, compactJson, static_cast<uint32_t>(strlen(compactJson))));
 
 		VerifyDocument(document);
 	}

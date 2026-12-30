@@ -8,11 +8,19 @@ namespace hod::inline core
 {
 	class Stream;
 
-	/// @brief
+	/// @brief Writes a document as JSON
 	class HOD_CORE_API DocumentWriterJson : public DocumentWriter
 	{
 	public:
-		DocumentWriterJson() = default;
+		/// @brief How the text is laid out, the values the same
+		enum class Style : uint8_t
+		{
+			Indented, ///< A line per value, a tab per level: what a person reads or compares (the assets, the settings)
+			Compact,  ///< Nothing between the values: what only a program reads again (the cooked resources, the undo snapshots)
+		};
+
+	public:
+		explicit DocumentWriterJson(Style style = Style::Indented);
 		DocumentWriterJson(const DocumentWriterJson&) = delete;
 		DocumentWriterJson(DocumentWriterJson&&) = delete;
 		~DocumentWriterJson() override = default;
@@ -27,7 +35,7 @@ namespace hod::inline core
 		bool WriteNode(const DocumentNode& node, Stream& stream);
 
 	private:
-		bool     _pretty = true;
+		Style    _style;
 		uint32_t _indentation = 0;
 	};
 }

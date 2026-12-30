@@ -44,6 +44,11 @@ namespace hod::inline core
 		}
 	}
 
+	DocumentWriterJson::DocumentWriterJson(Style style)
+	: _style(style)
+	{
+	}
+
 	bool DocumentWriterJson::WriteDocument(Document& document, Stream& stream)
 	{
 		return WriteNode(document.GetRootNode(), stream);
@@ -51,7 +56,7 @@ namespace hod::inline core
 
 	bool DocumentWriterJson::WriteNode(const DocumentNode& node, Stream& stream)
 	{
-		if (_pretty == true)
+		if (_style == Style::Indented)
 		{
 			for (uint32_t i = 0; i < _indentation; ++i)
 			{
@@ -66,7 +71,7 @@ namespace hod::inline core
 			stream.Write(name.CStr(), name.Size());
 			stream.Write("\":", 2);
 
-			if (_pretty == true)
+			if (_style == Style::Indented)
 			{
 				stream.Write(" ", 1);
 			}
@@ -84,7 +89,7 @@ namespace hod::inline core
 				else
 				{
 					stream.Write("{", 1);
-					if (_pretty == true)
+					if (_style == Style::Indented)
 					{
 						++_indentation;
 						stream.Write("\n", 1);
@@ -96,13 +101,13 @@ namespace hod::inline core
 						if (child != nullptr)
 						{
 							stream.Write(",", 1);
-							if (_pretty == true)
+							if (_style == Style::Indented)
 							{
 								stream.Write("\n", 1);
 							}
 						}
 					}
-					if (_pretty == true)
+					if (_style == Style::Indented)
 					{
 						--_indentation;
 						stream.Write("\n", 1);
@@ -126,7 +131,7 @@ namespace hod::inline core
 				else
 				{
 					stream.Write("[", 1);
-					if (_pretty == true)
+					if (_style == Style::Indented)
 					{
 						++_indentation;
 						stream.Write("\n", 1);
@@ -138,13 +143,13 @@ namespace hod::inline core
 						if (child != nullptr)
 						{
 							stream.Write(",", 1);
-							if (_pretty == true)
+							if (_style == Style::Indented)
 							{
 								stream.Write("\n", 1);
 							}
 						}
 					}
-					if (_pretty == true)
+					if (_style == Style::Indented)
 					{
 						--_indentation;
 						stream.Write("\n", 1);

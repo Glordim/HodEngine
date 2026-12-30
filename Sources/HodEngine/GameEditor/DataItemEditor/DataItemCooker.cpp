@@ -8,6 +8,7 @@
 #include "HodEngine/GameSystems/Resource/ResourceVariant.hpp"
 #include "HodEngine/Core/Document/Document.hpp"
 #include "HodEngine/Core/Document/DocumentReaderJson.hpp"
+#include "HodEngine/Core/Document/DocumentWriterJson.hpp"
 #include "HodEngine/Core/Serialization/Serializer.hpp"
 #include "HodEngine/Game/DataStruct/DataStruct.hpp"
 #include "HodEngine/Game/DataStruct/DataStructFactory.hpp"
@@ -68,8 +69,10 @@ namespace hod::inline editor
 			AddDependencies(document.GetRootNode(), DependencyKind::Soft);
 		}
 
-		Stream& settingsStream = AddDataBlockStream("Settings", false, std::to_underlying(Platform::All), std::to_underlying(Config::All), std::to_underlying(ResourceVariant::Language::All));
-		if (settingsStream.Write(settingsData.Data(), settingsData.Size()) != settingsData.Size())
+		Stream& settingsStream =
+			AddDataBlockStream("Settings", false, std::to_underlying(Platform::All), std::to_underlying(Config::All), std::to_underlying(ResourceVariant::Language::All));
+		DocumentWriterJson documentWriter(DocumentWriterJson::Style::Compact); // Only read by DataItemResource, the asset's own text indented
+		if (documentWriter.Write(document, settingsStream) == false)
 		{
 			OUTPUT_ERROR("DataItemCooker: unable to write 'Settings' data block");
 			return false;

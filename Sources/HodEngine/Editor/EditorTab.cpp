@@ -710,7 +710,7 @@ namespace hod::inline editor
 		/// @brief The state document holds, as an undo step keeps it
 		bool WriteUndoState(Document& document, String& outState)
 		{
-			DocumentWriterJson documentWriter;
+			DocumentWriterJson documentWriter(DocumentWriterJson::Style::Compact);
 			return documentWriter.Write(document, outState);
 		}
 	}

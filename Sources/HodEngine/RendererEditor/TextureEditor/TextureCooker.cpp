@@ -98,7 +98,7 @@ namespace hod::inline editor
 
 			Document debugDocument;
 			debugDocument.GetRootNode().AddChild("Name").SetValue(asset.GetName());
-			DocumentWriterJson documentWriter;
+			DocumentWriterJson documentWriter(DocumentWriterJson::Style::Compact);
 			documentWriter.Write(debugDocument, outDebugStream);
 		}
 
