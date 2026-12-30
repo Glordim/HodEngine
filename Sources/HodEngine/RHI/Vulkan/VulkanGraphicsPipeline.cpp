@@ -207,17 +207,23 @@ namespace hod::inline rhi
 				vertexBindingDescription.stride = 0;
 			}
 
-			vertexAttributeDecriptions.Resize(vertexInputCount);
+			vertexAttributeDecriptions.Clear();
+			vertexAttributeDecriptions.Reserve(vertexInputCount);
 
 			for (uint32_t i = 0; i < vertexInputCount; ++i)
 			{
 				uint32_t binding = vertexInputs[i]._binding;
 
-				VkVertexInputAttributeDescription& vertexAttributeDescription = vertexAttributeDecriptions[i];
-				vertexAttributeDescription.binding = binding;
-				vertexAttributeDescription.location = i;
-				vertexAttributeDescription.format = FormatToVkFormat[vertexInputs[i]._format];
-				vertexAttributeDescription.offset = strides[binding];
+				// Only the attributes the vertex shader reads (one declared but never read is removed by its compiler): Vulkan warns about the
+				// others. Each still takes its place in its buffer, the offsets and stride the same
+				if (static_cast<VulkanShader*>(vertexShader)->ReadsInputLocation(i))
+				{
+					VkVertexInputAttributeDescription& vertexAttributeDescription = vertexAttributeDecriptions.EmplaceBack();
+					vertexAttributeDescription.binding = binding;
+					vertexAttributeDescription.location = i;
+					vertexAttributeDescription.format = FormatToVkFormat[vertexInputs[i]._format];
+					vertexAttributeDescription.offset = strides[binding];
+				}
 
 				VkVertexInputBindingDescription& vertexBindingDescription = vertexBindingDescriptions[binding];
 				vertexBindingDescription.binding = binding;
