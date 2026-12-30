@@ -52,6 +52,32 @@ namespace hod::inline editor
 		{
 			return dirPath / variant / (uid.ToString() + ".res").CStr();
 		}
+
+		/// @brief What it holds removed, the folder kept (an explorer may show it); nothing to do without it. Through std::filesystem, its path read
+		/// as UTF-8: what it holds may have any name (an executable named as the game)
+		/// @return false (with an error) if something can't be removed: a file in use, the game launched from there
+		bool EmptyDirectory(const Path& directory)
+		{
+			const std::filesystem::path path(reinterpret_cast<const char8_t*>(directory.GetString().CStr()));
+			std::error_code             error;
+			if (std::filesystem::exists(path, error) == false)
+			{
+				return true;
+			}
+			for (std::filesystem::directory_iterator entry(path, error); error.value() == 0 && entry != std::filesystem::directory_iterator(); entry.increment(error))
+			{
+				if (std::filesystem::remove_all(entry->path(), error) == static_cast<std::uintmax_t>(-1))
+				{
+					break;
+				}
+			}
+			if (error.value() != 0)
+			{
+				OUTPUT_ERROR("Build error : can't empty {}: {} (the game launched from there?)", directory, error.message());
+				return false;
+			}
+			return true;
+		}
 	}
 
 	/// @brief
@@ -189,7 +215,21 @@ namespace hod::inline editor
 	/// @return
 	bool ApplicationBuild::RunMainThreadSteps()
 	{
-		return RunStep(_checkStep, [this]() { return CheckStartupScene(); });
+		auto check = [this]()
+		{
+			// Every refusal seen at once. ProductSettings registered by the Project
+			bool succeeded = CheckStartupScene();
+			if (const ProductSettings* productSettings = ProductSettings::Get(); productSettings != nullptr)
+			{
+				for (const String& error : CheckProductSettings(*productSettings, _platform))
+				{
+					OUTPUT_ERROR("Build error : {}", error);
+					succeeded = false;
+				}
+			}
+			return succeeded;
+		};
+		return RunStep(_checkStep, check);
 	}
 
 	/// @brief
@@ -227,9 +267,14 @@ namespace hod::inline editor
 
 		if (_platform != Platform::Android)
 		{
-			// What is delivered, then what is kept aside (nothing but in Shipping, see HodEngineConfig.cmake)
-			auto install = [&]()
-			{ return CMakeHelper::Install(intermediateDir, config, "Runtime") && CMakeHelper::Install(intermediateDir, config, "Symbols", GetSymbolsDirPath(_platform, _config)); };
+			// What is delivered, then what is kept aside (nothing but in Shipping, see HodEngineConfig.cmake); what a previous build installed removed
+			// first: an executable renamed since would stay next to the new one (Datas made again after)
+			const Path symbolsDir = GetSymbolsDirPath(_platform, _config);
+			auto       install = [&]()
+			{
+				return EmptyDirectory(buildDir) && EmptyDirectory(symbolsDir) && CMakeHelper::Install(intermediateDir, config, "Runtime") &&
+				       CMakeHelper::Install(intermediateDir, config, "Symbols", symbolsDir);
+			};
 			if (RunStep(_configureStep, [&]() { return CMakeHelper::Configure(projectDir, intermediateDir, buildDir, CMakeHelper::Target::Application, config); }) == false ||
 			    RunStep(_buildStep, [&]() { return CMakeHelper::Build(intermediateDir, config); }) == false || RunStep(_installStep, install) == false)
 			{
@@ -246,6 +291,28 @@ namespace hod::inline editor
 		{
 			RunStep(_androidStudioProjectStep, [&]() { return MakeAndroidStudioProject(buildDir); });
 		}
+	}
+
+	/// @brief
+	/// @param settings
+	/// @param platform
+	/// @return
+	Vector<String> ApplicationBuild::CheckProductSettings(const ProductSettings& settings, Platform platform)
+	{
+		Vector<String> errors;
+		if (settings._name.Empty())
+		{
+			errors.PushBack("the game has no name: set one in Edit > Project Settings (ProductSettings)");
+		}
+		// Android has no executable: its library is the one its activity loads (lib<Project>.so), never seen by the players
+		const bool hasExecutable = platform != Platform::Android;
+		if (hasExecutable && settings.GetExecutableName().Empty() && (settings._name.Empty() == false || settings._executableName.Empty() == false))
+		{
+			const String& source = settings._executableName.Empty() ? settings._name : settings._executableName;
+			errors.PushBack(
+				fmt::format("the game's executable has no name once \"{}\" made a file name: set Executable Name in Edit > Project Settings (ProductSettings)", source).c_str());
+		}
+		return errors;
 	}
 
 	/// @brief

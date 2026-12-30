@@ -6,6 +6,9 @@
 
 #include <HodEngine/Core/Reflection/Traits/ReflectionTraitDescription.hpp>
 
+#include <cctype>
+#include <cstring>
+
 namespace hod::inline editor
 {
 	DESCRIBE_REFLECTED_CLASS(ProductVersion)
@@ -17,8 +20,11 @@ namespace hod::inline editor
 
 	DESCRIBE_REFLECTED_CLASS(ProductSettings)
 	{
-		HOD_PROPERTY(_name)->AddTrait<ReflectionTraitDescription>("The game's name as the players read it: the title of its window, its label on Android. A build "
-		                                                          "is refused without one");
+		HOD_PROPERTY(_name)->AddTrait<ReflectionTraitDescription>("The game's name as the players read it: the title of its window, the name of its executable "
+		                                                          "(unless Executable Name gives one), its label on Android. A build is refused without one");
+		HOD_PROPERTY(_executableName)
+			->AddTrait<ReflectionTraitDescription>("The file name of its executable, without extension (Windows, Linux, macOS). Empty: its name, without the "
+			                                       "characters a file name can't have");
 		HOD_PROPERTY(_identifier)
 			->AddTrait<ReflectionTraitDescription>("What the systems know the game by, a reverse domain name (com.studio.game): its applicationId on Android, its "
 			                                       "app id on Linux. An Android build is refused without one");
@@ -48,5 +54,66 @@ namespace hod::inline editor
 		identity._minorVersion = _version._minor;
 		identity._patchVersion = _version._patch;
 		identity._buildNumber = _buildNumber;
+	}
+
+	/// @brief
+	/// @return
+	String ProductSettings::GetExecutableName() const
+	{
+		return MakeFileName(_executableName.Empty() ? _name : _executableName);
+	}
+
+	/// @brief
+	/// @param name
+	/// @return
+	String ProductSettings::MakeFileName(const String& name)
+	{
+		String fileName;
+		fileName.Reserve(name.Length());
+		for (char character : name)
+		{
+			const unsigned char byte = static_cast<unsigned char>(character);
+			if (byte < 0x20 || byte == 0x7F || std::strchr("<>:\"/\\|?*", character) != nullptr)
+			{
+				continue;
+			}
+			fileName.PushBack(character); // The bytes of UTF-8 kept: accents are valid
+		}
+
+		uint32_t begin = 0;
+		uint32_t end = fileName.Length();
+		while (begin < end && (fileName[begin] == ' ' || fileName[begin] == '.'))
+		{
+			++begin;
+		}
+		while (end > begin && (fileName[end - 1] == ' ' || fileName[end - 1] == '.'))
+		{
+			--end;
+		}
+		fileName = fileName.SubStr(begin, end - begin);
+
+		// Windows takes a device for these names, whatever follows their first dot: "Con.exe" is the console
+		const uint32_t stemEnd = fileName.Find('.');
+		const String   stem = fileName.SubStr(0, stemEnd == String::Npos ? fileName.Length() : stemEnd);
+		const char*    deviceNames[] = {"CON",  "PRN",  "AUX",  "NUL",  "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7",
+		                                "COM8", "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"};
+		for (const char* deviceName : deviceNames)
+		{
+			if (stem.Length() != std::strlen(deviceName))
+			{
+				continue;
+			}
+			bool same = true;
+			for (uint32_t index = 0; index < stem.Length(); ++index)
+			{
+				same &= std::toupper(static_cast<unsigned char>(stem[index])) == deviceName[index];
+			}
+			if (same)
+			{
+				fileName.Insert(stem.Length(), 1, '_');
+				break;
+			}
+		}
+		return fileName;
 	}
 }

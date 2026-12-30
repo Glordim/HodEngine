@@ -285,9 +285,10 @@ function(hod_add_engine_modules_entry_points target)
 	target_sources(${target} PRIVATE "${source}")
 endfunction()
 
-# The game's identity (ProductIdentity) graved in target, its executable, never read from a file (see Application::InitGameSystems):
-# Cache/Generated/ProductSettings.cmake, written by the editor from the project's ProductSettings (Project::GenerateProductSettings), made
-# ProductIdentity.generated.cpp. Configured again when it changes (an included file)
+# The game's identity (ProductIdentity) graved in target, its executable, never read from a file (see Application::InitGameSystems), and its
+# executable named as the game (OUTPUT_NAME: its symbols too): Cache/Generated/ProductSettings.cmake, written by the editor from the project's
+# ProductSettings (Project::GenerateProductSettings, the executable's name made a valid file name there), made ProductIdentity.generated.cpp.
+# Configured again when it changes (an included file)
 function(hod_add_product_identity target)
 	set(productSettingsPath "${CMAKE_SOURCE_DIR}/Cache/Generated/ProductSettings.cmake")
 	if(NOT EXISTS "${productSettingsPath}")
@@ -304,15 +305,24 @@ function(hod_add_product_identity target)
 	set(source "${CMAKE_CURRENT_BINARY_DIR}/ProductIdentity.generated.cpp")
 	configure_file("${_HOD_CONFIG_DIR}/HodProductIdentity.cpp.in" "${source}" @ONLY)
 	target_sources(${target} PRIVATE "${source}")
+
+	# Not on Android: its library is the one its activity loads (lib<target>.so, see AndroidManifest.xml), never seen by the players
+	if(NOT ANDROID)
+		if(HOD_PRODUCT_EXECUTABLE_NAME STREQUAL "")
+			message(FATAL_ERROR "The game's executable has no name: set its name, or its Executable Name, in Edit > Project Settings (ProductSettings)")
+		endif()
+		set_target_properties(${target} PROPERTIES OUTPUT_NAME "${HOD_PRODUCT_EXECUTABLE_NAME}")
+	endif()
 endfunction()
 
 # The project's runtime module, from Code/<name>/CMakeLists.txt (written once by the editor, the project's afterwards, see
 # Project::GenerateProjectCMakeLists): the C++ of the folder (platform files and folders as the engine's, see CollectSourceFiles), the
 # engine and the runtime modules of the plugins the project enables linked (Cache/Generated/HodModules.txt, written by the editor), its
-# export macro <NAME>_EXPORT. A library loaded by the editor (and on Android), the game's executable in an application build: the runtime
-# modules started in their order, its own last; on Windows a window's program, not a console's, in every config, its symbols next to it in
-# Debug and Development, aside in Shipping (the Symbols component). ImGui in every config but Shipping: the project's code using it under
-# #if !defined(HOD_SHIPPING). What else it needs is added after the call, with the keyword signature (target_link_libraries(<name> PRIVATE ...))
+# export macro <NAME>_EXPORT. A library loaded by the editor (and on Android), the game's executable in an application build (named as the
+# game, see hod_add_product_identity): the runtime modules started in their order, its own last; on Windows a window's program, not a
+# console's, in every config, its symbols next to it in Debug and Development, aside in Shipping (the Symbols component). ImGui in every
+# config but Shipping: the project's code using it under #if !defined(HOD_SHIPPING). What else it needs is added after the call, with the
+# keyword signature (target_link_libraries(<name> PRIVATE ...))
 function(hod_add_project_runtime_module name)
 	CollectSourceFiles("${CMAKE_CURRENT_SOURCE_DIR}" sources includes)
 	assign_source_group(${sources} ${includes}) # For VS

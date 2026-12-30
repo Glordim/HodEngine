@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <HodEngine/Core/FileSystem/FileSystem.hpp>
+#include <HodEngine/Editor/Build/ApplicationBuild.hpp>
 #include <HodEngine/Editor/ProductSettings.hpp>
 #include <HodEngine/GameSystems/ProductIdentity.hpp>
 #include <HodEngine/GameSystems/ProjectSettings/ProjectSettingsManager.hpp>
@@ -9,6 +10,52 @@
 
 namespace hod
 {
+	TEST(ProductSettings, ExecutableNameFromItsName)
+	{
+		ProductSettings settings;
+		settings._name = "Circle: The Game?";
+		EXPECT_EQ(settings.GetExecutableName(), "Circle The Game"); // Spaces kept, what a file name can't have removed
+
+		settings._executableName = "circle/run";
+		EXPECT_EQ(settings.GetExecutableName(), "circlerun"); // The override, made a file name too
+	}
+
+	TEST(ProductSettings, MakeFileName)
+	{
+		// No space nor dot at its ends, no control character, UTF-8 kept
+		EXPECT_EQ(ProductSettings::MakeFileName("  ..Game.. "), "Game");
+		EXPECT_EQ(ProductSettings::MakeFileName("Game\tOne"), "GameOne");
+		EXPECT_EQ(ProductSettings::MakeFileName("Jeu d'\xC3\xA9t\xC3\xA9"), "Jeu d'\xC3\xA9t\xC3\xA9");
+		EXPECT_EQ(ProductSettings::MakeFileName("???"), ""); // Nothing left
+
+		// A device of Windows, whatever follows its first dot
+		EXPECT_EQ(ProductSettings::MakeFileName("Con"), "Con_");
+		EXPECT_EQ(ProductSettings::MakeFileName("nul.v2"), "nul_.v2");
+		EXPECT_EQ(ProductSettings::MakeFileName("Console"), "Console");
+		EXPECT_EQ(ProductSettings::MakeFileName("COM10"), "COM10");
+	}
+
+	TEST(ProductSettings, CheckedByTheBuild)
+	{
+		ProductSettings settings;
+		EXPECT_EQ(ApplicationBuild::CheckProductSettings(settings, Platform::Windows).Size(), 1u); // No name, its executable's not refused again
+		EXPECT_EQ(ApplicationBuild::CheckProductSettings(settings, Platform::Android).Size(), 1u);
+
+		settings._name = "???";
+		EXPECT_EQ(ApplicationBuild::CheckProductSettings(settings, Platform::Windows).Size(), 1u); // Nothing left of it for its executable
+		EXPECT_TRUE(ApplicationBuild::CheckProductSettings(settings, Platform::Android).Empty());  // No executable there
+
+		settings._executableName = "circle";
+		EXPECT_TRUE(ApplicationBuild::CheckProductSettings(settings, Platform::Windows).Empty());
+
+		settings._name = "";
+		EXPECT_EQ(ApplicationBuild::CheckProductSettings(settings, Platform::Windows).Size(), 1u); // A name still needed: its window's title
+
+		settings._name = "Circle";
+		settings._executableName = "?";
+		EXPECT_EQ(ApplicationBuild::CheckProductSettings(settings, Platform::Linux).Size(), 1u); // The override made a file name too
+	}
+
 	TEST(ProductSettings, FillIdentity)
 	{
 		const bool ownsIdentity = ProductIdentity::GetInstance() == nullptr;

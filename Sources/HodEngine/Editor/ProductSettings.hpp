@@ -27,10 +27,10 @@ namespace hod::inline editor
 	};
 
 	/// @brief The game's identity as its project holds it (project settings of the editor's, registered by the Project, edited in Edit > Project
-	/// Settings): what the players see of it (its window's title, Android's label), what the systems know it by (Wayland's app id, Android's
-	/// applicationId, Vulkan's application), its version. The running program knows it as its ProductIdentity: an application's graved in its
-	/// executable by its build (Project::GenerateProductSettings, hod_add_product_identity), the file of these settings not delivered; in the editor
-	/// the project's, given by FillIdentity. Its build reads it too (its version resource, Android's ids)
+	/// Settings): what the players see of it (its window's title, its executable's name, Android's label), what the systems know it by (Wayland's
+	/// app id, Android's applicationId, Vulkan's application), its version. The running program knows it as its ProductIdentity: an application's
+	/// graved in its executable by its build (Project::GenerateProductSettings, hod_add_product_identity), the file of these settings not delivered;
+	/// in the editor the project's, given by FillIdentity. Its build reads it too (its executable's name, its version resource, Android's ids)
 	class HOD_EDITOR_API ProductSettings : public ProjectSettings
 	{
 		REFLECTED_CLASS(ProductSettings, ProjectSettings)
@@ -42,10 +42,19 @@ namespace hod::inline editor
 		/// @brief What the running program knows of it (see ProductIdentity): the game run in the editor knows the project's identity
 		void FillIdentity(ProductIdentity& identity) const;
 
+		/// @brief The file name of its executable, without extension: _executableName, otherwise its name made one (see MakeFileName); empty when
+		/// there is nothing left. Its build's (hod_add_product_identity): the name of the one running is the system's, the file may have been renamed
+		String GetExecutableName() const;
+		/// @brief name made a valid file name on every platform: the characters a system refuses removed (<>:"/\|?* and the control ones), no space
+		/// nor dot at its ends (Windows refuses them at its end, a dot first hides it elsewhere), a device name of Windows (CON, NUL, COM1...)
+		/// followed by '_'; the others kept, spaces and accents included
+		static String MakeFileName(const String& name);
+
 	public:
-		String         _name;       // As the players read it
-		String         _identifier; // Reverse domain: com.studio.game
-		String         _company;    // Optional
+		String         _name;           // As the players read it
+		String         _executableName; // Empty: from _name (see GetExecutableName). Its build's only, not in ProductIdentity
+		String         _identifier;     // Reverse domain: com.studio.game
+		String         _company;        // Optional
 		ProductVersion _version;
 		uint32_t       _buildNumber = 1; // Grows at each build delivered: Android's versionCode (at least 1), the 4th number of Windows' version
 	};

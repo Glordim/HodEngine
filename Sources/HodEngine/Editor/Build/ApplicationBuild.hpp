@@ -14,14 +14,17 @@
 
 namespace hod::inline editor
 {
+	class ProductSettings;
+
 	/// @brief The project built into an application for one platform in one config (Development, Shipping: the build config of the engine installed
 	/// it is built against, see CMake/BuildConfigs.cmake, and the one its resources are cooked in), in Build/<Platform>/<Config> (see GetDirPath), as a
-	/// BuildJob: its startup scene checked (on the main thread: the asset database), its CMakeLists generated, the assets reachable from its project
-	/// settings cooked for the platform in its config (those up to date kept: the editor's own for its platform in Development, the same folder),
-	/// configured in its config against the installed engine (see CMakeHelper::Configure) in Cache/Build/<platform>-<Config>, built, installed (what
-	/// is delivered, the Runtime component: its executable, its runtime files, its symbols in Development; then what is kept aside, the Symbols
-	/// component, in GetSymbolsDirPath: Shipping's), its data made (Datas: the resources cooked, the project settings); for Android, its data made
-	/// then an Android Studio project, built by Android Studio. By Editor::Build
+	/// BuildJob: its startup scene and its identity checked (on the main thread: the asset database, see CheckProductSettings), its CMakeLists
+	/// generated, the assets reachable from its project settings cooked for the platform in its config (those up to date kept: the editor's own for
+	/// its platform in Development, the same folder), configured in its config against the installed engine (see CMakeHelper::Configure) in
+	/// Cache/Build/<platform>-<Config>, built, installed in its folders emptied first (what is delivered, the Runtime component: its executable,
+	/// named as the game, its runtime files, its symbols in Development; then what is kept aside, the Symbols component, in GetSymbolsDirPath:
+	/// Shipping's), its data made (Datas: the resources cooked, the project settings); for Android, its data made then an Android Studio project,
+	/// built by Android Studio. By Editor::Build
 	class HOD_EDITOR_API ApplicationBuild : public BuildJob
 	{
 	public:
@@ -54,6 +57,11 @@ namespace hod::inline editor
 		/// among them. An asset only loaded by the code (by a UID of its own) isn't reached: not in the build
 		/// @return false (with an error) if a file can't be read
 		static bool CollectSettingsReferences(const Path& projectSettingsDirPath, Vector<DependencyLink>& roots);
+
+		/// @brief What the build for platform needs of the game's identity (see ProductSettings), refused before anything is done: a name; its
+		/// executable's, once made a file name, on the platforms with one (not Android: its library is the one its activity loads)
+		/// @return Each refusal as the users read it, where to change it; empty if it can be built
+		static Vector<String> CheckProductSettings(const ProductSettings& settings, Platform platform);
 
 	protected:
 		bool RunMainThreadSteps() override;
