@@ -6,11 +6,13 @@
 #include <HodEngine/Core/Module.hpp>
 #include "HodEngine/Core/Document/DocumentReaderJson.hpp"
 #include "HodEngine/Core/Document/DocumentWriterJson.hpp"
+#include "HodEngine/GameSystems/ProductIdentity.hpp"
 #include "HodEngine/GameSystems/ProjectSettings/ProjectSettingsManager.hpp"
 #include "HodEngine/Core/Serialization/Serializer.hpp"
 #include "HodEngine/Core/Reflection/Properties/ReflectionPropertyArray.hpp"
 #include "HodEngine/Editor/Asset.hpp"
 #include "HodEngine/Editor/AssetDatabase.hpp"
+#include "HodEngine/Editor/ProductSettings.hpp"
 #include "HodEngine/GameSystems/Resource/ResourceContainer.hpp"
 #include "HodEngine/GameSystems/Resource/ResourceManager.hpp"
 
@@ -53,9 +55,23 @@ namespace hod::inline editor
 		HOD_PROPERTY(_disabledPlugins);
 	}
 
-	_SingletonConstructor(Project) {}
+	/// @brief The game's identity registered before a project is read: settings of the editor's (see ProductSettings)
+	_SingletonConstructor(Project)
+	{
+		if (ProjectSettingsManager* projectSettingsManager = ProjectSettingsManager::GetInstance(); projectSettingsManager != nullptr)
+		{
+			projectSettingsManager->Register<ProductSettings>();
+		}
+	}
 
-	Project::~Project() = default; // Its plugin's modules are the editor's (see Editor::UnloadProjectPlugin)
+	/// @brief Its plugin's modules are the editor's (see Editor::UnloadProjectPlugin)
+	Project::~Project()
+	{
+		if (ProjectSettingsManager* projectSettingsManager = ProjectSettingsManager::GetInstance(); projectSettingsManager != nullptr)
+		{
+			projectSettingsManager->Unregister<ProductSettings>();
+		}
+	}
 
 	/// @brief
 	/// @param directory
@@ -80,6 +96,14 @@ namespace hod::inline editor
 		_disabledPlugins = createInfo._disabledPlugins;
 
 		if (CreateMinimalSourceForModule(directory) == false)
+		{
+			return false;
+		}
+
+		// The game's identity starts with its name: a build is refused without one (see ProductSettings)
+		ProductSettings productSettings;
+		productSettings._name = _name;
+		if (ProjectSettingsManager::Save(directory / "ProjectSettings", productSettings) == false)
 		{
 			return false;
 		}
@@ -410,7 +434,9 @@ namespace hod::inline editor
 			return false;
 		}
 		ResolvePlugins();
-		GenerateCMakePresets(); // The engine's paths for the IDEs follow the editor opening the project (not needed by the editor itself)
+		GenerateCMakePresets();    // The engine's paths for the IDEs follow the editor opening the project (not needed by the editor itself)
+		UpdateProductIdentity();   // Its identity for the game run in the editor, the project settings read (see Load)
+		GenerateProductSettings(); // And for its build
 		return true;
 	}
 
@@ -614,7 +640,16 @@ namespace hod::inline editor
 			OUTPUT_ERROR("Can't save {}: {}", path, error);
 			return false;
 		}
-		return projectSettingsManager.Save(settings);
+		if (projectSettingsManager.Save(settings) == false)
+		{
+			return false;
+		}
+		if (settings.GetReflectionDescriptorV().GetType() == ProductSettings::GetReflectionDescriptor().GetType())
+		{
+			UpdateProductIdentity();          // What the game run in the editor knows
+			return GenerateProductSettings(); // What its build graves in its executable
+		}
+		return true;
 	}
 
 	/// @brief
@@ -869,6 +904,65 @@ namespace hod::inline editor
 			OUTPUT_ERROR("Failed to generate the CMake presets of the project");
 		}
 		return result;
+	}
+
+	/// @brief
+	void Project::UpdateProductIdentity() const
+	{
+		const ProductSettings* productSettings = ProductSettings::Get();
+		if (productSettings != nullptr && ProductIdentity::GetInstance() != nullptr)
+		{
+			productSettings->FillIdentity(*ProductIdentity::GetInstance());
+		}
+	}
+
+	/// @brief
+	/// @return
+	bool Project::GenerateProductSettings() const
+	{
+		const ProductSettings* productSettings = ProductSettings::Get();
+		if (productSettings == nullptr)
+		{
+			return false;
+		}
+
+		// A CMake bracket argument, its content taken as it is: [=[...]=], as many '=' as needed for it not to contain its end
+		auto bracket = [](const String& value)
+		{
+			const std::string text(value.CStr(), value.Length());
+			std::string       equals;
+			while ((text + "]" + equals + "]").find("]" + equals + "]") != text.size())
+			{
+				equals += '=';
+			}
+			return "[" + equals + "[" + text + "]" + equals + "]";
+		};
+		std::string  content = fmt::format("# Written by the editor from ProjectSettings/ProductSettings.json (Project::GenerateProductSettings), don't edit: the game's\n"
+		                                   "# identity, graved in its executable by its build (hod_add_product_identity)\n"
+		                                   "set(HOD_PRODUCT_NAME {})\n"
+		                                   "set(HOD_PRODUCT_IDENTIFIER {})\n"
+		                                   "set(HOD_PRODUCT_COMPANY {})\n"
+		                                   "set(HOD_PRODUCT_VERSION_MAJOR {})\n"
+		                                   "set(HOD_PRODUCT_VERSION_MINOR {})\n"
+		                                   "set(HOD_PRODUCT_VERSION_PATCH {})\n"
+		                                   "set(HOD_PRODUCT_BUILD_NUMBER {})\n",
+		                                   bracket(productSettings->_name), bracket(productSettings->_identifier), bracket(productSettings->_company),
+		                                   productSettings->_version._major, productSettings->_version._minor, productSettings->_version._patch, productSettings->_buildNumber);
+		const String contentString(content.data(), static_cast<uint32_t>(content.size()));
+
+		// Written again only when it changes: the build configures again then
+		const Path path = _projectPath.ParentPath() / "Cache" / "Generated" / "ProductSettings.cmake";
+		String     existing;
+		if (FileSystem::GetInstance()->Exists(path) && FileSystem::GetInstance()->ReadAllText(path, existing) && existing == contentString)
+		{
+			return true;
+		}
+		if (FileSystem::GetInstance()->CreateDirectories(path.ParentPath()) == false || FileSystem::GetInstance()->WriteAllText(path, contentString) == false)
+		{
+			OUTPUT_ERROR("Failed to write {}", path);
+			return false;
+		}
+		return true;
 	}
 
 	/// @brief

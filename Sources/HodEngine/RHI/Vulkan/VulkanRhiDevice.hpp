@@ -150,7 +150,7 @@ namespace hod::inline rhi
 		void FlushDeferredDeletions(uint32_t frameIndex) override;
 
 	private:
-		bool CreateVkIntance();
+		bool CreateVkIntance(const InitInfo& initInfo);
 
 		// The upload commands being recorded, begun if needed. With _uploadMutex held
 		VkCommandBuffer GetUploadCommandBuffer();

@@ -16,6 +16,7 @@
 #include "HodEngine/RHI/Vulkan/ExtensionCollector/DeviceExtensionCollector.hpp"
 #include "HodEngine/RHI/Vulkan/ExtensionCollector/InstanceExtensionCollector.hpp"
 
+#include <HodEngine/Core/Math.hpp>
 #include <HodEngine/Core/Output/OutputService.hpp>
 
 #include <HodEngine/Window/Window.hpp>
@@ -744,7 +745,7 @@ namespace hod::inline rhi
 		}
 #endif
 
-		if (CreateVkIntance() == false)
+		if (CreateVkIntance(initInfo) == false)
 		{
 			return false;
 		}
@@ -781,7 +782,7 @@ namespace hod::inline rhi
 
 	/// @brief
 	/// @return
-	bool VulkanRhiDevice::CreateVkIntance()
+	bool VulkanRhiDevice::CreateVkIntance(const InitInfo& initInfo)
 	{
 		// === Extensions ===
 
@@ -814,8 +815,10 @@ namespace hod::inline rhi
 
 		VkApplicationInfo appInfo = {};
 		appInfo.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
-		appInfo.pApplicationName = "Hello";                    // TODO ?
-		appInfo.applicationVersion = VK_MAKE_VERSION(1, 0, 0); // TODO ?
+		appInfo.pApplicationName = initInfo._applicationName.Empty() ? nullptr : initInfo._applicationName.CStr();
+		// Its bits: 10 for the major and the minor, 12 for the patch
+		appInfo.applicationVersion = VK_MAKE_VERSION(Min(initInfo._applicationMajorVersion, 1023u), Min(initInfo._applicationMinorVersion, 1023u),
+		                                             Min(initInfo._applicationPatchVersion, 4095u));
 		appInfo.pEngineName = "HodEngine";
 		appInfo.engineVersion = VK_MAKE_VERSION(1, 0, 0); // TODO ?
 		appInfo.apiVersion = VK_API_VERSION_1_1;

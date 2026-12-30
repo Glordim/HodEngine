@@ -1,6 +1,7 @@
 #pragma once
 #include "HodEngine/RHI/Export.hpp"
 
+#include "HodEngine/Core/String.hpp"
 #include "HodEngine/Core/Vector.hpp"
 
 #include "HodEngine/RHI/BindGroup.hpp"
@@ -53,6 +54,12 @@ namespace hod::inline rhi
 			// slower. Off unless asked (a program launched with --EnableRhiValidationLayers, the renderer's tests); compiled in every config but
 			// Shipping, asked for there ignored; none on Metal (its API validation is Xcode's, or MTL_DEBUG_LAYER's)
 			bool _validationLayers = false;
+			// The application, as the graphics API may know it (Vulkan's VkApplicationInfo: drivers may adapt to it): the game's (ProductIdentity);
+			// none on D3D12 and Metal
+			String   _applicationName;
+			uint32_t _applicationMajorVersion = 0;
+			uint32_t _applicationMinorVersion = 0;
+			uint32_t _applicationPatchVersion = 0;
 		};
 
 	public:

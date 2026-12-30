@@ -1,0 +1,17 @@
+// clang-format off
+// Generated at configure time by hod_add_product_identity (HodEngineConfig.cmake) from Cache/Generated/ProductSettings.cmake, written by the
+// editor from the project's ProductSettings, don't edit: the game's identity graved in its executable, never read from a file. Its strings are
+// their UTF-8 bytes, each one escaped: any character, whatever the compiler's charset
+#include <HodEngine/GameSystems/ProductIdentity.hpp>
+
+// Called by Application::InitGameSystems once the ProductIdentity is made, before the window and the renderer read it
+extern "C" void HodFillProductIdentity(hod::gamesystems::ProductIdentity& identity)
+{
+	identity._name = "@HOD_PRODUCT_NAME_LITERAL@";
+	identity._identifier = "@HOD_PRODUCT_IDENTIFIER_LITERAL@";
+	identity._company = "@HOD_PRODUCT_COMPANY_LITERAL@";
+	identity._majorVersion = @HOD_PRODUCT_VERSION_MAJOR@u;
+	identity._minorVersion = @HOD_PRODUCT_VERSION_MINOR@u;
+	identity._patchVersion = @HOD_PRODUCT_VERSION_PATCH@u;
+	identity._buildNumber = @HOD_PRODUCT_BUILD_NUMBER@u;
+}

@@ -152,6 +152,7 @@ if(CMAKE_TOOLCHAIN_FILE)
 endif()
 
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/CMake/Global.cmake" "${CMAKE_CURRENT_SOURCE_DIR}/CMake/BuildConfigs.cmake" "${CMAKE_CURRENT_SOURCE_DIR}/CMake/PlatformDetection.cmake" "${CMAKE_CURRENT_SOURCE_DIR}/CMake/HodModules.cpp.in"
+		"${CMAKE_CURRENT_SOURCE_DIR}/CMake/HodProductIdentity.cpp.in"
 		DESTINATION "cmake")
 
 install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/Sources/HodEngine/HodEngine.hpp"
@@ -175,5 +176,10 @@ configure_file(
 configure_file(
 		"${CMAKE_CURRENT_SOURCE_DIR}/CMake/HodModules.cpp.in"
 		"${CMAKE_BINARY_DIR}/Output/cmake/HodModules.cpp.in"
+		COPYONLY
+)
+configure_file(
+		"${CMAKE_CURRENT_SOURCE_DIR}/CMake/HodProductIdentity.cpp.in"
+		"${CMAKE_BINARY_DIR}/Output/cmake/HodProductIdentity.cpp.in"
 		COPYONLY
 )

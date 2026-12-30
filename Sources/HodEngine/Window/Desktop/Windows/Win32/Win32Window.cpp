@@ -360,8 +360,14 @@ namespace hod::inline window
 	bool Win32Window::CreateHWND()
 	{
 		Assert(_hWnd == nullptr);
-		_hWnd = CreateWindowExW(0, Win32DisplayManager::_className, L"Hod Engine", WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, _width, _height, nullptr, nullptr, _hInstance,
-		                        nullptr);
+		// Titled with the application's name (see DisplayManager::SetApplicationIdentity), its UTF-8 made UTF-16
+		const char*     title = DisplayManager::GetInstance()->GetApplicationName();
+		const size_t    titleSize = StringConversion::StringToWStringSize(title);
+		Vector<wchar_t> titleUtf16(static_cast<uint32_t>(titleSize + 1));
+		StringConversion::StringToWString(title, titleUtf16.Data(), titleSize);
+		titleUtf16[static_cast<uint32_t>(titleSize)] = L'\0';
+		_hWnd = CreateWindowExW(0, Win32DisplayManager::_className, titleUtf16.Data(), WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, _width, _height, nullptr, nullptr,
+		                        _hInstance, nullptr);
 
 		if (_hWnd == nullptr)
 		{

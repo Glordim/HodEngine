@@ -121,4 +121,16 @@ namespace hod
 		firstModule.UnregisterAll();
 		EXPECT_EQ(manager->Get<TestSettings>(), nullptr);
 	}
+
+	TEST_F(ProjectSettingsTest, SavedWithoutLoadingItsFolder)
+	{
+		TestSettings saved;
+		saved._value = 42;
+		ASSERT_TRUE(ProjectSettingsManager::Save(_directory, saved)); // A new project's: its folder made, nothing loaded
+
+		ProjectSettingsManager* manager = ProjectSettingsManager::GetInstance();
+		TestSettings*           loaded = manager->Register<TestSettings>();
+		ASSERT_TRUE(manager->Load(_directory));
+		EXPECT_EQ(loaded->_value, 42);
+	}
 }

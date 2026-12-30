@@ -7,6 +7,7 @@
 #include <HodEngine/GameSystems/Frame/FrameSequencer.hpp>
 #include <HodEngine/GameSystems/Job/BackgroundScheduler.hpp>
 #include <HodEngine/GameSystems/Job/JobScheduler.hpp>
+#include <HodEngine/GameSystems/ProductIdentity.hpp>
 #include <HodEngine/GameSystems/ProjectSettings/ProjectSettingsManager.hpp>
 
 #include <HodEngine/Core/ModuleHost.hpp>
@@ -28,6 +29,9 @@ extern "C"
 	// Generated in the application build (HodModules.generated.cpp): starts the runtime modules of the plugins the project enables, dependencies
 	// first, then the project's runtime module
 	bool HodStartRuntimeModules(hod::core::ModuleHost& host);
+	// Generated in the application build too (ProductIdentity.generated.cpp, see hod_add_product_identity): the game's identity, graved in its
+	// executable
+	void HodFillProductIdentity(hod::gamesystems::ProductIdentity& identity);
 }
 #endif
 
@@ -56,6 +60,9 @@ namespace hod::inline application
 		return true;
 	}
 
+	/// @brief The systems of the game, its identity among them (ProductIdentity): an application build's filled from its executable, never from a file,
+	/// before its window and its renderer read it
+	/// @return
 	bool Application::InitGameSystems()
 	{
 		JobScheduler::CreateInstance();
@@ -63,11 +70,16 @@ namespace hod::inline application
 		FrameSequencer::CreateInstance();
 		ResourceManager::CreateInstance();
 		ProjectSettingsManager::CreateInstance();
+		ProductIdentity::CreateInstance();
+#if defined(HOD_APPLICATION_STATIC)
+		HodFillProductIdentity(*ProductIdentity::GetInstance());
+#endif
 		return true;
 	}
 
 	bool Application::TerminateGameSystems()
 	{
+		ProductIdentity::DestroyInstance();
 		ProjectSettingsManager::DestroyInstance();
 		ResourceManager::DestroyInstance();
 		FrameSequencer::DestroyInstance();

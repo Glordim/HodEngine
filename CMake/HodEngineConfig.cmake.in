@@ -285,6 +285,27 @@ function(hod_add_engine_modules_entry_points target)
 	target_sources(${target} PRIVATE "${source}")
 endfunction()
 
+# The game's identity (ProductIdentity) graved in target, its executable, never read from a file (see Application::InitGameSystems):
+# Cache/Generated/ProductSettings.cmake, written by the editor from the project's ProductSettings (Project::GenerateProductSettings), made
+# ProductIdentity.generated.cpp. Configured again when it changes (an included file)
+function(hod_add_product_identity target)
+	set(productSettingsPath "${CMAKE_SOURCE_DIR}/Cache/Generated/ProductSettings.cmake")
+	if(NOT EXISTS "${productSettingsPath}")
+		message(FATAL_ERROR "${productSettingsPath} doesn't exist: open the project in the editor, it writes it (the game's ProductSettings)")
+	endif()
+	include("${productSettingsPath}")
+
+	# Each string a C++ literal of its UTF-8 bytes, every one escaped (\xE3\x82...): any character, whatever the compiler's charset
+	foreach(field IN ITEMS NAME IDENTIFIER COMPANY)
+		string(HEX "${HOD_PRODUCT_${field}}" hex)
+		string(REGEX REPLACE "(..)" "\\\\x\\1" HOD_PRODUCT_${field}_LITERAL "${hex}")
+	endforeach()
+
+	set(source "${CMAKE_CURRENT_BINARY_DIR}/ProductIdentity.generated.cpp")
+	configure_file("${_HOD_CONFIG_DIR}/HodProductIdentity.cpp.in" "${source}" @ONLY)
+	target_sources(${target} PRIVATE "${source}")
+endfunction()
+
 # The project's runtime module, from Code/<name>/CMakeLists.txt (written once by the editor, the project's afterwards, see
 # Project::GenerateProjectCMakeLists): the C++ of the folder (platform files and folders as the engine's, see CollectSourceFiles), the
 # engine and the runtime modules of the plugins the project enables linked (Cache/Generated/HodModules.txt, written by the editor), its
@@ -328,6 +349,7 @@ function(hod_add_project_runtime_module name)
 
 	if(HOD_PROJECT_BUILD_TYPE STREQUAL "Application")
 		hod_add_engine_modules_entry_points(${name} ${engineModules} ${name}) # The project's runtime module last
+		hod_add_product_identity(${name})
 		if(ANDROID)
 			target_link_options(${name} PRIVATE
 				"-Wl,--undefined=Java_com_google_androidgamesdk_GameActivity_initializeNativeCode"

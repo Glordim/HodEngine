@@ -47,6 +47,8 @@ namespace hod::inline gamesystems
 		/// into the registered settings, and keeps it for the settings registered later and for Save()
 		bool        Load(const Path& directory);
 		bool        Save(const ProjectSettings& settings) const;
+		/// @brief settings written in directory, without loading it (a new project's)
+		static bool Save(const Path& directory, const ProjectSettings& settings);
 		const Path& GetDirectory() const;
 
 		/// @brief Settings file of the class descriptor describes, in directory

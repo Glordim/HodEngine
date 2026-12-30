@@ -173,8 +173,8 @@ namespace hod::inline window
 			};
 
 			_frame = libdecor_decorate(displayManager->GetLibDecorContext(), _wlSurface, &libdecor_frame_iface, this);
-			libdecor_frame_set_title(_frame, "HodEngine");
-			libdecor_frame_set_app_id(_frame, "HodEngine");
+			libdecor_frame_set_title(_frame, DisplayManager::GetInstance()->GetApplicationName()); // See DisplayManager::SetApplicationIdentity
+			libdecor_frame_set_app_id(_frame, DisplayManager::GetInstance()->GetApplicationIdentifier());
 			libdecor_frame_map(_frame);
 		}
 		else
@@ -201,8 +201,8 @@ namespace hod::inline window
 			};
 
 			xdg_toplevel_add_listener(xdgToplevel, &xdg_toplevel_listener, this);
-			xdg_toplevel_set_title(xdgToplevel, "HodEngine");
-			xdg_toplevel_set_app_id(xdgToplevel, "HodEngine");
+			xdg_toplevel_set_title(xdgToplevel, DisplayManager::GetInstance()->GetApplicationName()); // See DisplayManager::SetApplicationIdentity
+			xdg_toplevel_set_app_id(xdgToplevel, DisplayManager::GetInstance()->GetApplicationIdentifier());
 
 			/*
 			zxdg_toplevel_decoration_v1* wlDecoration = zxdg_decoration_manager_v1_get_toplevel_decoration(_wlDecorationManager, xdgToplevel);

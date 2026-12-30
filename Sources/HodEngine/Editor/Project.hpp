@@ -84,6 +84,9 @@ namespace hod::inline editor
 
 		bool GenerateProjectCMakeLists() const;
 		bool GenerateCMakePresets() const;
+		/// @brief Cache/Generated/ProductSettings.cmake, the game's identity for its build (graved in its executable: hod_add_product_identity in
+		/// HodEngineConfig.cmake), written again when it changes: as the project opens and when its ProductSettings are saved
+		bool GenerateProductSettings() const;
 		bool ConfigureProjectModules() const;
 		bool BuildProjectModules() const;
 
@@ -118,6 +121,10 @@ namespace hod::inline editor
 		static bool WriteModuleSourceFile(const Path& path, std::string_view templateContent, const String& moduleName, const String& macroPrefix);
 
 		void ResolvePlugins();
+
+		/// @brief Its ProductSettings given to the editor's ProductIdentity: the game run in it knows the project's identity, as the project opens
+		/// and when they are saved
+		void UpdateProductIdentity() const;
 
 		/// @brief What the project's runtime module built for the editor links (see BuildProjectModules): its runtime modules, one per line
 		Path   GetRuntimeModulesStampPath() const;

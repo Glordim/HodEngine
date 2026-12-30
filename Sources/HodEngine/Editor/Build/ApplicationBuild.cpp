@@ -5,6 +5,7 @@
 #include "HodEngine/Editor/AssetDatabase.hpp"
 #include "HodEngine/Editor/AssetType.hpp"
 #include "HodEngine/Editor/CMakeHelper.hpp"
+#include "HodEngine/Editor/ProductSettings.hpp"
 #include "HodEngine/Editor/Project.hpp"
 
 #include <HodEngine/Core/Document/Document.hpp>
@@ -13,6 +14,7 @@
 #include <HodEngine/Core/Output/OutputService.hpp>
 #include <HodEngine/Core/ScopedGuard.hpp>
 #include <HodEngine/Game/StartupSettings.hpp>
+#include <HodEngine/GameSystems/ProjectSettings/ProjectSettingsManager.hpp>
 #include <HodEngine/GameSystems/Resource/ResourceContainer.hpp>
 #include <HodEngine/GameSystems/Resource/ResourceRef.hpp>
 #include <HodEngine/GameSystems/Resource/ResourceVariant.hpp>
@@ -466,12 +468,21 @@ namespace hod::inline editor
 					});
 			}
 
-			// Loaded by Application::InitModules, absent when every setting has its default value
+			// Loaded by Application::InitModules, absent when every setting has its default value. Not ProductSettings, the editor's: the game's identity is
+			// in its executable (ProductIdentity, hod_add_product_identity, from Cache/Generated/ProductSettings.cmake)
 			Path projectSettingsDirPath = Project::GetInstance()->GetProjectSettingsDirPath();
 			if (FileSystem::GetInstance()->Exists(projectSettingsDirPath))
 			{
-				Path dataProjectSettingsDirPath = dataDirPath / "ProjectSettings";
-				std::filesystem::copy(projectSettingsDirPath.GetString().CStr(), dataProjectSettingsDirPath.GetString().CStr(), std::filesystem::copy_options::recursive);
+				const std::filesystem::path dataProjectSettingsDirPath = (dataDirPath / "ProjectSettings").GetString().CStr();
+				const std::string productSettingsFileName = ProjectSettingsManager::GetFilePath(Path(), ProductSettings::GetReflectionDescriptor()).Filename().GetString().CStr();
+				std::filesystem::create_directories(dataProjectSettingsDirPath);
+				for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(projectSettingsDirPath.GetString().CStr()))
+				{
+					if (entry.path().filename().string() != productSettingsFileName)
+					{
+						std::filesystem::copy(entry.path(), dataProjectSettingsDirPath / entry.path().filename(), std::filesystem::copy_options::recursive);
+					}
+				}
 			}
 		}
 		catch (const std::exception& e)

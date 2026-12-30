@@ -1,5 +1,6 @@
 #include "MacOsWindow.hpp"
 #include "HodEngine/Window/Pch.hpp"
+#include "HodEngine/Window/DisplayManager.hpp"
 #include "HodEngine/Core/StringConversion.hpp"
 
 #include <Cocoa/Cocoa.h>
@@ -331,7 +332,7 @@ MacOsWindow::MacOsWindow(bool hidden) : DesktopWindow() {
                     defer:NO];
 
   [_window setDelegate:_delegate];
-  [_window setTitle:@"Hod Engine"];
+  [_window setTitle:[NSString stringWithUTF8String:DisplayManager::GetInstance()->GetApplicationName()]]; // See DisplayManager::SetApplicationIdentity
 
   CustomView *customView = [[CustomView alloc] initWithFrame:frame window:this];
   _view = customView;

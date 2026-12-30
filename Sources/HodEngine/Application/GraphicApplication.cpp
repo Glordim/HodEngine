@@ -19,6 +19,7 @@
 
 #include <HodEngine/GameSystems/Frame/FrameSequencer.hpp>
 #include <HodEngine/GameSystems/Job/JobScheduler.hpp>
+#include <HodEngine/GameSystems/ProductIdentity.hpp>
 #include <HodEngine/GameSystems/Resource/ResourceManager.hpp>
 
 #include "HodEngine/Window/Window.hpp"
@@ -46,12 +47,19 @@ namespace hod::inline application
 		return RunGraphicLoop();
 	}
 
+	/// @brief The display manager and its main window, made as the game's (ProductIdentity: its title, its app id; the editor's, without a project
+	/// yet, the engine's)
+	/// @return
 	bool GraphicApplication::InitWindow()
 	{
 		DisplayManagerConfig config;
 		ConfigureDisplayManager(config);
 
 		PlatformDisplayManager* platformDisplayManager = PlatformDisplayManager::CreateInstance();
+		if (const ProductIdentity* productIdentity = ProductIdentity::GetInstance(); productIdentity != nullptr)
+		{
+			platformDisplayManager->SetApplicationIdentity(productIdentity->_name, productIdentity->_identifier); // Before Initialize makes its windows
+		}
 #if defined(PLATFORM_ANDROID)
 		if (platformDisplayManager->Initialize(config._androidApp) == false)
 #else
@@ -94,6 +102,13 @@ namespace hod::inline application
 
 		RhiDevice::InitInfo initInfo;
 		initInfo._validationLayers = config._rhiValidationLayers;
+		if (const ProductIdentity* productIdentity = ProductIdentity::GetInstance(); productIdentity != nullptr) // The game, as the graphics API may know it
+		{
+			initInfo._applicationName = productIdentity->_name;
+			initInfo._applicationMajorVersion = productIdentity->_majorVersion;
+			initInfo._applicationMinorVersion = productIdentity->_minorVersion;
+			initInfo._applicationPatchVersion = productIdentity->_patchVersion;
+		}
 
 		Renderer::CreateInstance();
 		if (Renderer::GetInstance()->Init(initInfo) == false)

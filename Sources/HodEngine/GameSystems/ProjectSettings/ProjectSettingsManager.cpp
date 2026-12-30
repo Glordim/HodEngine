@@ -103,10 +103,18 @@ namespace hod::inline gamesystems
 			OUTPUT_ERROR("ProjectSettingsManager::Save: no directory loaded");
 			return false;
 		}
+		return Save(_directory, settings);
+	}
 
-		if (FileSystem::GetInstance()->Exists(_directory) == false && FileSystem::GetInstance()->CreateDirectories(_directory) == false)
+	/// @brief
+	/// @param directory
+	/// @param settings
+	/// @return
+	bool ProjectSettingsManager::Save(const Path& directory, const ProjectSettings& settings)
+	{
+		if (FileSystem::GetInstance()->Exists(directory) == false && FileSystem::GetInstance()->CreateDirectories(directory) == false)
 		{
-			OUTPUT_ERROR("ProjectSettingsManager::Save: can't create {}", _directory);
+			OUTPUT_ERROR("ProjectSettingsManager::Save: can't create {}", directory);
 			return false;
 		}
 
@@ -119,7 +127,7 @@ namespace hod::inline gamesystems
 		}
 
 		DocumentWriterJson writer;
-		return writer.Write(document, GetFilePath(_directory, descriptor));
+		return writer.Write(document, GetFilePath(directory, descriptor));
 	}
 
 	/// @brief
