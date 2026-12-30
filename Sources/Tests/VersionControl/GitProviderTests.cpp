@@ -395,8 +395,8 @@ TEST_F(GitProviderTest, SetupWorkspaceCreatesWhatsMissing)
 	{
 		EXPECT_NE(attributes.Find("*.texture filter=lfs diff=lfs merge=lfs -text lockable\n"), String::Npos);
 		EXPECT_NE(attributes.Find("*.png filter=lfs diff=lfs merge=lfs -text lockable\n"), String::Npos);
-		EXPECT_TRUE(_provider.GetCapabilities() & Capability::Lock);
-		EXPECT_TRUE(_provider.GetCapabilities() & Capability::Checkout);
+		EXPECT_FALSE(_provider.GetCapabilities() & Capability::Lock);    // No remote to lock them on (GitProvider::GetCapabilities)
+		EXPECT_TRUE(_provider.GetCapabilities() & Capability::Checkout); // The lockable files read-only, made writable
 	}
 	else
 	{
