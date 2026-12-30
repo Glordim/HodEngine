@@ -1368,7 +1368,7 @@ namespace hod::inline core
 			}
 			else
 			{
-				if (!_allocator->Reallocate(_elements, _capacity * 2 * sizeof(__TYPE__), alignof(__TYPE__)))
+				if (_allocator->Resize(_elements, _capacity * 2 * sizeof(__TYPE__), alignof(__TYPE__)) == false) // Grown in place, or moved below
 				{
 					assert(iterator._ptr <= _elements + _size);
 
@@ -1462,7 +1462,7 @@ namespace hod::inline core
 			}
 			else
 			{
-				if (!_allocator->Reallocate(_elements, _capacity * 2 * sizeof(__TYPE__), alignof(__TYPE__)))
+				if (_allocator->Resize(_elements, _capacity * 2 * sizeof(__TYPE__), alignof(__TYPE__)) == false) // Grown in place, or moved below
 				{
 					assert(index <= _size);
 
@@ -1524,7 +1524,7 @@ namespace hod::inline core
 	template<typename... __ARGUMENTS__>
 	typename Vector<__TYPE__>::ReverseIterator Vector<__TYPE__>::Emplace(ConstReverseIterator iterator, __ARGUMENTS__&&... arguments)
 	{
-		return ReverseIterator(Emplace(--iterator.base(), arguments...));
+		return ReverseIterator(Emplace(--iterator.base(), std::forward<__ARGUMENTS__>(arguments)...));
 	}
 
 	/// @brief

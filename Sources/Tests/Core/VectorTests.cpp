@@ -1003,6 +1003,23 @@ TEST_F(Vector, EmplaceWithReverseIterator)
 	EXPECT_EQ(vec[2].first, 3);
 }
 
+// A full vector grows to insert in its middle (an element of a non trivial type moved, never copied by bytes); a move-only argument is passed on
+// by the reverse iterator version
+TEST_F(Vector, EmplaceMoveOnlyWhenFull)
+{
+	hod::Vector<std::unique_ptr<std::string>> vec;
+	vec.EmplaceBack(std::make_unique<std::string>("first"));
+	vec.EmplaceBack(std::make_unique<std::string>("third"));
+	ASSERT_EQ(vec.Size(), vec.Capacity()); // Full: the insertion grows it
+
+	vec.Emplace(vec.RBegin(), std::make_unique<std::string>("second"));
+
+	ASSERT_EQ(vec.Size(), 3);
+	EXPECT_EQ(*vec[0], "first");
+	EXPECT_EQ(*vec[1], "second");
+	EXPECT_EQ(*vec[2], "third");
+}
+
 TEST_F(Vector, SwapAndPopBackByIndex)
 {
 	hod::Vector<int> vec = {1, 2, 3, 4, 5};
