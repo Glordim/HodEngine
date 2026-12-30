@@ -2,7 +2,10 @@
 
 #include <HodEngine/Core/FileSystem/FileSystem.hpp>
 #include <HodEngine/Editor/Build/ApplicationBuild.hpp>
+#include <HodEngine/Editor/EditorReflectedObject.hpp>
+#include <HodEngine/Editor/EditorReflectedProperty.hpp>
 #include <HodEngine/Editor/ProductSettings.hpp>
+#include <HodEngine/Editor/ReflectionDrawer.hpp>
 #include <HodEngine/GameSystems/ProductIdentity.hpp>
 #include <HodEngine/GameSystems/ProjectSettings/ProjectSettingsManager.hpp>
 
@@ -18,6 +21,21 @@ namespace hod
 
 		settings._executableName = "circle/run";
 		EXPECT_EQ(settings.GetExecutableName(), "circlerun"); // The override, made a file name too
+	}
+
+	// Its field shows what empty gives, its name made a file name
+	TEST(ProductSettings, ExecutableNamePlaceholder)
+	{
+		ProductSettings settings;
+		settings._name = "Circle: The Game?";
+
+		EditorReflectedObject    object(Vector<void*>({&settings}), &ProductSettings::GetReflectionDescriptor(), nullptr, nullptr);
+		EditorReflectedProperty* executableName = object.FindProperty("_executableName");
+		ASSERT_NE(executableName, nullptr);
+		EXPECT_EQ(ReflectionDrawer::GetPlaceholder(*executableName), "Circle The Game");
+
+		settings._name = "???";
+		EXPECT_TRUE(ReflectionDrawer::GetPlaceholder(*executableName).Empty()); // Nothing left: nothing shown, the build says why
 	}
 
 	TEST(ProductSettings, MakeFileName)

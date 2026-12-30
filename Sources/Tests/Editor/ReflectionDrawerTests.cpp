@@ -10,6 +10,7 @@
 #include <HodEngine/Core/Reflection/ReflectionDescriptor.hpp>
 #include <HodEngine/Core/Reflection/ReflectionMacros.hpp>
 #include <HodEngine/Core/Reflection/Traits/ReflectionTraitEnabledIf.hpp>
+#include <HodEngine/Core/Reflection/Traits/ReflectionTraitPlaceholder.hpp>
 #include <HodEngine/Core/Reflection/Traits/ReflectionTraitVectorComponentEnabledIf.hpp>
 #include <HodEngine/Core/Reflection/Traits/ReflectionTraitVectorComponentLabels.hpp>
 #include <HodEngine/Core/Reflection/Traits/ReflectionTraitVisibleIf.hpp>
@@ -94,6 +95,56 @@ namespace hod
 		second._customEasing = true;
 		EXPECT_TRUE(ReflectionDrawer::IsPropertyEnabled(*spacing));
 		EXPECT_TRUE(ReflectionDrawer::IsPropertyVisible(*curve));
+	}
+
+	/// @brief _fileName empty is its name's; _comment's placeholder a fixed text
+	class PlaceholderOwner
+	{
+		REFLECTED_CLASS_NO_VIRTUAL(PlaceholderOwner)
+
+	public:
+		String GetDefaultFileName() const
+		{
+			String fileName = _name;
+			fileName += ".txt";
+			return fileName;
+		}
+
+		String _name;
+		String _fileName;
+		String _comment;
+		String _plain;
+	};
+
+	DESCRIBE_REFLECTED_CLASS(PlaceholderOwner)
+	{
+		HOD_PROPERTY(_name);
+		HOD_PROPERTY(_fileName)->AddTrait<ReflectionTraitPlaceholder>(&PlaceholderOwner::GetDefaultFileName);
+		HOD_PROPERTY(_comment)->AddTrait<ReflectionTraitPlaceholder>("Enter a comment");
+		HOD_PROPERTY(_plain);
+	}
+
+	// Asked to the owner each time; several owners edited together: their text when they all give the same, nothing otherwise
+	TEST(ReflectionDrawer, Placeholder)
+	{
+		PlaceholderOwner first;
+		first._name = "Notes";
+		{
+			EditorReflectedObject object(Vector<void*>({&first}), &PlaceholderOwner::GetReflectionDescriptor(), nullptr, nullptr);
+			EXPECT_EQ(ReflectionDrawer::GetPlaceholder(*object.FindProperty("_fileName")), "Notes.txt");
+			EXPECT_EQ(ReflectionDrawer::GetPlaceholder(*object.FindProperty("_comment")), "Enter a comment");
+			EXPECT_TRUE(ReflectionDrawer::GetPlaceholder(*object.FindProperty("_plain")).Empty()); // No trait
+			first._name = "Todo";
+			EXPECT_EQ(ReflectionDrawer::GetPlaceholder(*object.FindProperty("_fileName")), "Todo.txt");
+		}
+
+		PlaceholderOwner second;
+		second._name = "Todo";
+		EditorReflectedObject object(Vector<void*>({&first, &second}), &PlaceholderOwner::GetReflectionDescriptor(), nullptr, nullptr);
+		EXPECT_EQ(ReflectionDrawer::GetPlaceholder(*object.FindProperty("_fileName")), "Todo.txt");
+		EXPECT_EQ(ReflectionDrawer::GetPlaceholder(*object.FindProperty("_comment")), "Enter a comment");
+		second._name = "Notes";
+		EXPECT_TRUE(ReflectionDrawer::GetPlaceholder(*object.FindProperty("_fileName")).Empty());
 	}
 
 	/// @brief A size whose width is used only in a mode

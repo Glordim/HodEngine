@@ -8,6 +8,7 @@
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitDescription.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitEnabledIf.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitHide.hpp"
+#include "HodEngine/Core/Reflection/Traits/ReflectionTraitPlaceholder.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitVisibleIf.hpp"
 #include "HodEngine/Editor/PropertyDrawer/PropertyDrawer.hpp"
 #include "HodEngine/Editor/PropertyDrawer/PropertyDrawerRegistry.hpp"
@@ -507,7 +508,8 @@ namespace hod::inline editor
 				String value = editorReflectedProperty.GetValue<String>();
 				value.Reserve(512);
 				ImGui::SetNextItemWidth(-1);
-				if (ImGui::InputText("", value.Data(), value.Capacity()))
+				const String placeholder = (mixed == false) ? GetPlaceholder(editorReflectedProperty) : String();
+				if (ImGui::InputTextWithHint("", placeholder.Empty() ? nullptr : placeholder.CStr(), value.Data(), value.Capacity()))
 				{
 					value = value.CStr();
 					editorReflectedProperty.SetValue<String>(value);
@@ -818,6 +820,32 @@ namespace hod::inline editor
 			}
 		}
 		return false;
+	}
+
+	/// @brief
+	/// @param editorReflectedProperty
+	/// @return
+	String ReflectionDrawer::GetPlaceholder(const EditorReflectedProperty& editorReflectedProperty)
+	{
+		ReflectionTraitPlaceholder* placeholderTrait = editorReflectedProperty.GetReflectionProperty()->FindTrait<ReflectionTraitPlaceholder>();
+		if (placeholderTrait == nullptr)
+		{
+			return String();
+		}
+		const Vector<void*>& owners = editorReflectedProperty.GetInstances();
+		if (owners.Empty())
+		{
+			return String();
+		}
+		String placeholder = placeholderTrait->GetPlaceholder(owners[0]);
+		for (uint32_t index = 1; index < owners.Size(); ++index)
+		{
+			if (placeholderTrait->GetPlaceholder(owners[index]) != placeholder)
+			{
+				return String(); // Not one text for them all
+			}
+		}
+		return placeholder;
 	}
 
 	/// @brief Find the root object owning the property and the chain of object properties leading from it to the property owner

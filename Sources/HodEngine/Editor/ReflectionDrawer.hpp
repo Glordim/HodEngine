@@ -12,6 +12,7 @@ namespace hod::inline core
     class ReflectionPropertyVariable;
     class ReflectionPropertyArray;
     class ReflectionPropertyObject;
+    class String;
 }
 
 namespace hod::inline math
@@ -68,6 +69,9 @@ namespace hod::inline editor
         static bool     IsPropertyVisible(const EditorReflectedProperty& editorReflectedProperty);
         /// @return Whether the property is enabled: not disabled by its ReflectionTraitEnabledIf for each of its owners (enabled if one uses it)
         static bool     IsPropertyEnabled(const EditorReflectedProperty& editorReflectedProperty);
+        /// @return What a string property's field shows greyed while empty (its ReflectionTraitPlaceholder): the text of its owners when they
+        /// all give the same, empty otherwise and without the trait
+        static String   GetPlaceholder(const EditorReflectedProperty& editorReflectedProperty);
 
         /// @brief The property of owner highlighted (the one deciding why a disabled property hovered is, see ReflectionTraitEnabledIf):
         /// during this frame and the next one (see PropertyHighlight)

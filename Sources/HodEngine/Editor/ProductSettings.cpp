@@ -5,6 +5,7 @@
 #include <HodEngine/GameSystems/ProjectSettings/ProjectSettingsManager.hpp>
 
 #include <HodEngine/Core/Reflection/Traits/ReflectionTraitDescription.hpp>
+#include <HodEngine/Core/Reflection/Traits/ReflectionTraitPlaceholder.hpp>
 
 #include <cctype>
 #include <cstring>
@@ -22,9 +23,10 @@ namespace hod::inline editor
 	{
 		HOD_PROPERTY(_name)->AddTrait<ReflectionTraitDescription>("The game's name as the players read it: the title of its window, the name of its executable "
 		                                                          "(unless Executable Name gives one), its label on Android. A build is refused without one");
-		HOD_PROPERTY(_executableName)
-			->AddTrait<ReflectionTraitDescription>("The file name of its executable, without extension (Windows, Linux, macOS). Empty: its name, without the "
-			                                       "characters a file name can't have");
+		ReflectionProperty* executableNameProperty = HOD_PROPERTY(_executableName);
+		executableNameProperty->AddTrait<ReflectionTraitDescription>("The file name of its executable, without extension (Windows, Linux, macOS). Empty: its "
+		                                                             "name, without the characters a file name can't have, shown greyed");
+		executableNameProperty->AddTrait<ReflectionTraitPlaceholder>(&ProductSettings::GetExecutableName); // What empty gives
 		HOD_PROPERTY(_identifier)
 			->AddTrait<ReflectionTraitDescription>("What the systems know the game by, a reverse domain name (com.studio.game): its applicationId on Android, its "
 			                                       "app id on Linux. An Android build is refused without one");
