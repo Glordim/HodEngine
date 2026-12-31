@@ -9,7 +9,7 @@ namespace hod::inline core
 	class String;
 	class Document;
 
-	/// @brief
+	/// @brief Writes a document in its format: bytes, to a file or a stream; a text format gives its text too (DocumentWriterJson::WriteText)
 	class HOD_CORE_API DocumentWriter
 	{
 	public:
@@ -23,8 +23,11 @@ namespace hod::inline core
 
 	public:
 		bool Write(Document& document, const Path& path);
+		/// @brief Refused: a String or a char* converts to a Path, but may be meant for a text (the call would write a file named by it); say
+		/// which, a Path or DocumentWriterJson::WriteText
+		bool Write(Document& document, const String& pathOrText) = delete;
+		bool Write(Document& document, const char* pathOrText) = delete;
 		bool Write(Document& document, Stream& stream);
-		bool Write(Document& document, String& output);
 
 	protected:
 		virtual bool WriteDocument(Document& document, Stream& stream) = 0;

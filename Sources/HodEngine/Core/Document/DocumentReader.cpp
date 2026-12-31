@@ -20,37 +20,30 @@ namespace hod::inline core
 
 	bool DocumentReader::Read(Document& document, Stream& stream, uint32_t size)
 	{
+		if (size == 0)
+		{
+			size = stream.GetSize() - stream.GetPosition(); // What is left of it
+			if (size == 0)
+			{
+				return Read(document, nullptr, 0);
+			}
+		}
+
+		// Its bytes in memory, read in place there
+		uint8_t*   data = DefaultAllocator::GetInstance().Allocate<uint8_t>(size);
+		const bool result = stream.Read(data, size) == size && Read(document, data, size);
+		DefaultAllocator::GetInstance().Free(data);
+		return result;
+	}
+
+	bool DocumentReader::Read(Document& document, const void* data, uint32_t size)
+	{
 		if (document.GetRootNode().GetFirstChild() != nullptr)
 		{
 			OUTPUT_ERROR("Document not empty");
 			return false;
 		}
 
-		if (size == 0)
-		{
-			size = stream.GetSize();
-		}
-
-		char* buffer = DefaultAllocator::GetInstance().Allocate<char>(size + 1);
-		if (stream.Read(buffer, size) != size)
-		{
-			DefaultAllocator::GetInstance().Free(buffer);
-			return false;
-		}
-		buffer[size] = '\0';
-
-		bool result = Read(document, buffer, size);
-		DefaultAllocator::GetInstance().Free(buffer);
-		return result;
-	}
-
-	/// @brief
-	/// @param buffer
-	/// @param Size
-	/// @return
-	bool DocumentReader::Read(Document& document, const char* buffer, uint32_t Size)
-	{
-		(void)Size; // TODO
-		return PopulateDocument(document, buffer);
+		return PopulateDocument(document, data, size);
 	}
 }

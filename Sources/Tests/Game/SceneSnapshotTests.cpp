@@ -35,7 +35,7 @@ namespace hod
 			EXPECT_TRUE(_scene->SerializeInDocument(document.GetRootNode()));
 			String             text;
 			DocumentWriterJson documentWriter;
-			EXPECT_TRUE(documentWriter.Write(document, text));
+			EXPECT_TRUE(documentWriter.WriteText(document, text));
 			return text;
 		}
 

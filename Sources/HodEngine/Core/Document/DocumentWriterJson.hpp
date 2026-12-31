@@ -7,8 +7,9 @@
 namespace hod::inline core
 {
 	class Stream;
+	class String;
 
-	/// @brief Writes a document as JSON
+	/// @brief Writes a document as JSON: bytes (DocumentWriter), or its text
 	class HOD_CORE_API DocumentWriterJson : public DocumentWriter
 	{
 	public:
@@ -27,6 +28,10 @@ namespace hod::inline core
 
 		DocumentWriterJson& operator=(const DocumentWriterJson&) = delete;
 		DocumentWriterJson& operator=(DocumentWriterJson&&) = delete;
+
+	public:
+		/// @param text Its JSON in place of what it held
+		bool WriteText(Document& document, String& text);
 
 	protected:
 		bool WriteDocument(Document& document, Stream& stream) override;

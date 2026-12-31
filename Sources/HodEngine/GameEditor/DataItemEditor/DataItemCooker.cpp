@@ -13,7 +13,6 @@
 #include "HodEngine/Game/DataStruct/DataStruct.hpp"
 #include "HodEngine/Game/DataStruct/DataStructFactory.hpp"
 
-#include <cstring>
 #include <utility>
 
 namespace hod::inline editor
@@ -43,13 +42,9 @@ namespace hod::inline editor
 		}
 
 		// Its data's references, of their kinds: read as DataItemResource reads it, its struct known while its module is loaded
-		Vector<char> json;
-		json.Resize(settingsData.Size() + 1);
-		std::memcpy(json.Data(), settingsData.Data(), settingsData.Size());
-		json[settingsData.Size()] = '\0'; // Read up to it
 		Document           document;
 		DocumentReaderJson documentReader;
-		if (documentReader.Read(document, json.Data(), settingsData.Size()) == false)
+		if (documentReader.Read(document, settingsData.Data(), settingsData.Size()) == false)
 		{
 			OUTPUT_ERROR("DataItemCooker: can't read 'Settings' data block");
 			return false;

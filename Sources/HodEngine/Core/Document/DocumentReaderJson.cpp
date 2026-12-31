@@ -14,18 +14,28 @@ namespace hod::inline core
 		_cursor += std::strspn(_cursor, " \t\n\r");
 	}
 
-	/// @brief
-	/// @param document
-	/// @param stream
-	/// @param Size
-	/// @return
-	bool DocumentReaderJson::PopulateDocument(Document& document, const char* buffer)
+	bool DocumentReaderJson::ReadText(Document& document, StringView text)
 	{
-		_cursor = buffer;
+		return Read(document, text.Data(), text.Size());
+	}
+
+	/// @brief Its parser reads to a null, not to the size: the text copied with a null after it, so nothing beyond the size is read
+	/// (the copy to go once the parser is bounded by the size)
+	bool DocumentReaderJson::PopulateDocument(Document& document, const void* data, uint32_t size)
+	{
+		char* text = DefaultAllocator::GetInstance().Allocate<char>(size + 1);
+		if (size > 0)
+		{
+			std::memcpy(text, data, size);
+		}
+		text[size] = '\0';
+
+		_cursor = text;
 		SkipWhiteSpace();
 		bool parsingResult = ParseObject(document.GetRootNode());
 		_cursor = nullptr;
 
+		DefaultAllocator::GetInstance().Free(text);
 		return parsingResult;
 	}
 

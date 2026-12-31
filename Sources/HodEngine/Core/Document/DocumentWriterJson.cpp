@@ -1,7 +1,9 @@
 #include "HodEngine/Core/Pch.hpp"
 #include "HodEngine/Core/Document/DocumentWriterJson.hpp"
 #include "HodEngine/Core/Output/OutputService.hpp"
+#include "HodEngine/Core/Stream/MemoryStream.hpp"
 #include "HodEngine/Core/Stream/Stream.hpp"
+#include "HodEngine/Core/String.hpp"
 
 #include <cassert>
 #include <charconv>
@@ -47,6 +49,17 @@ namespace hod::inline core
 	DocumentWriterJson::DocumentWriterJson(Style style)
 	: _style(style)
 	{
+	}
+
+	bool DocumentWriterJson::WriteText(Document& document, String& text)
+	{
+		MemoryStream memoryStream;
+		if (Write(document, memoryStream) == false)
+		{
+			return false;
+		}
+		text = String(static_cast<const char*>(memoryStream.GetBuffer()), memoryStream.GetSize());
+		return true;
 	}
 
 	bool DocumentWriterJson::WriteDocument(Document& document, Stream& stream)

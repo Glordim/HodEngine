@@ -1200,7 +1200,7 @@ namespace hod::inline editor
 
 		Document           document;
 		DocumentReaderJson reader;
-		if (reader.Read(document, output._output.CStr(), output._output.Size()) == false)
+		if (reader.ReadText(document, output._output) == false)
 		{
 			return Result::Failure(fmt::format("git lfs locks: unexpected output \"{}\"", Trim(output._output)));
 		}

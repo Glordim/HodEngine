@@ -711,7 +711,7 @@ namespace hod::inline editor
 		bool WriteUndoState(Document& document, String& outState)
 		{
 			DocumentWriterJson documentWriter(DocumentWriterJson::Style::Compact);
-			return documentWriter.Write(document, outState);
+			return documentWriter.WriteText(document, outState);
 		}
 	}
 
@@ -825,7 +825,7 @@ namespace hod::inline editor
 
 		Document           document;
 		DocumentReaderJson documentReader;
-		if (documentReader.Read(document, state->CStr(), state->Length()) == false || RestoreUndoState(document) == false)
+		if (documentReader.ReadText(document, *state) == false || RestoreUndoState(document) == false)
 		{
 			OUTPUT_ERROR("Can't restore the undo step of {}", _title);
 			return false;
@@ -917,7 +917,7 @@ namespace hod::inline editor
 		{
 			Document           viewDocument;
 			DocumentReaderJson viewReader;
-			if (reopenState._viewState.Empty() == false && viewReader.Read(viewDocument, reopenState._viewState.CStr(), reopenState._viewState.Length()))
+			if (reopenState._viewState.Empty() == false && viewReader.ReadText(viewDocument, reopenState._viewState))
 			{
 				RestoreViewState(viewDocument);
 			}
@@ -933,7 +933,7 @@ namespace hod::inline editor
 
 		Document           document;
 		DocumentReaderJson documentReader;
-		if (documentReader.Read(document, reopenState._undoState.CStr(), reopenState._undoState.Length()) == false || RestoreUndoState(document) == false)
+		if (documentReader.ReadText(document, reopenState._undoState) == false || RestoreUndoState(document) == false)
 		{
 			restoreViewState.Disable(); // What it holds may be part of its changes: deleted by the editor
 			_keptDockSpaceId = 0;      // The previous tab's layout left to the tab opened again as saved

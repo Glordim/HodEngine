@@ -320,7 +320,7 @@ namespace hod
 		ASSERT_TRUE(canvas.SerializeInDocument(saved.GetRootNode()));
 		String             savedText;
 		DocumentWriterJson writer;
-		ASSERT_TRUE(writer.Write(saved, savedText));
+		ASSERT_TRUE(writer.WriteText(saved, savedText));
 
 		Node* container = canvas.GetRootNode();
 		while (container->GetChildren().Empty() == false)
@@ -343,7 +343,7 @@ namespace hod
 		Document restored;
 		ASSERT_TRUE(canvas.SerializeInDocument(restored.GetRootNode()));
 		String restoredText;
-		ASSERT_TRUE(writer.Write(restored, restoredText));
+		ASSERT_TRUE(writer.WriteText(restored, restoredText));
 		EXPECT_TRUE(restoredText == savedText);
 	}
 }

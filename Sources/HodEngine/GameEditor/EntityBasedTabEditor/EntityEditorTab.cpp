@@ -654,7 +654,7 @@ namespace hod::inline editor
 
 		String             text;
 		DocumentWriterJson documentWriter;
-		if (documentWriter.Write(document, text) == false)
+		if (documentWriter.WriteText(document, text) == false)
 		{
 			return false;
 		}
@@ -780,7 +780,7 @@ namespace hod::inline editor
 
 		Document           document;
 		DocumentReaderJson documentReader;
-		if (documentReader.Read(document, text, std::strlen(text)) == false)
+		if (documentReader.ReadText(document, text) == false)
 		{
 			return pasted;
 		}

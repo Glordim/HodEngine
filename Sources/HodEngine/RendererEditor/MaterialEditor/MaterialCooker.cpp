@@ -4,7 +4,6 @@
 #include <HodEngine/Core/Document/DocumentReaderJson.hpp>
 #include <HodEngine/Core/Document/DocumentWriterJson.hpp>
 
-#include <cstring>
 #include "HodEngine/RendererEditor/MaterialEditor/MaterialCooker.hpp"
 
 #include <HodEngine/Core/FileSystem/FileSystem.hpp>
@@ -155,13 +154,9 @@ namespace hod::inline editor
 			}
 
 			// Its textures' default values: its resource is built with them
-			Vector<char> json;
-			json.Resize(settingsData.Size() + 1);
-			std::memcpy(json.Data(), settingsData.Data(), settingsData.Size());
-			json[settingsData.Size()] = '\0'; // Read up to it
 			Document           settingsDocument;
 			DocumentReaderJson documentReader;
-			if (documentReader.Read(settingsDocument, json.Data(), json.Size() - 1) == false)
+			if (documentReader.Read(settingsDocument, settingsData.Data(), settingsData.Size()) == false)
 			{
 				OUTPUT_ERROR("MaterialCooker: can't read 'Settings' data block");
 				return false;

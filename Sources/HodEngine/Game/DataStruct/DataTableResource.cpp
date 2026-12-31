@@ -88,7 +88,7 @@ namespace hod::inline game
 
 		Document           settingsDocument;
 		DocumentReaderJson documentReader;
-		if (documentReader.Read(settingsDocument, stream, stream.GetSize() - stream.GetPosition()) == false)
+		if (documentReader.Read(settingsDocument, stream) == false)
 		{
 			OUTPUT_ERROR("DataTableResource::Initialize: unable to read 'Settings' data block");
 			return false;

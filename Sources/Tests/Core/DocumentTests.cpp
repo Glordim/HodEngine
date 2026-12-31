@@ -146,7 +146,33 @@ namespace hod
 		}
 	}
 
-	void VerifyDocument(const Document& document)
+	/// @brief The type node is expected to have: the one it was set with. Read from JSON, which doesn't write the types: the widest of its kind,
+	/// UInt64 for an integer not negative, Int64 for a negative one, Float64 for a floating point (DocumentReaderJson)
+	void ExpectType(const DocumentNode* node, DocumentNode::Type type, bool fromJson, bool negative = false)
+	{
+		DocumentNode::Type expected = type;
+		if (fromJson)
+		{
+			switch (type)
+			{
+				case DocumentNode::Type::Int8:
+				case DocumentNode::Type::Int16:
+				case DocumentNode::Type::Int32:
+				case DocumentNode::Type::Int64:
+				case DocumentNode::Type::UInt8:
+				case DocumentNode::Type::UInt16:
+				case DocumentNode::Type::UInt32:
+				case DocumentNode::Type::UInt64: expected = negative ? DocumentNode::Type::Int64 : DocumentNode::Type::UInt64; break;
+				case DocumentNode::Type::Float32:
+				case DocumentNode::Type::Float64: expected = DocumentNode::Type::Float64; break;
+				default: break;
+			}
+		}
+		EXPECT_EQ(node->GetType(), expected);
+	}
+
+	/// @param fromJson Read from JSON: its numbers of the widest type of their kind (see ExpectType), their values the same
+	void VerifyDocument(const Document& document, bool fromJson)
 	{
 		const DocumentNode* boolsNode = document.GetRootNode().GetChild("bools");
 		EXPECT_TRUE(boolsNode);
@@ -185,12 +211,12 @@ namespace hod
 			{
 				const DocumentNode* minNode = uint8Node->GetChild("min");
 				EXPECT_TRUE(minNode);
-				EXPECT_EQ(minNode->GetType(), DocumentNode::Type::UInt8);
+				ExpectType(minNode, DocumentNode::Type::UInt8, fromJson);
 				EXPECT_EQ(minNode->GetUInt8(), std::numeric_limits<uint8_t>::min());
 
 				const DocumentNode* maxNode = uint8Node->GetChild("max");
 				EXPECT_TRUE(maxNode);
-				EXPECT_EQ(maxNode->GetType(), DocumentNode::Type::UInt8);
+				ExpectType(maxNode, DocumentNode::Type::UInt8, fromJson);
 				EXPECT_EQ(maxNode->GetUInt8(), std::numeric_limits<uint8_t>::max());
 
 				const DocumentNode* arrayNode = uint8Node->GetChild("array");
@@ -199,11 +225,11 @@ namespace hod
 				EXPECT_EQ(arrayNode->GetChildCount(), 2);
 				const DocumentNode* child = arrayNode->GetFirstChild();
 				EXPECT_TRUE(child);
-				EXPECT_EQ(child->GetType(), DocumentNode::Type::UInt8);
+				ExpectType(child, DocumentNode::Type::UInt8, fromJson);
 				EXPECT_EQ(child->GetUInt8(), std::numeric_limits<uint8_t>::min());
 				child = child->GetNextSibling();
 				EXPECT_TRUE(child);
-				EXPECT_EQ(child->GetType(), DocumentNode::Type::UInt8);
+				ExpectType(child, DocumentNode::Type::UInt8, fromJson);
 				EXPECT_EQ(child->GetUInt8(), std::numeric_limits<uint8_t>::max());
 				child = child->GetNextSibling();
 				EXPECT_FALSE(child);
@@ -214,12 +240,12 @@ namespace hod
 			{
 				const DocumentNode* minNode = uint16Node->GetChild("min");
 				EXPECT_TRUE(minNode);
-				EXPECT_EQ(minNode->GetType(), DocumentNode::Type::UInt16);
+				ExpectType(minNode, DocumentNode::Type::UInt16, fromJson);
 				EXPECT_EQ(minNode->GetUInt16(), std::numeric_limits<uint16_t>::min());
 
 				const DocumentNode* maxNode = uint16Node->GetChild("max");
 				EXPECT_TRUE(maxNode);
-				EXPECT_EQ(maxNode->GetType(), DocumentNode::Type::UInt16);
+				ExpectType(maxNode, DocumentNode::Type::UInt16, fromJson);
 				EXPECT_EQ(maxNode->GetUInt16(), std::numeric_limits<uint16_t>::max());
 
 				const DocumentNode* arrayNode = uint16Node->GetChild("array");
@@ -228,11 +254,11 @@ namespace hod
 				EXPECT_EQ(arrayNode->GetChildCount(), 2);
 				const DocumentNode* child = arrayNode->GetFirstChild();
 				EXPECT_TRUE(child);
-				EXPECT_EQ(child->GetType(), DocumentNode::Type::UInt16);
+				ExpectType(child, DocumentNode::Type::UInt16, fromJson);
 				EXPECT_EQ(child->GetUInt16(), std::numeric_limits<uint16_t>::min());
 				child = child->GetNextSibling();
 				EXPECT_TRUE(child);
-				EXPECT_EQ(child->GetType(), DocumentNode::Type::UInt16);
+				ExpectType(child, DocumentNode::Type::UInt16, fromJson);
 				EXPECT_EQ(child->GetUInt16(), std::numeric_limits<uint16_t>::max());
 				child = child->GetNextSibling();
 				EXPECT_FALSE(child);
@@ -243,12 +269,12 @@ namespace hod
 			{
 				const DocumentNode* minNode = uint32Node->GetChild("min");
 				EXPECT_TRUE(minNode);
-				EXPECT_EQ(minNode->GetType(), DocumentNode::Type::UInt32);
+				ExpectType(minNode, DocumentNode::Type::UInt32, fromJson);
 				EXPECT_EQ(minNode->GetUInt32(), std::numeric_limits<uint32_t>::min());
 
 				const DocumentNode* maxNode = uint32Node->GetChild("max");
 				EXPECT_TRUE(maxNode);
-				EXPECT_EQ(maxNode->GetType(), DocumentNode::Type::UInt32);
+				ExpectType(maxNode, DocumentNode::Type::UInt32, fromJson);
 				EXPECT_EQ(maxNode->GetUInt32(), std::numeric_limits<uint32_t>::max());
 
 				const DocumentNode* arrayNode = uint32Node->GetChild("array");
@@ -257,11 +283,11 @@ namespace hod
 				EXPECT_EQ(arrayNode->GetChildCount(), 2);
 				const DocumentNode* child = arrayNode->GetFirstChild();
 				EXPECT_TRUE(child);
-				EXPECT_EQ(child->GetType(), DocumentNode::Type::UInt32);
+				ExpectType(child, DocumentNode::Type::UInt32, fromJson);
 				EXPECT_EQ(child->GetUInt32(), std::numeric_limits<uint32_t>::min());
 				child = child->GetNextSibling();
 				EXPECT_TRUE(child);
-				EXPECT_EQ(child->GetType(), DocumentNode::Type::UInt32);
+				ExpectType(child, DocumentNode::Type::UInt32, fromJson);
 				EXPECT_EQ(child->GetUInt32(), std::numeric_limits<uint32_t>::max());
 				child = child->GetNextSibling();
 				EXPECT_FALSE(child);
@@ -272,12 +298,12 @@ namespace hod
 			{
 				const DocumentNode* minNode = uint64Node->GetChild("min");
 				EXPECT_TRUE(minNode);
-				EXPECT_EQ(minNode->GetType(), DocumentNode::Type::UInt64);
+				ExpectType(minNode, DocumentNode::Type::UInt64, fromJson);
 				EXPECT_EQ(minNode->GetUInt64(), std::numeric_limits<uint64_t>::min());
 
 				const DocumentNode* maxNode = uint64Node->GetChild("max");
 				EXPECT_TRUE(maxNode);
-				EXPECT_EQ(maxNode->GetType(), DocumentNode::Type::UInt64);
+				ExpectType(maxNode, DocumentNode::Type::UInt64, fromJson);
 				EXPECT_EQ(maxNode->GetUInt64(), std::numeric_limits<uint64_t>::max());
 
 				const DocumentNode* arrayNode = uint64Node->GetChild("array");
@@ -286,11 +312,11 @@ namespace hod
 				EXPECT_EQ(arrayNode->GetChildCount(), 2);
 				const DocumentNode* child = arrayNode->GetFirstChild();
 				EXPECT_TRUE(child);
-				EXPECT_EQ(child->GetType(), DocumentNode::Type::UInt64);
+				ExpectType(child, DocumentNode::Type::UInt64, fromJson);
 				EXPECT_EQ(child->GetUInt64(), std::numeric_limits<uint64_t>::min());
 				child = child->GetNextSibling();
 				EXPECT_TRUE(child);
-				EXPECT_EQ(child->GetType(), DocumentNode::Type::UInt64);
+				ExpectType(child, DocumentNode::Type::UInt64, fromJson);
 				EXPECT_EQ(child->GetUInt64(), std::numeric_limits<uint64_t>::max());
 				child = child->GetNextSibling();
 				EXPECT_FALSE(child);
@@ -301,12 +327,12 @@ namespace hod
 			{
 				const DocumentNode* minNode = int8Node->GetChild("min");
 				EXPECT_TRUE(minNode);
-				EXPECT_EQ(minNode->GetType(), DocumentNode::Type::Int8);
+				ExpectType(minNode, DocumentNode::Type::Int8, fromJson, true);
 				EXPECT_EQ(minNode->GetInt8(), std::numeric_limits<int8_t>::min());
 
 				const DocumentNode* maxNode = int8Node->GetChild("max");
 				EXPECT_TRUE(maxNode);
-				EXPECT_EQ(maxNode->GetType(), DocumentNode::Type::Int8);
+				ExpectType(maxNode, DocumentNode::Type::Int8, fromJson);
 				EXPECT_EQ(maxNode->GetInt8(), std::numeric_limits<int8_t>::max());
 
 				const DocumentNode* arrayNode = int8Node->GetChild("array");
@@ -315,11 +341,11 @@ namespace hod
 				EXPECT_EQ(arrayNode->GetChildCount(), 2);
 				const DocumentNode* child = arrayNode->GetFirstChild();
 				EXPECT_TRUE(child);
-				EXPECT_EQ(child->GetType(), DocumentNode::Type::Int8);
+				ExpectType(child, DocumentNode::Type::Int8, fromJson, true);
 				EXPECT_EQ(child->GetInt8(), std::numeric_limits<int8_t>::min());
 				child = child->GetNextSibling();
 				EXPECT_TRUE(child);
-				EXPECT_EQ(child->GetType(), DocumentNode::Type::Int8);
+				ExpectType(child, DocumentNode::Type::Int8, fromJson);
 				EXPECT_EQ(child->GetInt8(), std::numeric_limits<int8_t>::max());
 				child = child->GetNextSibling();
 				EXPECT_FALSE(child);
@@ -330,12 +356,12 @@ namespace hod
 			{
 				const DocumentNode* minNode = int16Node->GetChild("min");
 				EXPECT_TRUE(minNode);
-				EXPECT_EQ(minNode->GetType(), DocumentNode::Type::Int16);
+				ExpectType(minNode, DocumentNode::Type::Int16, fromJson, true);
 				EXPECT_EQ(minNode->GetInt16(), std::numeric_limits<int16_t>::min());
 
 				const DocumentNode* maxNode = int16Node->GetChild("max");
 				EXPECT_TRUE(maxNode);
-				EXPECT_EQ(maxNode->GetType(), DocumentNode::Type::Int16);
+				ExpectType(maxNode, DocumentNode::Type::Int16, fromJson);
 				EXPECT_EQ(maxNode->GetInt16(), std::numeric_limits<int16_t>::max());
 
 				const DocumentNode* arrayNode = int16Node->GetChild("array");
@@ -344,11 +370,11 @@ namespace hod
 				EXPECT_EQ(arrayNode->GetChildCount(), 2);
 				const DocumentNode* child = arrayNode->GetFirstChild();
 				EXPECT_TRUE(child);
-				EXPECT_EQ(child->GetType(), DocumentNode::Type::Int16);
+				ExpectType(child, DocumentNode::Type::Int16, fromJson, true);
 				EXPECT_EQ(child->GetInt16(), std::numeric_limits<int16_t>::min());
 				child = child->GetNextSibling();
 				EXPECT_TRUE(child);
-				EXPECT_EQ(child->GetType(), DocumentNode::Type::Int16);
+				ExpectType(child, DocumentNode::Type::Int16, fromJson);
 				EXPECT_EQ(child->GetInt16(), std::numeric_limits<int16_t>::max());
 				child = child->GetNextSibling();
 				EXPECT_FALSE(child);
@@ -359,12 +385,12 @@ namespace hod
 			{
 				const DocumentNode* minNode = int32Node->GetChild("min");
 				EXPECT_TRUE(minNode);
-				EXPECT_EQ(minNode->GetType(), DocumentNode::Type::Int32);
+				ExpectType(minNode, DocumentNode::Type::Int32, fromJson, true);
 				EXPECT_EQ(minNode->GetInt32(), std::numeric_limits<int32_t>::min());
 
 				const DocumentNode* maxNode = int32Node->GetChild("max");
 				EXPECT_TRUE(maxNode);
-				EXPECT_EQ(maxNode->GetType(), DocumentNode::Type::Int32);
+				ExpectType(maxNode, DocumentNode::Type::Int32, fromJson);
 				EXPECT_EQ(maxNode->GetInt32(), std::numeric_limits<int32_t>::max());
 
 				const DocumentNode* arrayNode = int32Node->GetChild("array");
@@ -373,11 +399,11 @@ namespace hod
 				EXPECT_EQ(arrayNode->GetChildCount(), 2);
 				const DocumentNode* child = arrayNode->GetFirstChild();
 				EXPECT_TRUE(child);
-				EXPECT_EQ(child->GetType(), DocumentNode::Type::Int32);
+				ExpectType(child, DocumentNode::Type::Int32, fromJson, true);
 				EXPECT_EQ(child->GetInt32(), std::numeric_limits<int32_t>::min());
 				child = child->GetNextSibling();
 				EXPECT_TRUE(child);
-				EXPECT_EQ(child->GetType(), DocumentNode::Type::Int32);
+				ExpectType(child, DocumentNode::Type::Int32, fromJson);
 				EXPECT_EQ(child->GetInt32(), std::numeric_limits<int32_t>::max());
 				child = child->GetNextSibling();
 				EXPECT_FALSE(child);
@@ -388,12 +414,12 @@ namespace hod
 			{
 				const DocumentNode* minNode = int64Node->GetChild("min");
 				EXPECT_TRUE(minNode);
-				EXPECT_EQ(minNode->GetType(), DocumentNode::Type::Int64);
+				ExpectType(minNode, DocumentNode::Type::Int64, fromJson, true);
 				EXPECT_EQ(minNode->GetInt64(), std::numeric_limits<int64_t>::min());
 
 				const DocumentNode* maxNode = int64Node->GetChild("max");
 				EXPECT_TRUE(maxNode);
-				EXPECT_EQ(maxNode->GetType(), DocumentNode::Type::Int64);
+				ExpectType(maxNode, DocumentNode::Type::Int64, fromJson);
 				EXPECT_EQ(maxNode->GetInt64(), std::numeric_limits<int64_t>::max());
 
 				const DocumentNode* arrayNode = int64Node->GetChild("array");
@@ -402,11 +428,11 @@ namespace hod
 				EXPECT_EQ(arrayNode->GetChildCount(), 2);
 				const DocumentNode* child = arrayNode->GetFirstChild();
 				EXPECT_TRUE(child);
-				EXPECT_EQ(child->GetType(), DocumentNode::Type::Int64);
+				ExpectType(child, DocumentNode::Type::Int64, fromJson, true);
 				EXPECT_EQ(child->GetInt64(), std::numeric_limits<int64_t>::min());
 				child = child->GetNextSibling();
 				EXPECT_TRUE(child);
-				EXPECT_EQ(child->GetType(), DocumentNode::Type::Int64);
+				ExpectType(child, DocumentNode::Type::Int64, fromJson);
 				EXPECT_EQ(child->GetInt64(), std::numeric_limits<int64_t>::max());
 				child = child->GetNextSibling();
 				EXPECT_FALSE(child);
@@ -421,12 +447,12 @@ namespace hod
 			{
 				const DocumentNode* minNode = float32Node->GetChild("min");
 				EXPECT_TRUE(minNode);
-				EXPECT_EQ(minNode->GetType(), DocumentNode::Type::Float32);
+				ExpectType(minNode, DocumentNode::Type::Float32, fromJson);
 				EXPECT_EQ(minNode->GetFloat32(), std::numeric_limits<float>::min());
 
 				const DocumentNode* maxNode = float32Node->GetChild("max");
 				EXPECT_TRUE(maxNode);
-				EXPECT_EQ(maxNode->GetType(), DocumentNode::Type::Float32);
+				ExpectType(maxNode, DocumentNode::Type::Float32, fromJson);
 				EXPECT_EQ(maxNode->GetFloat32(), std::numeric_limits<float>::max());
 
 				const DocumentNode* arrayNode = float32Node->GetChild("array");
@@ -435,11 +461,11 @@ namespace hod
 				EXPECT_EQ(arrayNode->GetChildCount(), 2);
 				const DocumentNode* child = arrayNode->GetFirstChild();
 				EXPECT_TRUE(child);
-				EXPECT_EQ(child->GetType(), DocumentNode::Type::Float32);
+				ExpectType(child, DocumentNode::Type::Float32, fromJson);
 				EXPECT_EQ(child->GetFloat32(), std::numeric_limits<float>::min());
 				child = child->GetNextSibling();
 				EXPECT_TRUE(child);
-				EXPECT_EQ(child->GetType(), DocumentNode::Type::Float32);
+				ExpectType(child, DocumentNode::Type::Float32, fromJson);
 				EXPECT_EQ(child->GetFloat32(), std::numeric_limits<float>::max());
 				child = child->GetNextSibling();
 				EXPECT_FALSE(child);
@@ -450,12 +476,12 @@ namespace hod
 			{
 				const DocumentNode* minNode = float64Node->GetChild("min");
 				EXPECT_TRUE(minNode);
-				EXPECT_EQ(minNode->GetType(), DocumentNode::Type::Float64);
+				ExpectType(minNode, DocumentNode::Type::Float64, fromJson);
 				EXPECT_EQ(minNode->GetFloat64(), std::numeric_limits<double>::min());
 
 				const DocumentNode* maxNode = float64Node->GetChild("max");
 				EXPECT_TRUE(maxNode);
-				EXPECT_EQ(maxNode->GetType(), DocumentNode::Type::Float64);
+				ExpectType(maxNode, DocumentNode::Type::Float64, fromJson);
 				EXPECT_EQ(maxNode->GetFloat64(), std::numeric_limits<double>::max());
 
 				const DocumentNode* arrayNode = float64Node->GetChild("array");
@@ -464,11 +490,11 @@ namespace hod
 				EXPECT_EQ(arrayNode->GetChildCount(), 2);
 				const DocumentNode* child = arrayNode->GetFirstChild();
 				EXPECT_TRUE(child);
-				EXPECT_EQ(child->GetType(), DocumentNode::Type::Float64);
+				ExpectType(child, DocumentNode::Type::Float64, fromJson);
 				EXPECT_EQ(child->GetFloat64(), std::numeric_limits<double>::min());
 				child = child->GetNextSibling();
 				EXPECT_TRUE(child);
-				EXPECT_EQ(child->GetType(), DocumentNode::Type::Float64);
+				ExpectType(child, DocumentNode::Type::Float64, fromJson);
 				EXPECT_EQ(child->GetFloat64(), std::numeric_limits<double>::max());
 				child = child->GetNextSibling();
 				EXPECT_FALSE(child);
@@ -533,7 +559,7 @@ namespace hod
 		Document document;
 		FillDocument(document);
 
-		VerifyDocument(document);
+		VerifyDocument(document, false);
 	}
 	TEST(Document, JsonWriter)
 	{
@@ -564,7 +590,7 @@ namespace hod
 
 		String             output;
 		DocumentWriterJson writer; // Indented by default
-		EXPECT_TRUE(writer.Write(document, output));
+		EXPECT_TRUE(writer.WriteText(document, output));
 
 		const char* expected = "{\n"
 							   "\t\"name\": \"Hod\",\n"
@@ -581,6 +607,13 @@ namespace hod
 							   "\t}\n"
 							   "}";
 		EXPECT_STREQ(output.CStr(), expected);
+
+		// Its text read back as a text
+		Document           readDocument;
+		DocumentReaderJson reader;
+		ASSERT_TRUE(reader.ReadText(readDocument, output));
+		EXPECT_EQ(readDocument.GetRootNode()["name"].GetString(), "Hod");
+		EXPECT_EQ(readDocument.GetRootNode()["object"]["value"].GetInt64(), -2);
 	}
 
 	// JSON has no infinity: written as 1e999, read back as one. The largest finite values stay finite.
@@ -600,7 +633,7 @@ namespace hod
 
 		Document           readDocument;
 		DocumentReaderJson reader;
-		ASSERT_TRUE(reader.Read(readDocument, static_cast<const char*>(output.GetBuffer()), output.GetSize()));
+		ASSERT_TRUE(reader.Read(readDocument, output.GetBuffer(), output.GetSize()));
 
 		DocumentNode& root = readDocument.GetRootNode();
 		EXPECT_EQ(root["float32Inf"].GetFloat32(), std::numeric_limits<float>::infinity());
@@ -617,6 +650,39 @@ namespace hod
 		DocumentReaderJson reader;
 		EXPECT_TRUE(reader.Read(document, compactJson, static_cast<uint32_t>(strlen(compactJson))));
 
-		VerifyDocument(document);
+		VerifyDocument(document, true);
+	}
+
+	// What is read stops at its size, nothing expected after it (a null neither): a text cut by its size is read as cut
+	TEST(Document, ReadToItsSize)
+	{
+		const char         text[] = {'{', '"', 'a', '"', ':', '1', '}'}; // No null after it
+		DocumentReaderJson reader;
+
+		Document document;
+		ASSERT_TRUE(reader.Read(document, text, sizeof(text)));
+		EXPECT_EQ(document.GetRootNode()["a"].GetUInt64(), 1u);
+
+		Document cutDocument;
+		EXPECT_FALSE(reader.Read(cutDocument, text, sizeof(text) - 1)); // Without its '}': refused, never completed by what follows
+
+		Document emptyDocument;
+		EXPECT_FALSE(reader.Read(emptyDocument, text, 0)); // Nothing to read
+	}
+
+	// A stream read from its position, to its end without a size
+	TEST(Document, ReadWhatIsLeftOfAStream)
+	{
+		const char   skipped[] = "skip";
+		const char   json[] = "{\"a\":2}";
+		MemoryStream stream;
+		stream.Write(skipped, sizeof(skipped) - 1);
+		stream.Write(json, sizeof(json) - 1);
+		ASSERT_TRUE(stream.Seek(sizeof(skipped) - 1, Stream::SeekOrigin::Begin));
+
+		Document           document;
+		DocumentReaderJson reader;
+		ASSERT_TRUE(reader.Read(document, stream));
+		EXPECT_EQ(document.GetRootNode()["a"].GetUInt64(), 2u);
 	}
 }
