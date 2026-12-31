@@ -8,7 +8,6 @@
 #include <cassert>
 #include <charconv>
 #include <cmath>
-#include <cstring>
 
 namespace hod::inline core
 {
@@ -43,6 +42,48 @@ namespace hod::inline core
 			std::to_chars_result result = std::to_chars(buffer, buffer + sizeof(buffer), value, std::chars_format::scientific);
 			assert(result.ec == std::errc());
 			stream.Write(buffer, (uint32_t)(result.ptr - buffer));
+		}
+
+		/// @brief A key or a string value, between its quotes: '"' and '\' escaped, and every control character (\n, \t... their short
+		/// escape, the others \u00XX: JSON refuses them as they are); the rest, UTF-8 included, as it is
+		void WriteString(const String& value, Stream& stream)
+		{
+			stream.Write("\"", 1);
+			const char* run = value.CStr(); // What is still to write as it is
+			const char* end = run + value.Size();
+			for (const char* character = run; character != end; ++character)
+			{
+				const unsigned char byte = static_cast<unsigned char>(*character);
+				char                escape[6] = {'\\', 0, 0, 0, 0, 0};
+				uint32_t            escapeSize = 2;
+				switch (byte)
+				{
+					case '"': escape[1] = '"'; break;
+					case '\\': escape[1] = '\\'; break;
+					case '\b': escape[1] = 'b'; break;
+					case '\f': escape[1] = 'f'; break;
+					case '\n': escape[1] = 'n'; break;
+					case '\r': escape[1] = 'r'; break;
+					case '\t': escape[1] = 't'; break;
+					default:
+						if (byte >= 0x20)
+						{
+							continue;
+						}
+						escape[1] = 'u';
+						escape[2] = '0';
+						escape[3] = '0';
+						escape[4] = "0123456789abcdef"[byte >> 4];
+						escape[5] = "0123456789abcdef"[byte & 0xF];
+						escapeSize = 6;
+						break;
+				}
+				stream.Write(run, static_cast<uint32_t>(character - run));
+				stream.Write(escape, escapeSize);
+				run = character + 1;
+			}
+			stream.Write(run, static_cast<uint32_t>(end - run));
+			stream.Write("\"", 1);
 		}
 	}
 
@@ -80,9 +121,8 @@ namespace hod::inline core
 		const String& name = node.GetName();
 		if (name.Size() > 0)
 		{
-			stream.Write("\"", 1);
-			stream.Write(name.CStr(), name.Size());
-			stream.Write("\":", 2);
+			WriteString(name, stream);
+			stream.Write(":", 1);
 
 			if (_style == Style::Indented)
 			{
@@ -275,38 +315,7 @@ namespace hod::inline core
 
 			case DocumentNode::Type::String:
 			{
-				stream.Write("\"", 1);
-				const String& value = node.GetString();
-				const char*   pos = std::strpbrk(value.CStr(), "\t\n\r\f\b\"\\");
-				if (pos != nullptr)
-				{
-					String escapedValue = value;
-					pos = std::strpbrk(escapedValue.CStr(), "\t\n\r\f\b\"\\");
-
-					while (pos != nullptr)
-					{
-						switch (*pos)
-						{
-							case '\t': *const_cast<char*>(pos) = 't'; break;
-							case '\n': *const_cast<char*>(pos) = 'n'; break;
-							case '\r': *const_cast<char*>(pos) = 'r'; break;
-							case '\f': *const_cast<char*>(pos) = 'f'; break;
-							case '\b': *const_cast<char*>(pos) = 'b'; break;
-							case '\"': *const_cast<char*>(pos) = '"'; break;
-							case '\\': *const_cast<char*>(pos) = '\\'; break;
-							default: assert(false); break;
-						}
-						size_t offset = pos - escapedValue.CStr();
-						escapedValue.Insert((uint32_t)offset, "\\");
-						pos = std::strpbrk(escapedValue.CStr() + offset + 2, "\t\n\r\f\b\"\\");
-					}
-					stream.Write(escapedValue.CStr(), escapedValue.Size());
-				}
-				else
-				{
-					stream.Write(value.CStr(), value.Size());
-				}
-				stream.Write("\"", 1);
+				WriteString(node.GetString(), stream);
 			}
 			break;
 

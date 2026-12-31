@@ -7,7 +7,7 @@ namespace hod::inline editor
 	extern const uint32_t @ESCAPED_FILE_NAME@_size = sizeof(@ESCAPED_FILE_NAME@);
 
 	extern const char @ESCAPED_FILE_NAME@_reflection[] = @REFLECTION_CONTENTS@;
-	extern const uint32_t @ESCAPED_FILE_NAME@_reflection_size = sizeof(@ESCAPED_FILE_NAME@_reflection);
+	extern const uint32_t @ESCAPED_FILE_NAME@_reflection_size = sizeof(@ESCAPED_FILE_NAME@_reflection) - 1; // Its JSON, without the null ending the literal
 	// clang-format on
 
 	/*

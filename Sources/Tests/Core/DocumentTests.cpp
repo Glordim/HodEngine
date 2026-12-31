@@ -3,6 +3,7 @@
 #include <HodEngine/Core/Document/Document.hpp>
 #include <HodEngine/Core/Document/DocumentWriterJson.hpp>
 #include <HodEngine/Core/Document/DocumentReaderJson.hpp>
+#include <HodEngine/Core/Hash.hpp>
 
 #include <HodEngine/Core/Stream/MemoryStream.hpp>
 
@@ -684,5 +685,150 @@ namespace hod
 		DocumentReaderJson reader;
 		ASSERT_TRUE(reader.Read(document, stream));
 		EXPECT_EQ(document.GetRootNode()["a"].GetUInt64(), 2u);
+	}
+
+	namespace
+	{
+		bool ReadJson(Document& document, std::string_view text)
+		{
+			DocumentReaderJson reader;
+			return reader.ReadText(document, StringView(text.data(), static_cast<uint32_t>(text.size())));
+		}
+	}
+
+	// A string given as a view is its characters, to its size: a view of a longer text (what the JSON reader gives) isn't that text
+	TEST(Document, StringOfAView)
+	{
+		static_assert(Hash::ComputeFnv64(std::string_view("abcdef", 3)) == Hash::ComputeFnv64("abc"));
+		static_assert(Hash::CompilationTimeFnv64("abc") == Hash::ComputeFnv64("abc"));
+		static_assert(Hash::CompilationTimeFnv64("abc") == 15626587013303479755ull && Hash::CompilationTimeFnv64("abcdef") == 2594670854942755800ull); // What it gave
+
+		const char    text[] = "abcdef";
+		Document      document;
+		DocumentNode& root = document.GetRootNode();
+		root.AddChild("view").SetString(std::string_view(text, 3));
+		root.AddChild("whole").SetString(text);
+		root.AddChild("empty").SetString(std::string_view());
+		EXPECT_EQ(root["view"].GetString(), "abc");
+		EXPECT_EQ(root["whole"].GetString(), "abcdef");
+		EXPECT_EQ(root["empty"].GetString(), "");
+	}
+
+	// A string, a key too, written as JSON reads back as it was, and is written again the same: an escape at its start, at its end
+	TEST(Document, JsonStringEscapes)
+	{
+		const char control[] = {'a', '\x01', 'b', '\x1f', 'c', '\x7f', 'd'}; // \x7f isn't a control character for JSON: as it is
+		const char nul[] = {'a', '\0', 'b'};
+
+		Document      document;
+		DocumentNode& root = document.GetRootNode();
+		root.AddChild("quoted").SetString("\"Bonjour\"");
+		root.AddChild("folder").SetString("C:\\Folder\\");
+		root.AddChild("control").SetString(std::string_view(control, sizeof(control)));
+		root.AddChild("nul").SetString(std::string_view(nul, sizeof(nul)));
+		root.AddChild("utf8").SetString("\xC3\x89t\xC3\xA9 \xE3\x82\xB2\xE3\x83\xBC\xE3\x83\xA0 \xF0\x9F\x98\x80"); // Été ゲーム 😀
+		root.AddChild("a \"key\"\\").SetString("value");
+
+		String             text;
+		DocumentWriterJson writer(DocumentWriterJson::Style::Compact);
+		ASSERT_TRUE(writer.WriteText(document, text));
+		EXPECT_STREQ(text.CStr(), "{\"quoted\":\"\\\"Bonjour\\\"\",\"folder\":\"C:\\\\Folder\\\\\",\"control\":\"a\\u0001b\\u001fc\x7f"
+		                          "d\",\"nul\":\"a\\u0000b\",\"utf8\":\"\xC3\x89t\xC3\xA9 \xE3\x82\xB2\xE3\x83\xBC\xE3\x83\xA0 \xF0\x9F\x98\x80\",\"a "
+		                          "\\\"key\\\"\\\\\":\"value\"}");
+
+		Document readDocument;
+		ASSERT_TRUE(ReadJson(readDocument, std::string_view(text.CStr(), text.Size())));
+		DocumentNode& readRoot = readDocument.GetRootNode();
+		EXPECT_EQ(readRoot["quoted"].GetString(), "\"Bonjour\"");
+		EXPECT_EQ(readRoot["folder"].GetString(), "C:\\Folder\\");
+		EXPECT_EQ(std::string_view(readRoot["control"].GetString().CStr(), readRoot["control"].GetString().Size()), std::string_view(control, sizeof(control)));
+		EXPECT_EQ(std::string_view(readRoot["nul"].GetString().CStr(), readRoot["nul"].GetString().Size()), std::string_view(nul, sizeof(nul)));
+		EXPECT_EQ(readRoot["utf8"].GetString(), "\xC3\x89t\xC3\xA9 \xE3\x82\xB2\xE3\x83\xBC\xE3\x83\xA0 \xF0\x9F\x98\x80");
+		ASSERT_NE(readRoot.GetChild("a \"key\"\\"), nullptr);
+		EXPECT_EQ(readRoot["a \"key\"\\"].GetString(), "value");
+
+		String textAgain; // Nothing added at each save
+		ASSERT_TRUE(writer.WriteText(readDocument, textAgain));
+		EXPECT_EQ(textAgain, text);
+	}
+
+	// The escapes another program may write: \/, \u in either case, a pair of surrogates one character, a half alone U+FFFD
+	TEST(Document, JsonReadEscapes)
+	{
+		Document document;
+		ASSERT_TRUE(ReadJson(document, "{\"slash\":\"a\\/b\",\"e\":\"\\u00e9\\u00C9\",\"smiley\":\"\\ud83d\\ude00\",\"firstAlone\":\"\\ud83dx\","
+		                               "\"secondAlone\":\"\\ude00\",\"pairBroken\":\"\\ud83d\\u0041\",\"all\":\"\\\"\\\\\\b\\f\\n\\r\\t\"}"));
+		DocumentNode& root = document.GetRootNode();
+		EXPECT_EQ(root["slash"].GetString(), "a/b");
+		EXPECT_EQ(root["e"].GetString(), "\xC3\xA9\xC3\x89");       // éÉ
+		EXPECT_EQ(root["smiley"].GetString(), "\xF0\x9F\x98\x80");  // 😀
+		EXPECT_EQ(root["firstAlone"].GetString(), "\xEF\xBF\xBDx"); // U+FFFD, then what follows as itself
+		EXPECT_EQ(root["secondAlone"].GetString(), "\xEF\xBF\xBD");
+		EXPECT_EQ(root["pairBroken"].GetString(), "\xEF\xBF\xBD\x41"); // U+FFFD, then A as itself
+		EXPECT_EQ(root["all"].GetString(), "\"\\\b\f\n\r\t");
+	}
+
+	// What JSON's grammar allows: white space around everything, an empty array (an array, not an object), numbers of any form
+	TEST(Document, JsonReadsItsGrammar)
+	{
+		Document document;
+		ASSERT_TRUE(ReadJson(document, " \r\n\t{ \"empty\" : [ ] , \"emptyObject\":{},\"zero\":0,\"negativeZero\":-0,\"exponent\":1E+2,\"small\":1.5e-3,"
+		                               "\"long\":1.000000000000000000000000000000000000000000000000000000000000000000000000001 } \r\n\t"));
+		DocumentNode& root = document.GetRootNode();
+		EXPECT_EQ(root["empty"].GetType(), DocumentNode::Type::Array);
+		EXPECT_EQ(root["empty"].GetChildCount(), 0u);
+		EXPECT_EQ(root["emptyObject"].GetType(), DocumentNode::Type::Object);
+		EXPECT_EQ(root["zero"].GetType(), DocumentNode::Type::UInt64);
+		EXPECT_EQ(root["zero"].GetUInt64(), 0u);
+		EXPECT_EQ(root["negativeZero"].GetType(), DocumentNode::Type::Int64);
+		EXPECT_EQ(root["negativeZero"].GetInt64(), 0);
+		EXPECT_EQ(root["exponent"].GetType(), DocumentNode::Type::Float64);
+		EXPECT_EQ(root["exponent"].GetFloat64(), 100.0);
+		EXPECT_EQ(root["small"].GetFloat64(), 1.5e-3);
+		EXPECT_EQ(root["long"].GetFloat64(), 1.0); // Longer than the copy on the stack
+
+		// An empty array written as one again
+		String             text;
+		DocumentWriterJson writer(DocumentWriterJson::Style::Compact);
+		ASSERT_TRUE(writer.WriteText(document, text));
+		EXPECT_EQ(text.Find("\"empty\":[]"), 1u);
+	}
+
+	// What isn't JSON, or not a document, refused: never read in part
+	TEST(Document, JsonRefusesWhatIsntADocument)
+	{
+		const char* invalidTexts[] = {
+			"{\"a\":1,}",                   // A comma after the last value
+			"{\"a\":[1,]}",                 //
+			"{\"a\":01}",                   // A leading zero
+			"{\"a\":1.}",                   // A fraction without digit
+			"{\"a\":.5}",                   //
+			"{\"a\":1e}",                   // An exponent without digit
+			"{\"a\":-}",                    //
+			"{\"a\":1-2}",                  //
+			"{\"a\":18446744073709551616}", // Too large for a UInt64
+			"{\"a\":-9223372036854775809}", // Too small for an Int64
+			"{\"a\":\"x}",                  // A string without its closing quote
+			"{\"a\":\"\\x\"}",              // An unknown escape
+			"{\"a\":\"\\u12\"}",            // \u without its 4 digits
+			"{\"a\":\"\\u-123\"}",          //
+			"{\"a\":\"line\nbreak\"}",      // A control character as it is
+			"{\"a\" 1}",                    // No ':'
+			"{\"a\":1 \"b\":2}",            // No ','
+			"{a:1}",                        // A key without quotes
+			"{\"a\":tru}",                  //
+			"{\"a\":null}",                 // No null in a document
+			"{\"\":1}",                     // An empty key: it marks an array's element
+			"[1]",                          // A document is an object
+			"{\"a\":1} x",                  // Something after the document's object
+			"{\"a\":1}{\"b\":2}",           //
+			"",                             // Nothing
+			"   ",                          //
+		};
+		for (const char* text : invalidTexts)
+		{
+			Document document;
+			EXPECT_FALSE(ReadJson(document, text)) << text;
+		}
 	}
 }
