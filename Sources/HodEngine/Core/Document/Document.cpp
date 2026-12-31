@@ -46,7 +46,7 @@ namespace hod::inline core
 	/// @return
 	Document::StringId Document::AddString(const std::string_view& str)
 	{
-		StringId hash = Hash::CompilationTimeFnv64(str);
+		StringId hash = Hash::ComputeFnv64(str);
 		_stringTable[hash] = str;
 		return hash;
 	}

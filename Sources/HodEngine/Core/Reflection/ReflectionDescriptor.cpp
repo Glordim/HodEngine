@@ -17,7 +17,7 @@ namespace hod::inline core
 	///@param typeName
 	ReflectionDescriptor::ReflectionDescriptor(const char* typeName, ReflectionDescriptor* parent)
 	: _typeName(typeName)
-	, _type(hod::Hash::CompilationTimeFnv64(_typeName))
+	, _type(hod::Hash::ComputeFnv64(_typeName))
 	, _parent(parent)
 	{
 	}
@@ -26,7 +26,7 @@ namespace hod::inline core
 	/// @param data
 	ReflectionDescriptor::ReflectionDescriptor(const Data& data)
 	: _typeName(data._name.data()) // todo
-	, _type(hod::Hash::CompilationTimeFnv64(_typeName))
+	, _type(hod::Hash::ComputeFnv64(_typeName))
 	, _parent(data._parent)
 	, _allocateFunction(data._allocateFunction)
 	, _deleteFunction(data._deleteFunction)
@@ -43,7 +43,7 @@ namespace hod::inline core
 	void ReflectionDescriptor::Init(const Data& data)
 	{
 		_typeName = data._name.data(); // todo
-		_type = hod::Hash::CompilationTimeFnv64(_typeName);
+		_type = hod::Hash::ComputeFnv64(_typeName);
 		_parent = data._parent;
 		_allocateFunction = data._allocateFunction;
 		_deleteFunction = data._deleteFunction;

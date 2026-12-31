@@ -16,17 +16,24 @@ namespace hod::inline core
 		static constexpr uint64_t FNV_64_BASIS = 14695981039346656037ULL;
 
 	public:
-		static constexpr uint64_t Fnv64(char character, const char* remaining, uint64_t hash)
+		/// @brief FNV-1 of its characters, to its size (a view of a text has no null after it)
+		/// @param basis Another hash, to hash values together
+		static constexpr uint64_t ComputeFnv64(const std::string_view& str, uint64_t basis = FNV_64_BASIS)
 		{
-			return (character == '\0') ? hash : Fnv64(remaining[0], remaining + 1, (hash * FNV_64_PRIME) ^ character);
+			uint64_t hash = basis;
+			for (char character : str)
+			{
+				hash *= FNV_64_PRIME;
+				hash ^= static_cast<uint64_t>(character);
+			}
+			return hash;
 		}
 
-		static constexpr uint64_t CompilationTimeFnv64(const std::string_view& str)
+		/// @brief ComputeFnv64 at compile time, a constant only (a literal: a class's name): the same value
+		static consteval uint64_t CompilationTimeFnv64(const std::string_view& str)
 		{
-			return Fnv64(*str.data(), str.data() + 1, FNV_64_BASIS);
+			return ComputeFnv64(str);
 		}
-
-		static uint64_t ComputeFnv64(const std::string_view& str, uint64_t basis = FNV_64_BASIS);
 
 		static uint64_t ComputeXxh3_64(const std::string_view& str);
 		static uint64_t ComputeXxh3_64(const void* input, size_t length);
