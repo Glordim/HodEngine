@@ -5,9 +5,9 @@
 #include <HodEngine/Core/Document/DocumentReaderJson.hpp>
 #include <HodEngine/Core/FileSystem/FileSystem.hpp>
 #include <HodEngine/Core/FileSystem/StdPath.hpp>
+#include <HodEngine/Core/StringConversion.hpp>
 #include <HodEngine/Core/UID.hpp>
 
-#include <cstdlib>
 #include <filesystem>
 
 #include <fmt/format.h>
@@ -1132,7 +1132,12 @@ namespace hod::inline editor
 		Process::Result output;
 		if (Run({"rev-list", "--count", "@{u}..HEAD"}, output)._success)
 		{
-			_pendingPushCount = static_cast<uint32_t>(std::strtoul(output._output.CStr(), nullptr, 10));
+			const std::string_view text = Trim(output._output);
+			uint32_t               count = 0;
+			if (StringConversion::ParseInt(StringView(text.data(), static_cast<uint32_t>(text.size())), count))
+			{
+				_pendingPushCount = count;
+			}
 		}
 	}
 

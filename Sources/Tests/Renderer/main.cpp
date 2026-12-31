@@ -3,12 +3,13 @@
 #include "VisualMode.hpp"
 
 #include <HodEngine/Core/Memory/DefaultAllocator.hpp>
+#include <HodEngine/Core/StringConversion.hpp>
 #include <HodEngine/Renderer/Renderer.hpp>
 #include <HodEngine/RHI/RhiDevice.hpp>
 #include <HodEngine/Window/Desktop/DesktopWindow.hpp>
 #include <HodEngine/Window/PlatformDisplayManager.hpp>
 
-#include <cstdlib>
+#include <cstdio>
 #include <cstring>
 
 VisualMode& GetVisualMode()
@@ -85,7 +86,12 @@ int main(int argc, char** argv)
 		else if (std::strncmp(argv[index], delayFlag, std::strlen(delayFlag)) == 0)
 		{
 			visualMode._enabled = true;
-			visualMode._delayMs = (uint32_t)std::strtoul(argv[index] + std::strlen(delayFlag), nullptr, 10);
+			const char* delay = argv[index] + std::strlen(delayFlag);
+			if (hod::StringConversion::ParseInt(delay, visualMode._delayMs) == false)
+			{
+				std::fprintf(stderr, "--visual-delay=<ms>: \"%s\" isn't a number of milliseconds\n", delay);
+				return 1;
+			}
 		}
 	}
 

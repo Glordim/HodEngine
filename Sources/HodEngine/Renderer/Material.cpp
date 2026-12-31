@@ -1,10 +1,9 @@
 #include "HodEngine/Renderer/Pch.hpp"
 #include "HodEngine/Renderer/Material.hpp"
 
+#include "HodEngine/Core/StringConversion.hpp"
 #include "HodEngine/RHI/RhiDevice.hpp"
 #include "HodEngine/RHI/ShaderSetDescriptor.hpp"
-
-#include <cstdlib>
 
 namespace hod::inline renderer
 {
@@ -205,9 +204,13 @@ namespace hod::inline renderer
 						{
 							return false;
 						}
-						String index = remaining.SubStr(1, close - 1);
+						uint32_t index = 0;
+						if (StringConversion::ParseInt(remaining.SubStr(1, close - 1), index) == false) // Not "[1]": refused (it was 0, or a negative offset)
+						{
+							return false;
+						}
 
-						offset += member->_size * std::atoi(index.CStr());
+						offset += member->_size * index;
 						remaining = remaining.SubStr(close + 1);
 					}
 					else

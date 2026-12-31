@@ -2,6 +2,8 @@
 #include "Helper.hpp"
 #include "Widgets.hpp"
 
+#include "HodEngine/Core/StringConversion.hpp"
+
 namespace hod::inline imgui
 {
 	void RenderFrame(ImVec2 p_min, ImVec2 p_max, ImU32 fill_col, bool border, float rounding, ImDrawFlags drawFlags)
@@ -305,18 +307,30 @@ namespace hod::inline imgui
 			{
 				return false;
 			}
-			while (*text == ' ' || *text == '#')
+			StringView digits(text);
+			while (digits.Empty() == false && (digits.Front() == ' ' || digits.Front() == '#'))
 			{
-				++text;
+				digits.RemovePrefix(1);
+			}
+			while (digits.Empty() == false && digits.Back() == ' ')
+			{
+				digits.RemoveSuffix(1);
 			}
 
-			// "RRGGBB" keeps the current alpha, "RRGGBBAA" overrides it
-			unsigned int rgba[4] = {};
-			const int    parsedCount = sscanf(text, "%02X%02X%02X%02X", &rgba[0], &rgba[1], &rgba[2], &rgba[3]);
-			if (parsedCount < 3)
+			// "RRGGBB" keeps the current alpha, "RRGGBBAA" overrides it; nothing else (5 digits were read as 3 components)
+			if (digits.Size() != 6 && digits.Size() != 8)
 			{
 				return false;
 			}
+			uint8_t rgba[4] = {};
+			for (uint32_t component = 0; component < digits.Size() / 2; ++component)
+			{
+				if (StringConversion::ParseInt(digits.SubStr(component * 2, 2), rgba[component], 16) == false)
+				{
+					return false;
+				}
+			}
+			const int parsedCount = static_cast<int>(digits.Size() / 2);
 			for (int index = 0; index < ImMin(parsedCount, componentCount); ++index)
 			{
 				col[index] = rgba[index] / 255.0f;

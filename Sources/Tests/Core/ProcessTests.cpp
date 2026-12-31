@@ -6,6 +6,7 @@
 #include <HodEngine/Core/OS.hpp>
 #include <HodEngine/Core/Process/Process.hpp>
 #include <HodEngine/Core/String.hpp>
+#include <HodEngine/Core/StringConversion.hpp>
 #include <HodEngine/Core/Vector.hpp>
 
 #include <algorithm>
@@ -110,7 +111,11 @@ TEST(ProcessChild, DISABLED_Main)
 	{
 		std::cout << arguments[1] << "\n";
 		std::cerr << BeginMarker << arguments[2] << "\n" << EndMarker;
-		exitCode = std::atoi(arguments[3].c_str());
+		if (StringConversion::ParseInt(StringView(arguments[3].c_str(), static_cast<uint32_t>(arguments[3].size())), exitCode) == false)
+		{
+			std::cerr << "outputs: \"" << arguments[3] << "\" isn't an exit code\n";
+			exitCode = 1;
+		}
 	}
 	else if (command == "stdin")
 	{

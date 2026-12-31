@@ -1,5 +1,6 @@
 #include "HodEngine/Core/Pch.hpp"
 #include "HodEngine/Core/Debug.hpp"
+#include "HodEngine/Core/StringConversion.hpp"
 
 #include <dlfcn.h>
 #include <stdio.h>
@@ -26,9 +27,19 @@ namespace hod::inline core
 		{
 			if (strncmp(line, "TracerPid:", 10) == 0)
 			{
-				int tracerPid = atoi(line + 10);
 				fclose(file);
-				return tracerPid != 0;
+				// "TracerPid:\t1234\n": its number between white space, 0 without a debugger
+				StringView value(line + 10);
+				while (value.Empty() == false && (value.Front() == ' ' || value.Front() == '\t'))
+				{
+					value.RemovePrefix(1);
+				}
+				while (value.Empty() == false && (value.Back() == '\n' || value.Back() == '\r' || value.Back() == ' '))
+				{
+					value.RemoveSuffix(1);
+				}
+				uint32_t tracerPid = 0;
+				return StringConversion::ParseInt(value, tracerPid) && tracerPid != 0;
 			}
 		}
 

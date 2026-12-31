@@ -10,6 +10,7 @@
 #include <HodEngine/ImGui/Font/IconsMaterialDesignIcons.h>
 
 #include <HodEngine/Core/Math.hpp>
+#include <HodEngine/Core/StringConversion.hpp>
 #include <HodEngine/Math/Matrix4.hpp>
 #include <HodEngine/Math/Rect.hpp>
 #include <HodEngine/Math/Vector4.hpp>
@@ -66,34 +67,13 @@ namespace hod::inline editor
 		/// @return false when it is not hexadecimal digits only, or too many for a codepoint
 		bool ParseHexadecimal(StringView text, char32_t& value)
 		{
-			if (text.Empty() || text.Size() > 6)
+			uint32_t codepoint = 0;
+			if (text.Size() > 6 || StringConversion::ParseInt(text, codepoint, 16) == false || codepoint > 0x10FFFF)
 			{
 				return false;
 			}
-
-			value = 0;
-			for (char character : text)
-			{
-				uint32_t digit = 0;
-				if (character >= '0' && character <= '9')
-				{
-					digit = (uint32_t)(character - '0');
-				}
-				else if (character >= 'a' && character <= 'f')
-				{
-					digit = (uint32_t)(character - 'a' + 10);
-				}
-				else if (character >= 'A' && character <= 'F')
-				{
-					digit = (uint32_t)(character - 'A' + 10);
-				}
-				else
-				{
-					return false;
-				}
-				value = value * 16 + digit;
-			}
-			return value <= 0x10FFFF;
+			value = codepoint;
+			return true;
 		}
 
 		/// @brief Words apart by spaces or commas. A word is a code ("U+00E9", "0x4E2D", or 4 to 6 hexadecimal digits: "4E2D"), else its characters ("é", "AB").

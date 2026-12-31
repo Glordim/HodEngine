@@ -2,9 +2,8 @@
 #include "HodEngine/Core/Document/DocumentReaderJson.hpp"
 
 #include "HodEngine/Core/Output/OutputService.hpp"
+#include "HodEngine/Core/StringConversion.hpp"
 
-#include <charconv>
-#include <cstdlib>
 #include <cstring>
 
 namespace hod::inline core
@@ -262,32 +261,23 @@ namespace hod::inline core
 		}
 		const uint32_t length = static_cast<uint32_t>(_cursor - start);
 
+		const StringView number(start, length);
 		if (isFloatingPoint)
 		{
-			// std::from_chars has no floating point in libc++ (Android, macOS): strtod, which reads to a null, given a copy ended by one.
-			// 1e999 is an infinity (DocumentWriterJson writes one so), too small a 0: what strtod gives
-			char        buffer[64];
-			String      longCopy; // A number written by hand, longer than the shortest form of any double
-			const char* text = buffer;
-			if (length < sizeof(buffer))
+			double value = 0.0; // 1e999 an infinity (DocumentWriterJson writes one so), too small 0
+			if (StringConversion::ParseFloat(number, value) == false)
 			{
-				std::memcpy(buffer, start, length);
-				buffer[length] = '\0';
+				_cursor = start;
+				return Error("a floating point number that can't be read"); // Never: its grammar is checked
 			}
-			else
-			{
-				longCopy.Assign(start, length);
-				text = longCopy.CStr();
-			}
-			node.SetFloat64(std::strtod(text, nullptr));
+			node.SetFloat64(value);
 			return true;
 		}
 
 		if (isNegative)
 		{
-			int64_t                value = 0;
-			std::from_chars_result result = std::from_chars(start, _cursor, value);
-			if (result.ec != std::errc())
+			int64_t value = 0;
+			if (StringConversion::ParseInt(number, value) == false)
 			{
 				_cursor = start;
 				return Error("an integer too small for an Int64");
@@ -296,9 +286,8 @@ namespace hod::inline core
 		}
 		else
 		{
-			uint64_t               value = 0;
-			std::from_chars_result result = std::from_chars(start, _cursor, value);
-			if (result.ec != std::errc())
+			uint64_t value = 0;
+			if (StringConversion::ParseInt(number, value) == false)
 			{
 				_cursor = start;
 				return Error("an integer too large for a UInt64");
@@ -393,12 +382,7 @@ namespace hod::inline core
 		// Its 4 hexadecimal digits, nothing less, no sign
 		auto parseUnit = [this](uint16_t& unit)
 		{
-			if (_end - _cursor < 4)
-			{
-				return false;
-			}
-			std::from_chars_result result = std::from_chars(_cursor, _cursor + 4, unit, 16);
-			if (result.ec != std::errc() || result.ptr != _cursor + 4)
+			if (_end - _cursor < 4 || StringConversion::ParseInt(StringView(_cursor, 4), unit, 16) == false)
 			{
 				return false;
 			}
