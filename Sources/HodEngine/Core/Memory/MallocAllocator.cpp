@@ -27,7 +27,7 @@ namespace hod::inline core
 		}
 
 #if PLATFORM_WINDOWS
-		return nullptr;
+		return _aligned_realloc(ptr, newSize, alignment); // Its block's alignment: _aligned_malloc's
 #else
 		return std::realloc(ptr, newSize);
 #endif
