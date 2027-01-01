@@ -27,7 +27,7 @@ namespace hod::inline core
 		while (child != nullptr)
 		{
 			DocumentNode* nextChild = child->_nextSibling;
-			DefaultAllocator::GetInstance().Delete(child);
+			_document._nodes.Destroy(child);
 			child = nextChild;
 		}
 	}
@@ -92,7 +92,7 @@ namespace hod::inline core
 	{
 		// TODO check if an other child if same name exist
 
-		DocumentNode* node = DefaultAllocator::GetInstance().New<DocumentNode>(_document, name);
+		DocumentNode* node = _document._nodes.Create(_document, name);
 		if (node->GetName().Empty() == true)
 		{
 			_type = Type::Array;
@@ -120,7 +120,7 @@ namespace hod::inline core
 			return *existing;
 		}
 
-		DocumentNode* node = DefaultAllocator::GetInstance().New<DocumentNode>(_document, name);
+		DocumentNode* node = _document._nodes.Create(_document, name);
 		Attach(*node);
 		return *node;
 	}
@@ -519,7 +519,7 @@ namespace hod::inline core
 		while (child != nullptr)
 		{
 			DocumentNode* nextChild = child->_nextSibling;
-			DefaultAllocator::GetInstance().Delete(child);
+			_document._nodes.Destroy(child);
 			child = nextChild;
 		}
 	}

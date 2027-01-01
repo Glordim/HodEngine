@@ -2,6 +2,7 @@
 #include "HodEngine/Core/Export.hpp"
 
 #include "HodEngine/Core/Document/DocumentNode.hpp"
+#include "HodEngine/Core/Memory/ObjectPool.hpp"
 
 #include <cstdint>
 #include <unordered_map>
@@ -37,7 +38,8 @@ namespace hod::inline core
 		const String& GetString(StringId hash);
 
 	private:
-		DocumentNode _root{*this, ""};
+		ObjectPool<DocumentNode> _nodes; // Its nodes but the root: made first, destroyed last, once the root has destroyed them
+		DocumentNode             _root{*this, ""};
 
 		std::unordered_map<uint64_t, String> _stringTable;
 	};

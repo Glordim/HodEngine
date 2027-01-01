@@ -209,6 +209,39 @@ namespace hod
 
 		VerifyDocument(document);
 	}
+	// Emptied then filled again, its nodes in the slots freed (its pool's): a subtree destroyed, a copy over it, each value its own
+	TEST(Document, ClearedThenFilledAgain)
+	{
+		Document      document;
+		DocumentNode& root = document.GetRootNode();
+		for (uint32_t index = 0; index < 100; ++index)
+		{
+			DocumentNode& child = root.AddChild("");
+			child.AddChild("value").SetInteger(index);
+			child.AddChild("nested").AddChild("deep").SetString("old");
+		}
+		root.Clear();
+		EXPECT_EQ(root.GetChildCount(), 0u);
+
+		for (uint32_t index = 0; index < 50; ++index)
+		{
+			root.AddChild("").AddChild("value").SetInteger(index * 2);
+		}
+		ASSERT_EQ(root.GetChildCount(), 50u);
+		uint32_t index = 0;
+		for (const DocumentNode* child = root.GetFirstChild(); child != nullptr; child = child->GetNextSibling(), ++index)
+		{
+			EXPECT_EQ(child->GetChildCount(), 1u);
+			EXPECT_EQ(child->GetChild("value")->GetUInt32(), index * 2);
+		}
+
+		Document other;
+		other.GetRootNode().AddChild("kept").SetString("yes");
+		root.Copy(other.GetRootNode());
+		EXPECT_EQ(root.GetChildCount(), 1u);
+		EXPECT_EQ(root["kept"].GetString(), "yes");
+	}
+
 	TEST(Document, JsonWriter)
 	{
 		Document document;

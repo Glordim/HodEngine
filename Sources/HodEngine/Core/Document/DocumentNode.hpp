@@ -11,11 +11,14 @@
 namespace hod::inline core
 {
 	class Document;
+	template<typename T>
+	class ObjectPool;
 
+	/// @brief A node of its Document, made in its pool (AddChild), destroyed with its parent or by its Clear
 	class HOD_CORE_API DocumentNode
 	{
 		friend class Document;
-		friend class Allocator;
+		friend class ObjectPool<DocumentNode>;
 
 	public:
 		/// @brief What a node holds, as JSON keeps it: the kind it is read back as. JSON doesn't write the size of a number: whoever reads
