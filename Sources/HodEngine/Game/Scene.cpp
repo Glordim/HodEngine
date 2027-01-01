@@ -224,7 +224,7 @@ namespace hod::inline game
 			}
 		}
 
-		documentNode.AddChild("NextLocalId").SetUInt64(_nextLocalId);
+		documentNode.AddChild("NextLocalId").SetInteger(_nextLocalId);
 
 		return true;
 	}

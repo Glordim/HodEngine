@@ -259,9 +259,15 @@ namespace hod::resource_ref_tests
 		UID invalid;
 		ASSERT_TRUE(Serializer::Serialize(invalid, root.AddChild("_invalid")));
 		DocumentNode& moreThanAUid = root.AddChild("_moreThanAUid");
-		moreThanAUid.AddChild("_low").SetUInt64(1);
-		moreThanAUid.AddChild("_high").SetUInt64(2);
-		moreThanAUid.AddChild("_other").SetUInt64(3);
+		moreThanAUid.AddChild("_low").SetInteger(1);
+		moreThanAUid.AddChild("_high").SetInteger(2);
+		moreThanAUid.AddChild("_other").SetInteger(3);
+		DocumentNode& negative = root.AddChild("_negative");
+		negative.AddChild("_low").SetInteger(-1);
+		negative.AddChild("_high").SetInteger(2);
+		DocumentNode& floatingPoint = root.AddChild("_floatingPoint");
+		floatingPoint.AddChild("_low").SetFloat64(1.0);
+		floatingPoint.AddChild("_high").SetInteger(2);
 		root.AddChild("_notHexadecimal").SetString("zzzzzzzz-zzzz-zzzz-zzzz-zzzzzzzzzzzz");
 		root.AddChild("_name").SetString("Goblin");
 

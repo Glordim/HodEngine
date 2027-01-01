@@ -890,7 +890,7 @@ namespace hod::inline editor
 		{
 			return false;
 		}
-		prefabDocument.GetRootNode().AddChild("NextLocalId").SetUInt64(1);
+		prefabDocument.GetRootNode().AddChild("NextLocalId").SetInteger(1);
 
 		AssetContainer     assetContainer;
 		DocumentWriterJson documentWriter;
@@ -1450,7 +1450,7 @@ namespace hod::inline editor
 		{
 			return nullptr;
 		}
-		prefabDocument.GetRootNode().AddChild("NextLocalId").SetUInt64(nextLocalId);
+		prefabDocument.GetRootNode().AddChild("NextLocalId").SetInteger(nextLocalId);
 
 		AssetContainer     assetContainer;
 		DocumentWriterJson documentWriter;
@@ -1480,7 +1480,7 @@ namespace hod::inline editor
 		{
 			instanceEntry.AddChild("LayoutParams").Copy(*layoutParamsNode);
 		}
-		instanceEntry.AddChild("_localId").SetUInt64(node->GetLocalId());
+		instanceEntry.AddChild("_localId").SetInteger(node->GetLocalId());
 		instanceEntry.AddChild("PrefabInstance").AddChild("Prefab").SetString(asset->GetUid().ToString());
 
 		// A node cut inside goes away (node itself stays cut: the instance has its id)
@@ -2206,7 +2206,7 @@ namespace hod::inline editor
 		{
 			return false;
 		}
-		document.GetRootNode().AddChild("NextLocalId").SetUInt64(_nextLocalId);
+		document.GetRootNode().AddChild("NextLocalId").SetInteger(_nextLocalId);
 
 		Stream& nodesStream = _assetContainer.AddDataBlock("Nodes", false);
 		DocumentWriterJson documentWriter;
@@ -2343,7 +2343,7 @@ namespace hod::inline editor
 			DocumentNode& ids = selection.AddChild("");
 			for (uint64_t scopedLocalId : scopedLocalIds)
 			{
-				ids.AddChild("").SetUInt64(scopedLocalId);
+				ids.AddChild("").SetInteger(scopedLocalId);
 			}
 		}
 		return true;

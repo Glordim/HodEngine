@@ -35,8 +35,8 @@ namespace hod::inline core
 		[[nodiscard]] HOD_CORE_API bool ParseInt(StringView text, uint64_t& out, int base = 10);
 
 		/// @brief A floating point number that is the whole text, by std::from_chars' rules (no white space, no '+', no hexadecimal): decimal
-		/// or scientific ("1", "-0.5", ".5", "1.5e-3"), "inf", "infinity" or "nan" in either case. Too large an infinity (1e999: how DocumentWriterJson
-		/// writes one), too small 0. False otherwise, out left as it was. Its decimal point is the C locale's, '.' while nothing calls setlocale
+		/// or scientific ("1", "-0.5", ".5", "1.5e-3"), "inf", "infinity" or "nan" in either case. Too large an infinity (1e999), too small 0.
+		/// False otherwise, out left as it was. Its decimal point is the C locale's, '.' while nothing calls setlocale
 		/// (read by strtod: libc++ has no floating point std::from_chars)
 		[[nodiscard]] HOD_CORE_API bool ParseFloat(StringView text, float& out);
 		[[nodiscard]] HOD_CORE_API bool ParseFloat(StringView text, double& out);

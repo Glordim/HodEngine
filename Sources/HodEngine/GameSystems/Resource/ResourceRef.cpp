@@ -42,23 +42,25 @@ namespace hod::inline gamesystems
 			return true;
 		}
 
-		/// @brief A UID as Serializer writes it: an object of exactly _low and _high
+		/// @brief A UID as Serializer writes it: an object of exactly _low and _high, two integers of a uint64_t (not a floating point that is one)
 		bool ReadUidObject(const DocumentNode& node, UID& uid)
 		{
 			const DocumentNode* first = node.GetFirstChild();
 			const DocumentNode* second = (first != nullptr) ? first->GetNextSibling() : nullptr;
-			if (second == nullptr || second->GetNextSibling() != nullptr || first->GetType() != DocumentNode::Type::UInt64 ||
-			    second->GetType() != DocumentNode::Type::UInt64)
+			if (second == nullptr || second->GetNextSibling() != nullptr)
 			{
 				return false;
 			}
 			const DocumentNode* low = node.GetChild("_low");
 			const DocumentNode* high = node.GetChild("_high");
-			if (low == nullptr || high == nullptr)
+			uint64_t            lowValue = 0;
+			uint64_t            highValue = 0;
+			if (low == nullptr || high == nullptr || low->GetType() != DocumentNode::Type::Integer || high->GetType() != DocumentNode::Type::Integer ||
+			    low->TryGet(lowValue) == false || high->TryGet(highValue) == false)
 			{
 				return false;
 			}
-			uid = UID(low->GetUInt64(), high->GetUInt64());
+			uid = UID(lowValue, highValue);
 			return true;
 		}
 	}

@@ -978,7 +978,7 @@ namespace hod::inline editor
 			DocumentNode& path = selection.AddChild("");
 			for (uint64_t localId : GetLocalIdPath(entity))
 			{
-				path.AddChild("").SetUInt64(localId);
+				path.AddChild("").SetInteger(localId);
 			}
 		}
 		return true;

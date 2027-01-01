@@ -84,8 +84,7 @@ namespace hod::inline editor
 					}
 					break;
 				}
-				case DocumentNode::Type::Float32:
-				case DocumentNode::Type::Float64:
+				case DocumentNode::Type::Float:
 					outNodes.PushBack(&node);
 					if (outNames != nullptr)
 					{
@@ -98,19 +97,13 @@ namespace hod::inline editor
 
 		double GetFloat(const DocumentNode& node)
 		{
-			return node.GetType() == DocumentNode::Type::Float32 ? (double)node.GetFloat32() : node.GetFloat64();
+			return node.GetFloat64();
 		}
 
+		// A value dragged, written with a float's precision: more than the mouse gives. A double property reads the number written
 		void SetFloat(DocumentNode& node, double value)
 		{
-			if (node.GetType() == DocumentNode::Type::Float32)
-			{
-				node.SetFloat32((float)value);
-			}
-			else
-			{
-				node.SetFloat64(value);
-			}
+			node.SetFloat32(static_cast<float>(value));
 		}
 
 		// The floats of every key of a track (the same ones for all, its keys having its property's type)

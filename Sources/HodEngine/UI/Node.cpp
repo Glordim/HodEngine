@@ -1319,7 +1319,7 @@ namespace hod::inline ui
 		if (_layout != nullptr)
 		{
 			DocumentNode& layoutNode = documentNode.AddChild("Layout");
-			layoutNode.AddChild("Type").SetUInt64(_layout->GetReflectionDescriptorV().GetType());
+			layoutNode.AddChild("Type").SetInteger(_layout->GetReflectionDescriptorV().GetType());
 			if (Serializer::Serialize(_layout, layoutNode) == false)
 			{
 				return false;
@@ -1329,7 +1329,7 @@ namespace hod::inline ui
 		if (_interaction != nullptr)
 		{
 			DocumentNode& interactionNode = documentNode.AddChild("Interaction");
-			interactionNode.AddChild("Type").SetUInt64(_interaction->GetReflectionDescriptorV().GetType());
+			interactionNode.AddChild("Type").SetInteger(_interaction->GetReflectionDescriptorV().GetType());
 			if (Serializer::Serialize(_interaction, interactionNode) == false)
 			{
 				return false;
@@ -1339,7 +1339,7 @@ namespace hod::inline ui
 		if (_view != nullptr)
 		{
 			DocumentNode& viewNode = documentNode.AddChild("View");
-			viewNode.AddChild("Type").SetUInt64(_view->GetReflectionDescriptorV().GetType());
+			viewNode.AddChild("Type").SetInteger(_view->GetReflectionDescriptorV().GetType());
 			if (Serializer::Serialize(_view, viewNode) == false)
 			{
 				return false;
@@ -1376,12 +1376,12 @@ namespace hod::inline ui
 
 	bool Node::SerializeAsChildInDocument(DocumentNode& documentNode)
 	{
-		documentNode.AddChild("Type").SetUInt64(GetReflectionDescriptorV().GetType());
+		documentNode.AddChild("Type").SetInteger(GetReflectionDescriptorV().GetType());
 
 		if (_layoutParams != nullptr)
 		{
 			DocumentNode& layoutParamsNode = documentNode.AddChild("LayoutParams");
-			layoutParamsNode.AddChild("Type").SetUInt64(_layoutParams->GetReflectionDescriptorV().GetType());
+			layoutParamsNode.AddChild("Type").SetInteger(_layoutParams->GetReflectionDescriptorV().GetType());
 			if (Serializer::Serialize(_layoutParams, layoutParamsNode) == false)
 			{
 				return false;
@@ -1548,7 +1548,7 @@ namespace hod::inline ui
 	/// @brief See AddPrefabInstanceFromDocument
 	bool Node::SerializePrefabInstance(DocumentNode& documentNode)
 	{
-		documentNode.AddChild("_localId").SetUInt64(_localId);
+		documentNode.AddChild("_localId").SetInteger(_localId);
 
 		DocumentNode& instanceNode = documentNode.AddChild("PrefabInstance");
 		instanceNode.AddChild("Prefab").SetString(_prefabInstance->GetPrefab().ToString());

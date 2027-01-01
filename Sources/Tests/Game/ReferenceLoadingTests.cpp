@@ -163,7 +163,7 @@ namespace hod::reference_loading_tests
 			document.GetRootNode().AddChild("Name").SetString("Entity");
 			DocumentNode& entitiesNode = document.GetRootNode().AddChild("Entities");
 			ASSERT_TRUE(serializer.SerializeEntity(entity, true, entitiesNode, nextLocalId));
-			document.GetRootNode().AddChild("NextLocalId").SetUInt64(nextLocalId);
+			document.GetRootNode().AddChild("NextLocalId").SetInteger(nextLocalId);
 			DefaultAllocator::GetInstance().Delete(entity);
 
 			DocumentNode& componentsNode = entitiesNode.GetFirstChild()->GetOrAddChild("Components");
@@ -276,7 +276,7 @@ namespace hod::reference_loading_tests
 			ASSERT_TRUE(Serializer::Serialize(prefab, entitiesNode.AddChild("").AddChild("PrefabInstance").AddChild("UID")));
 		};
 		addInstance(first);
-		entitiesNode.AddChild("").AddChild("_localId").SetUInt64(3);
+		entitiesNode.AddChild("").AddChild("_localId").SetInteger(3);
 		addInstance(second);
 		addInstance(first);
 
@@ -389,7 +389,7 @@ namespace hod::reference_loading_tests
 	{
 		Document      document;
 		DocumentNode& entityNode = document.GetRootNode().AddChild("Entities").AddChild("");
-		entityNode.AddChild("_localId").SetUInt64(1);
+		entityNode.AddChild("_localId").SetInteger(1);
 		DocumentNode& instanceNode = entityNode.AddChild("PrefabInstance");
 		UID           missing = UID::GenerateUID();
 		Serializer::Serialize(missing, instanceNode.AddChild("UID"));
@@ -404,7 +404,7 @@ namespace hod::reference_loading_tests
 	{
 		Document      document;
 		DocumentNode& entityNode = document.GetRootNode().AddChild("Entities").AddChild("");
-		entityNode.AddChild("_localId").SetUInt64(1);
+		entityNode.AddChild("_localId").SetInteger(1);
 		DocumentNode& instanceNode = entityNode.AddChild("PrefabInstance");
 		UID           missing = UID::GenerateUID();
 		Serializer::Serialize(missing, instanceNode.AddChild("UID"));

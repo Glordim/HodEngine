@@ -27,14 +27,14 @@ namespace hod
 		static void FillEntities(DocumentNode& entitiesNode)
 		{
 			DocumentNode& entityNode = entitiesNode.AddChild("");
-			entityNode.AddChild("_localId").SetUInt64(1);
+			entityNode.AddChild("_localId").SetInteger(1);
 			entityNode.AddChild("_name").SetString("Body");
 			DocumentNode& componentNode = entityNode.AddChild("Components").AddChild("");
-			componentNode.AddChild("MetaType").SetUInt64(0x1234567890ull);
-			componentNode.AddChild("_localId").SetUInt64(2);
+			componentNode.AddChild("MetaType").SetInteger(static_cast<uint64_t>(0x1234567890));
+			componentNode.AddChild("_localId").SetInteger(2);
 			componentNode.AddChild("_enabled").SetBool(false);
 			componentNode.AddChild("GravityScale").SetFloat32(2.5f);
-			componentNode.AddChild("Mode").SetInt32(2);
+			componentNode.AddChild("Mode").SetInteger(2);
 		}
 	};
 

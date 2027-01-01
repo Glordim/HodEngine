@@ -1,6 +1,13 @@
 #include "HodEngine/Core/Pch.hpp"
 #include "HodEngine/Core/Document/DocumentNode.hpp"
 #include "HodEngine/Core/Document/Document.hpp"
+#include "HodEngine/Core/Output/OutputService.hpp"
+
+#include <cmath>
+#include <limits>
+#include <string_view>
+#include <type_traits>
+#include <utility>
 
 namespace hod::inline core
 {
@@ -215,64 +222,69 @@ namespace hod::inline core
 		_value._bool = value;
 	}
 
-	void DocumentNode::SetInt8(int8_t value)
+	void DocumentNode::SetInteger(int8_t value)
 	{
-		_type = Type::Int8;
-		_value._sint8 = value;
+		SetInteger(static_cast<int64_t>(value));
 	}
 
-	void DocumentNode::SetInt16(int16_t value)
+	void DocumentNode::SetInteger(int16_t value)
 	{
-		_type = Type::Int16;
-		_value._sint16 = value;
+		SetInteger(static_cast<int64_t>(value));
 	}
 
-	void DocumentNode::SetInt32(int32_t value)
+	void DocumentNode::SetInteger(int32_t value)
 	{
-		_type = Type::Int32;
-		_value._sint32 = value;
+		SetInteger(static_cast<int64_t>(value));
 	}
 
-	void DocumentNode::SetInt64(int64_t value)
+	void DocumentNode::SetInteger(int64_t value)
 	{
-		_type = Type::Int64;
-		_value._sint64 = value;
+		if (value < 0)
+		{
+			_type = Type::Integer;
+			_negative = true;
+			_value._sint64 = value;
+		}
+		else
+		{
+			SetInteger(static_cast<uint64_t>(value));
+		}
 	}
 
-	void DocumentNode::SetUInt8(uint8_t value)
+	void DocumentNode::SetInteger(uint8_t value)
 	{
-		_type = Type::UInt8;
-		_value._uint8 = value;
+		SetInteger(static_cast<uint64_t>(value));
 	}
 
-	void DocumentNode::SetUInt16(uint16_t value)
+	void DocumentNode::SetInteger(uint16_t value)
 	{
-		_type = Type::UInt16;
-		_value._uint16 = value;
+		SetInteger(static_cast<uint64_t>(value));
 	}
 
-	void DocumentNode::SetUInt32(uint32_t value)
+	void DocumentNode::SetInteger(uint32_t value)
 	{
-		_type = Type::UInt32;
-		_value._uint32 = value;
+		SetInteger(static_cast<uint64_t>(value));
 	}
 
-	void DocumentNode::SetUInt64(uint64_t value)
+	void DocumentNode::SetInteger(uint64_t value)
 	{
-		_type = Type::UInt64;
+		_type = Type::Integer;
+		_negative = false;
 		_value._uint64 = value;
 	}
 
 	void DocumentNode::SetFloat32(float value)
 	{
-		_type = Type::Float32;
-		_value._float32 = value;
+		_type = Type::Float;
+		_singlePrecision = true;
+		_value._float = value;
 	}
 
 	void DocumentNode::SetFloat64(double value)
 	{
-		_type = Type::Float64;
-		_value._float64 = value;
+		_type = Type::Float;
+		_singlePrecision = false;
+		_value._float = value;
 	}
 
 	void DocumentNode::SetString(const std::string_view& value)
@@ -281,69 +293,190 @@ namespace hod::inline core
 		_value._stringHash = _document.AddString(value);
 	}
 
-	bool DocumentNode::GetBool() const
-	{
-		return _value._bool;
-	}
+	static_assert(std::numeric_limits<float>::is_iec559 && std::numeric_limits<double>::is_iec559, "A double too large for a float converted to an infinity");
 
-	int8_t DocumentNode::GetInt8() const
+	/// @brief An integer in T's range, or a floating point exactly an integer of it
+	template<typename T>
+	bool DocumentNode::TryGetInteger(T& out) const
 	{
-		return _value._sint8;
-	}
-
-	int16_t DocumentNode::GetInt16() const
-	{
-		return _value._sint16;
-	}
-
-	int32_t DocumentNode::GetInt32() const
-	{
-		return _value._sint32;
-	}
-
-	int64_t DocumentNode::GetInt64() const
-	{
-		return _value._sint64;
-	}
-
-	uint8_t DocumentNode::GetUInt8() const
-	{
-		return _value._uint8;
-	}
-
-	uint16_t DocumentNode::GetUInt16() const
-	{
-		return _value._uint16;
-	}
-
-	uint32_t DocumentNode::GetUInt32() const
-	{
-		return _value._uint32;
-	}
-
-	uint64_t DocumentNode::GetUInt64() const
-	{
-		return _value._uint64;
-	}
-
-	float DocumentNode::GetFloat32() const
-	{
-		if (_type == Type::Float64)
+		switch (_type)
 		{
-			return static_cast<float>(_value._float64); // todo
+			case Type::Integer:
+			{
+				if (_negative)
+				{
+					if (std::in_range<T>(_value._sint64) == false)
+					{
+						return false;
+					}
+					out = static_cast<T>(_value._sint64);
+					return true;
+				}
+				if (std::in_range<T>(_value._uint64) == false)
+				{
+					return false;
+				}
+				out = static_cast<T>(_value._uint64);
+				return true;
+			}
+
+			case Type::Float:
+			{
+				// T's range is [-2^digits, 2^digits[ (unsigned: from 0), its bounds exact in a double: an infinity and NaN out of it
+				const double end = std::ldexp(1.0, std::numeric_limits<T>::digits);
+				const double begin = std::is_signed_v<T> ? -end : 0.0;
+				const double value = _value._float;
+				if (value >= begin && value < end && std::trunc(value) == value)
+				{
+					out = static_cast<T>(value);
+					return true;
+				}
+				return false;
+			}
+
+			default: return false;
 		}
-		return _value._float32;
 	}
 
-	double DocumentNode::GetFloat64() const
+	namespace
 	{
-		return _value._float64;
+		/// @brief "Infinity", "-Infinity" or "NaN", exactly (to its size: a null in the text isn't its end): how DocumentWriterJson writes what
+		/// JSON has no number for, no other text
+		template<typename T>
+		bool ReadNonFinite(const String& text, T& out)
+		{
+			const std::string_view view(text.CStr(), text.Size());
+			if (view == "Infinity")
+			{
+				out = std::numeric_limits<T>::infinity();
+				return true;
+			}
+			if (view == "-Infinity")
+			{
+				out = -std::numeric_limits<T>::infinity();
+				return true;
+			}
+			if (view == "NaN")
+			{
+				out = std::numeric_limits<T>::quiet_NaN();
+				return true;
+			}
+			return false;
+		}
+	}
+
+	/// @brief Any number, the nearest of T; an infinity or NaN as DocumentWriterJson writes them
+	template<typename T>
+	bool DocumentNode::TryGetFloatingPoint(T& out) const
+	{
+		switch (_type)
+		{
+			case Type::Integer: out = _negative ? static_cast<T>(_value._sint64) : static_cast<T>(_value._uint64); return true;
+			case Type::Float: out = static_cast<T>(_value._float); return true;
+			case Type::String: return ReadNonFinite(_document.GetString(_value._stringHash), out);
+			default: return false;
+		}
+	}
+
+	bool DocumentNode::TryConvert(int8_t& out) const
+	{
+		return TryGetInteger(out);
+	}
+
+	bool DocumentNode::TryConvert(int16_t& out) const
+	{
+		return TryGetInteger(out);
+	}
+
+	bool DocumentNode::TryConvert(int32_t& out) const
+	{
+		return TryGetInteger(out);
+	}
+
+	bool DocumentNode::TryConvert(int64_t& out) const
+	{
+		return TryGetInteger(out);
+	}
+
+	bool DocumentNode::TryConvert(uint8_t& out) const
+	{
+		return TryGetInteger(out);
+	}
+
+	bool DocumentNode::TryConvert(uint16_t& out) const
+	{
+		return TryGetInteger(out);
+	}
+
+	bool DocumentNode::TryConvert(uint32_t& out) const
+	{
+		return TryGetInteger(out);
+	}
+
+	bool DocumentNode::TryConvert(uint64_t& out) const
+	{
+		return TryGetInteger(out);
+	}
+
+	bool DocumentNode::TryConvert(float& out) const
+	{
+		return TryGetFloatingPoint(out);
+	}
+
+	bool DocumentNode::TryConvert(double& out) const
+	{
+		return TryGetFloatingPoint(out);
+	}
+
+	bool DocumentNode::TryGet(String& out) const
+	{
+		if (_type != Type::String)
+		{
+			return false;
+		}
+		out = _document.GetString(_value._stringHash);
+		return true;
+	}
+
+	namespace
+	{
+		/// @brief Who a message is about
+		const char* NameForMessage(const String& name)
+		{
+			return name.Empty() ? "an array's element" : name.CStr();
+		}
+	}
+
+	void DocumentNode::ReportRefused(const char* typeName, const char* given) const
+	{
+		OUTPUT_ERROR("DocumentNode::Get{}: {} isn't one ({}), {} given", typeName, DescribeValue(), NameForMessage(_name), given);
 	}
 
 	const String& DocumentNode::GetString() const
 	{
-		// TODO add assert if doesn't match with type
+		if (_type != Type::String)
+		{
+			OUTPUT_ERROR("DocumentNode::GetString: {} isn't one ({}), \"\" given", DescribeValue(), NameForMessage(_name));
+			static const String empty;
+			return empty;
+		}
 		return _document.GetString(_value._stringHash);
+	}
+
+	/// @brief
+	/// @return
+	String DocumentNode::DescribeValue() const
+	{
+		switch (_type)
+		{
+			case Type::Object: return "an object";
+			case Type::Array: return "an array";
+			case Type::Bool: return _value._bool ? "true" : "false";
+			case Type::Integer: return _negative ? fmt::format("{}", _value._sint64).c_str() : fmt::format("{}", _value._uint64).c_str();
+			case Type::Float: return _singlePrecision ? fmt::format("{}", static_cast<float>(_value._float)).c_str() : fmt::format("{}", _value._float).c_str();
+			case Type::String: return fmt::format("\"{}\"", _document.GetString(_value._stringHash)).c_str();
+		}
+		return String();
 	}
 
 	/// @brief
@@ -363,6 +496,8 @@ namespace hod::inline core
 
 		_name = source._name;
 		_type = source._type;
+		_negative = source._negative;
+		_singlePrecision = source._singlePrecision;
 
 		if (_type == Type::String)
 		{

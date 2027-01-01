@@ -82,12 +82,12 @@ namespace hod::inline game
 			if (component->GetReflectionDescriptorV().GetType() == MissingComponent::GetReflectionDescriptor().GetType())
 			{
 				componentNode.Copy(static_cast<MissingComponent*>(component)->GetData());
-				componentNode.GetOrAddChild("_localId").SetUInt64(component->GetLocalId());
+				componentNode.GetOrAddChild("_localId").SetInteger(component->GetLocalId());
 				componentNode.GetOrAddChild("_enabled").SetBool(component->GetEnabled());
 				continue;
 			}
 
-			componentNode.AddChild("MetaType").SetUInt64(component->GetReflectionDescriptorV().GetType());
+			componentNode.AddChild("MetaType").SetInteger(component->GetReflectionDescriptorV().GetType());
 			if (Serializer::Serialize(
 					component, componentNode,
 					std::bind(&SceneSerializer::CustomComponentSerializationCallback, this, std::placeholders::_1, std::placeholders::_2, std::placeholders::_3)) == false)
@@ -149,11 +149,11 @@ namespace hod::inline game
 			DocumentNode& overrideTargetNode = overrideNode.AddChild("Target");
 			if (override._type == PrefabUtility::PrefabOverride::Type::Entity)
 			{
-				overrideTargetNode.AddChild("Type").SetInt64(static_cast<int64_t>(PrefabUtility::PrefabOverride::Type::Entity));
+				overrideTargetNode.AddChild("Type").SetInteger(static_cast<int64_t>(PrefabUtility::PrefabOverride::Type::Entity));
 			}
 			else // Component
 			{
-				overrideTargetNode.AddChild("Type").SetInt64(static_cast<int64_t>(PrefabUtility::PrefabOverride::Type::Component));
+				overrideTargetNode.AddChild("Type").SetInteger(static_cast<int64_t>(PrefabUtility::PrefabOverride::Type::Component));
 			}
 
 			overrideTargetNode.AddChild("LocalIds").SetValues(ArrayView(override._target));
@@ -573,8 +573,8 @@ namespace hod::inline game
 				for (auto it = routes.RBegin(); it != routes.REnd(); ++it)
 				{
 					DocumentNode& routeNode = documentNode.AddChild("");
-					routeNode.AddChild("Entity").SetUInt64(it->_entityId);
-					routeNode.AddChild("Component").SetUInt64(it->_componentId);
+					routeNode.AddChild("Entity").SetInteger(it->_entityId);
+					routeNode.AddChild("Component").SetInteger(it->_componentId);
 				}
 			}
 		}

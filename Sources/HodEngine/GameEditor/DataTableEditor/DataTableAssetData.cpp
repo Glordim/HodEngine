@@ -67,7 +67,7 @@ namespace hod::inline editor
 	/// @return
 	bool DataTableAssetData::Write(DocumentNode& documentNode) const
 	{
-		documentNode.AddChild("Type").SetUInt64(_rowType);
+		documentNode.AddChild("Type").SetInteger(_rowType);
 
 		DocumentNode& rowsNode = documentNode.AddChild("Rows");
 		for (const Row& row : _rows)

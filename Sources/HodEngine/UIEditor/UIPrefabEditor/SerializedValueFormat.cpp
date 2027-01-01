@@ -30,16 +30,20 @@ namespace hod::inline editor
 				return text + ")";
 			}
 			case DocumentNode::Type::Bool: return node.GetBool() ? "true" : "false";
-			case DocumentNode::Type::Int8: std::snprintf(buffer, sizeof(buffer), "%d", (int)node.GetInt8()); break;
-			case DocumentNode::Type::Int16: std::snprintf(buffer, sizeof(buffer), "%d", (int)node.GetInt16()); break;
-			case DocumentNode::Type::Int32: std::snprintf(buffer, sizeof(buffer), "%d", (int)node.GetInt32()); break;
-			case DocumentNode::Type::Int64: std::snprintf(buffer, sizeof(buffer), "%lld", (long long)node.GetInt64()); break;
-			case DocumentNode::Type::UInt8: std::snprintf(buffer, sizeof(buffer), "%u", (unsigned)node.GetUInt8()); break;
-			case DocumentNode::Type::UInt16: std::snprintf(buffer, sizeof(buffer), "%u", (unsigned)node.GetUInt16()); break;
-			case DocumentNode::Type::UInt32: std::snprintf(buffer, sizeof(buffer), "%u", (unsigned)node.GetUInt32()); break;
-			case DocumentNode::Type::UInt64: std::snprintf(buffer, sizeof(buffer), "%llu", (unsigned long long)node.GetUInt64()); break;
-			case DocumentNode::Type::Float32: std::snprintf(buffer, sizeof(buffer), "%.3g", (double)node.GetFloat32()); break;
-			case DocumentNode::Type::Float64: std::snprintf(buffer, sizeof(buffer), "%.3g", node.GetFloat64()); break;
+			case DocumentNode::Type::Integer:
+			{
+				int64_t signedValue = 0; // A negative one is an int64_t; one above its range a uint64_t only
+				if (node.TryGet(signedValue))
+				{
+					std::snprintf(buffer, sizeof(buffer), "%lld", (long long)signedValue);
+				}
+				else
+				{
+					std::snprintf(buffer, sizeof(buffer), "%llu", (unsigned long long)node.GetUInt64());
+				}
+				break;
+			}
+			case DocumentNode::Type::Float: std::snprintf(buffer, sizeof(buffer), "%.3g", node.GetFloat64()); break;
 			case DocumentNode::Type::String: return String("\"") + node.GetString() + "\"";
 		}
 		return buffer;

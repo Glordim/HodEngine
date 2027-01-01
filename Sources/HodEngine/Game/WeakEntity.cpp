@@ -14,7 +14,7 @@ namespace hod::inline game
             {
                 const WeakEntity* weakEntity = static_cast<const WeakEntity*>(instance);
                 uint64_t id = weakEntity->GetForSerialization();
-                documentNode.AddChild("Id").SetUInt64(id);
+                documentNode.AddChild("Id").SetInteger(id);
                 //Serializer::Serialize(id, documentNode);
                 return true;
             },

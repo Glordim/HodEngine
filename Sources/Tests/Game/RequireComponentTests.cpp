@@ -227,11 +227,11 @@ namespace hod
 
 		Document      source;
 		DocumentNode& entityNode = source.GetRootNode().AddChild("");
-		entityNode.AddChild("_localId").SetUInt64(1);
+		entityNode.AddChild("_localId").SetInteger(1);
 		entityNode.AddChild("_name").SetString("Entity");
 		DocumentNode& componentNode = entityNode.AddChild("Components").AddChild("");
-		componentNode.AddChild("MetaType").SetUInt64(NeedsBaseComponent::GetReflectionDescriptor().GetType());
-		componentNode.AddChild("_localId").SetUInt64(2);
+		componentNode.AddChild("MetaType").SetInteger(NeedsBaseComponent::GetReflectionDescriptor().GetType());
+		componentNode.AddChild("_localId").SetInteger(2);
 
 		SceneSerializer loader;
 		ASSERT_TRUE(loader.Deserialize(source.GetRootNode()));

@@ -21,8 +21,8 @@ namespace hod::inline game
 		[](const void* instance, DocumentNode& documentNode)
 		{
 			const ZOrder* zorder = static_cast<const ZOrder*>(instance);
-			documentNode.AddChild("Layer").SetUInt16(zorder->GetLayer());
-			documentNode.AddChild("InternalOrder").SetInt16(zorder->GetInternalOrder());
+			documentNode.AddChild("Layer").SetInteger(zorder->GetLayer());
+			documentNode.AddChild("InternalOrder").SetInteger(zorder->GetInternalOrder());
 			return true;
 		},
 		[](void* instance, const DocumentNode& documentNode)

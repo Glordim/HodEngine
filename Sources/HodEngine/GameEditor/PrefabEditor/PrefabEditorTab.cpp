@@ -133,7 +133,7 @@ namespace hod::inline editor
 		SceneSerializer sceneSerializer;
 		document.GetRootNode().AddChild("Name").SetString(name);
 		bool serialized = sceneSerializer.SerializeEntity(rootEntity, true, document.GetRootNode().AddChild("Entities"), nextLocalId);
-		document.GetRootNode().AddChild("NextLocalId").SetUInt64(nextLocalId);
+		document.GetRootNode().AddChild("NextLocalId").SetInteger(nextLocalId);
 		DefaultAllocator::GetInstance().Delete(rootEntity);
 		if (serialized == false)
 		{

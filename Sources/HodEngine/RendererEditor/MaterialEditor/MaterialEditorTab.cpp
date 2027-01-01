@@ -326,28 +326,28 @@ namespace hod::inline editor
 		{
 			DocumentNode& node = defaultInstanceParamsNode.AddChild("");
 			node.AddChild("Name").SetString(param._name);
-			node.AddChild("Type").SetUInt8((uint8_t)param._type);
+			node.AddChild("Type").SetInteger(static_cast<uint64_t>(param._type));
 			node.AddChild("Value").SetFloat32(param._value.floatValue);
 		}
 		for (const ShaderParamVec2& param : _vec2Parameters)
 		{
 			DocumentNode& node = defaultInstanceParamsNode.AddChild("");
 			node.AddChild("Name").SetString(param._name);
-			node.AddChild("Type").SetUInt8((uint8_t)param._type);
+			node.AddChild("Type").SetInteger(static_cast<uint64_t>(param._type));
 			Serializer::Serialize(param._value, node.AddChild("Value"));
 		}
 		for (const ShaderParamVec4& param : _vec4Parameters)
 		{
 			DocumentNode& node = defaultInstanceParamsNode.AddChild("");
 			node.AddChild("Name").SetString(param._name);
-			node.AddChild("Type").SetUInt8((uint8_t)param._type);
+			node.AddChild("Type").SetInteger(static_cast<uint64_t>(param._type));
 			Serializer::Serialize(param._value, node.AddChild("Value"));
 		}
 		for (const ShaderParamTexture& param : _textureParameters)
 		{
 			DocumentNode& node = defaultInstanceParamsNode.AddChild("");
 			node.AddChild("Name").SetString(param._name);
-			node.AddChild("Type").SetUInt8((uint8_t)param._type);
+			node.AddChild("Type").SetInteger(static_cast<uint64_t>(param._type));
 			Serializer::Serialize(param._value, node.AddChild("Value"));
 		}
 

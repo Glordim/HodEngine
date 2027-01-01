@@ -18,7 +18,7 @@ namespace hod
 		SceneSerializer sceneSerializer;
 		document.GetRootNode().AddChild("Name").SetString("Goblin");
 		ASSERT_TRUE(sceneSerializer.SerializeEntity(root, true, document.GetRootNode().AddChild("Entities"), nextLocalId));
-		document.GetRootNode().AddChild("NextLocalId").SetUInt64(nextLocalId);
+		document.GetRootNode().AddChild("NextLocalId").SetInteger(nextLocalId);
 	}
 
 	// What the editor reads in a prefab's document to find its root and rename it (PrefabEditorTab::NameRootEntityAfterAsset):

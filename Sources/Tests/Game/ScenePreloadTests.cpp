@@ -497,7 +497,7 @@ namespace hod::scene_preload_tests
 		// An instance of a missing prefab
 		Document      document;
 		DocumentNode& entityNode = document.GetRootNode().AddChild("Entities").AddChild("");
-		entityNode.AddChild("_localId").SetUInt64(1);
+		entityNode.AddChild("_localId").SetInteger(1);
 		DocumentNode& instanceNode = entityNode.AddChild("PrefabInstance");
 		UID           missingPrefab = UID::GenerateUID();
 		Serializer::Serialize(missingPrefab, instanceNode.AddChild("UID"));

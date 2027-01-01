@@ -1,6 +1,5 @@
 #include "HodEngine/Core/Pch.hpp"
 #include "HodEngine/Core/Document/DocumentWriterJson.hpp"
-#include "HodEngine/Core/Output/OutputService.hpp"
 #include "HodEngine/Core/Stream/MemoryStream.hpp"
 #include "HodEngine/Core/Stream/Stream.hpp"
 #include "HodEngine/Core/String.hpp"
@@ -13,33 +12,41 @@ namespace hod::inline core
 {
 	namespace
 	{
-		/// @brief Shortest representation that reads back to the same value. JSON has no infinity: one is written as
-		/// a number too large for any floating point type (1e999), which DocumentReaderJson (strtod) reads back as an
-		/// infinity. Nor NaN, which can't be kept: written as 0, with an error.
+		/// @brief Shortest representation that reads back to the same value, in its type's precision. JSON has no infinity nor NaN: one
+		/// is written as the string "Infinity", "-Infinity" or "NaN" (as Protocol Buffers' JSON does), read back by DocumentNode's float getters
 		template<typename _Type_>
 		void WriteFloatingPoint(_Type_ value, Stream& stream)
 		{
+			if (std::isnan(value))
+			{
+				stream.Write("\"NaN\"", 5);
+				return;
+			}
 			if (std::isinf(value))
 			{
 				if (value > 0)
 				{
-					stream.Write("1e999", 5);
+					stream.Write("\"Infinity\"", 10);
 				}
 				else
 				{
-					stream.Write("-1e999", 6);
+					stream.Write("\"-Infinity\"", 11);
 				}
-				return;
-			}
-			if (std::isnan(value))
-			{
-				OUTPUT_ERROR("DocumentWriterJson: NaN can't be written in JSON, written as 0");
-				stream.Write("0.0", 3);
 				return;
 			}
 
 			char                 buffer[256];
 			std::to_chars_result result = std::to_chars(buffer, buffer + sizeof(buffer), value, std::chars_format::scientific);
+			assert(result.ec == std::errc());
+			stream.Write(buffer, (uint32_t)(result.ptr - buffer));
+		}
+
+		/// @brief Its digits, a '-' first if it is negative
+		template<typename _Type_>
+		void WriteInteger(_Type_ value, Stream& stream)
+		{
+			char                 buffer[32];
+			std::to_chars_result result = std::to_chars(buffer, buffer + sizeof(buffer), value);
 			assert(result.ec == std::errc());
 			stream.Write(buffer, (uint32_t)(result.ptr - buffer));
 		}
@@ -229,87 +236,30 @@ namespace hod::inline core
 			}
 			break;
 
-			case DocumentNode::Type::Int8:
+			case DocumentNode::Type::Integer:
 			{
-				char                 buffer[256];
-				std::to_chars_result result = std::to_chars(buffer, buffer + sizeof(buffer), node.GetInt8());
-				assert(result.ec == std::errc());
-				stream.Write(buffer, (uint32_t)(result.ptr - buffer));
+				uint64_t value = 0; // Not negative, the usual case: TryGet's inline one; a negative one an int64_t
+				if (node.TryGet(value))
+				{
+					WriteInteger(value, stream);
+				}
+				else
+				{
+					WriteInteger(node.GetInt64(), stream);
+				}
 			}
 			break;
 
-			case DocumentNode::Type::Int16:
+			case DocumentNode::Type::Float:
 			{
-				char                 buffer[256];
-				std::to_chars_result result = std::to_chars(buffer, buffer + sizeof(buffer), node.GetInt16());
-				assert(result.ec == std::errc());
-				stream.Write(buffer, (uint32_t)(result.ptr - buffer));
-			}
-			break;
-
-			case DocumentNode::Type::Int32:
-			{
-				char                 buffer[256];
-				std::to_chars_result result = std::to_chars(buffer, buffer + sizeof(buffer), node.GetInt32());
-				assert(result.ec == std::errc());
-				stream.Write(buffer, (uint32_t)(result.ptr - buffer));
-			}
-			break;
-
-			case DocumentNode::Type::Int64:
-			{
-				char                 buffer[256];
-				std::to_chars_result result = std::to_chars(buffer, buffer + sizeof(buffer), node.GetInt64());
-				assert(result.ec == std::errc());
-				stream.Write(buffer, (uint32_t)(result.ptr - buffer));
-			}
-			break;
-
-			case DocumentNode::Type::UInt8:
-			{
-				char                 buffer[256];
-				std::to_chars_result result = std::to_chars(buffer, buffer + sizeof(buffer), node.GetUInt8());
-				assert(result.ec == std::errc());
-				stream.Write(buffer, (uint32_t)(result.ptr - buffer));
-			}
-			break;
-
-			case DocumentNode::Type::UInt16:
-			{
-				char                 buffer[256];
-				std::to_chars_result result = std::to_chars(buffer, buffer + sizeof(buffer), node.GetUInt16());
-				assert(result.ec == std::errc());
-				stream.Write(buffer, (uint32_t)(result.ptr - buffer));
-			}
-			break;
-
-			case DocumentNode::Type::UInt32:
-			{
-				char                 buffer[256];
-				std::to_chars_result result = std::to_chars(buffer, buffer + sizeof(buffer), node.GetUInt32());
-				assert(result.ec == std::errc());
-				stream.Write(buffer, (uint32_t)(result.ptr - buffer));
-			}
-			break;
-
-			case DocumentNode::Type::UInt64:
-			{
-				char                 buffer[256];
-				std::to_chars_result result = std::to_chars(buffer, buffer + sizeof(buffer), node.GetUInt64());
-				assert(result.ec == std::errc());
-				stream.Write(buffer, (uint32_t)(result.ptr - buffer));
-			}
-			break;
-
-			case DocumentNode::Type::Float32:
-			{
-				WriteFloatingPoint(node.GetFloat32(), stream);
-			}
-			break;
-
-			case DocumentNode::Type::Float64:
-			{
-				WriteFloatingPoint(node.GetFloat64(), stream);
+				if (node.IsSinglePrecision())
+				{
+					WriteFloatingPoint(node.GetFloat32(), stream);
+				}
+				else
+				{
+					WriteFloatingPoint(node.GetFloat64(), stream);
+				}
 			}
 			break;
 

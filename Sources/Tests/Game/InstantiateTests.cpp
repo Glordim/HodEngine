@@ -82,7 +82,7 @@ namespace hod::instantiate_tests
 			SceneSerializer serializer;
 			document.GetRootNode().AddChild("Name").SetString("Source");
 			serializer.SerializeEntity(_source, true, document.GetRootNode().AddChild("Entities"), nextLocalId);
-			document.GetRootNode().AddChild("NextLocalId").SetUInt64(nextLocalId);
+			document.GetRootNode().AddChild("NextLocalId").SetInteger(nextLocalId);
 
 			DocumentWriterJson writer;
 			writer.Write(document, _stream);

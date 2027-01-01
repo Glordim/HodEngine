@@ -212,8 +212,8 @@ namespace hod::inline core
 		return Error("a value expected");
 	}
 
-	/// @brief JSON's grammar: -?(0|[1-9][0-9]*)(.[0-9]+)?([eE][+-]?[0-9]+)?; an integer is a UInt64, a negative one an Int64, any other a Float64
-	/// (JSON doesn't write the types: the widest of each kind)
+	/// @brief JSON's grammar: -?(0|[1-9][0-9]*)(.[0-9]+)?([eE][+-]?[0-9]+)?; an integer is an Integer (-0 the integer 0), any other a Float
+	/// with a double's precision (JSON doesn't write the types: the widest of each kind, its reader asks for its own)
 	bool DocumentReaderJson::ParseNumber(DocumentNode& node)
 	{
 		const char* start = _cursor;
@@ -264,7 +264,7 @@ namespace hod::inline core
 		const StringView number(start, length);
 		if (isFloatingPoint)
 		{
-			double value = 0.0; // 1e999 an infinity (DocumentWriterJson writes one so), too small 0
+			double value = 0.0; // 1e999 an infinity (another program's way to write one), too small 0
 			if (StringConversion::ParseFloat(number, value) == false)
 			{
 				_cursor = start;
@@ -280,9 +280,9 @@ namespace hod::inline core
 			if (StringConversion::ParseInt(number, value) == false)
 			{
 				_cursor = start;
-				return Error("an integer too small for an Int64");
+				return Error("an integer below -2^63, the smallest of a document");
 			}
-			node.SetInt64(value);
+			node.SetInteger(value);
 		}
 		else
 		{
@@ -290,9 +290,9 @@ namespace hod::inline core
 			if (StringConversion::ParseInt(number, value) == false)
 			{
 				_cursor = start;
-				return Error("an integer too large for a UInt64");
+				return Error("an integer above 2^64 - 1, the largest of a document");
 			}
-			node.SetUInt64(value);
+			node.SetInteger(value);
 		}
 		return true;
 	}

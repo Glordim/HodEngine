@@ -16,6 +16,22 @@
 
 namespace hod::inline core
 {
+	namespace
+	{
+		/// @brief An element of an array of values; refused (another kind, out of its range), an error and its type's default, so the others keep their index
+		template<typename T>
+		T ReadElement(const DocumentNode& node, const ReflectionPropertyArray& property)
+		{
+			T value {};
+			if (node.TryGet(value) == false)
+			{
+				OUTPUT_ERROR("Serializer: an element of {} ({}) can't be {}: its type's default instead", property.GetName(),
+				             ReflectionPropertyVariable::_typeLabels[static_cast<uint8_t>(property.GetType())], node.DescribeValue());
+			}
+			return value;
+		}
+	}
+
 	/// @brief
 	/// @param reflectionDescriptor
 	/// @param instance
@@ -151,7 +167,7 @@ namespace hod::inline core
 	/// @return
 	bool Serializer::SerializeWithType(const ReflectionDescriptor& reflectionDescriptor, const void* instance, DocumentNode& documentNode)
 	{
-		documentNode.GetOrAddChild("Type").SetUInt64(reflectionDescriptor.GetType());
+		documentNode.GetOrAddChild("Type").SetInteger(reflectionDescriptor.GetType());
 		return Serializer::Serialize(reflectionDescriptor, instance, documentNode);
 	}
 
@@ -356,14 +372,14 @@ namespace hod::inline core
 		switch (property->GetType())
 		{
 			case ReflectionPropertyVariable::Type::Bool: varNode.SetBool(*reinterpret_cast<const bool*>(variableAddress)); break;
-			case ReflectionPropertyVariable::Type::Int8: varNode.SetInt8(*reinterpret_cast<const int8_t*>(variableAddress)); break;
-			case ReflectionPropertyVariable::Type::Int16: varNode.SetInt16(*reinterpret_cast<const int16_t*>(variableAddress)); break;
-			case ReflectionPropertyVariable::Type::Int32: varNode.SetInt32(*reinterpret_cast<const int32_t*>(variableAddress)); break;
-			case ReflectionPropertyVariable::Type::Int64: varNode.SetInt64(*reinterpret_cast<const int64_t*>(variableAddress)); break;
-			case ReflectionPropertyVariable::Type::UInt8: varNode.SetUInt8(*reinterpret_cast<const uint8_t*>(variableAddress)); break;
-			case ReflectionPropertyVariable::Type::UInt16: varNode.SetUInt16(*reinterpret_cast<const uint16_t*>(variableAddress)); break;
-			case ReflectionPropertyVariable::Type::UInt32: varNode.SetUInt32(*reinterpret_cast<const uint32_t*>(variableAddress)); break;
-			case ReflectionPropertyVariable::Type::UInt64: varNode.SetUInt64(*reinterpret_cast<const uint64_t*>(variableAddress)); break;
+			case ReflectionPropertyVariable::Type::Int8: varNode.SetInteger(*reinterpret_cast<const int8_t*>(variableAddress)); break;
+			case ReflectionPropertyVariable::Type::Int16: varNode.SetInteger(*reinterpret_cast<const int16_t*>(variableAddress)); break;
+			case ReflectionPropertyVariable::Type::Int32: varNode.SetInteger(*reinterpret_cast<const int32_t*>(variableAddress)); break;
+			case ReflectionPropertyVariable::Type::Int64: varNode.SetInteger(*reinterpret_cast<const int64_t*>(variableAddress)); break;
+			case ReflectionPropertyVariable::Type::UInt8: varNode.SetInteger(*reinterpret_cast<const uint8_t*>(variableAddress)); break;
+			case ReflectionPropertyVariable::Type::UInt16: varNode.SetInteger(*reinterpret_cast<const uint16_t*>(variableAddress)); break;
+			case ReflectionPropertyVariable::Type::UInt32: varNode.SetInteger(*reinterpret_cast<const uint32_t*>(variableAddress)); break;
+			case ReflectionPropertyVariable::Type::UInt64: varNode.SetInteger(*reinterpret_cast<const uint64_t*>(variableAddress)); break;
 			case ReflectionPropertyVariable::Type::Float32: varNode.SetFloat32(*reinterpret_cast<const float*>(variableAddress)); break;
 			case ReflectionPropertyVariable::Type::Float64: varNode.SetFloat64(*reinterpret_cast<const double*>(variableAddress)); break;
 			case ReflectionPropertyVariable::Type::String: varNode.SetString(*reinterpret_cast<const String*>(variableAddress)); break;
@@ -392,22 +408,28 @@ namespace hod::inline core
 		const DocumentNode* varNode = documentNode.GetChild(overrideNodeName);
 		if (varNode != nullptr)
 		{
+			bool read = true;
 			switch (property->GetType())
 			{
-				case ReflectionPropertyVariable::Type::Bool: *reinterpret_cast<bool*>(variableAddress) = varNode->GetBool(); break;
-				case ReflectionPropertyVariable::Type::Int8: *reinterpret_cast<int8_t*>(variableAddress) = varNode->GetInt8(); break;
-				case ReflectionPropertyVariable::Type::Int16: *reinterpret_cast<int16_t*>(variableAddress) = varNode->GetInt16(); break;
-				case ReflectionPropertyVariable::Type::Int32: *reinterpret_cast<int32_t*>(variableAddress) = varNode->GetInt32(); break;
-				case ReflectionPropertyVariable::Type::Int64: *reinterpret_cast<int64_t*>(variableAddress) = varNode->GetInt64(); break;
-				case ReflectionPropertyVariable::Type::UInt8: *reinterpret_cast<uint8_t*>(variableAddress) = varNode->GetUInt8(); break;
-				case ReflectionPropertyVariable::Type::UInt16: *reinterpret_cast<uint16_t*>(variableAddress) = varNode->GetUInt16(); break;
-				case ReflectionPropertyVariable::Type::UInt32: *reinterpret_cast<uint32_t*>(variableAddress) = varNode->GetUInt32(); break;
-				case ReflectionPropertyVariable::Type::UInt64: *reinterpret_cast<uint64_t*>(variableAddress) = varNode->GetUInt64(); break;
-				case ReflectionPropertyVariable::Type::Float32: *reinterpret_cast<float*>(variableAddress) = varNode->GetFloat32(); break;
-				case ReflectionPropertyVariable::Type::Float64: *reinterpret_cast<double*>(variableAddress) = varNode->GetFloat64(); break;
-				case ReflectionPropertyVariable::Type::String: *reinterpret_cast<String*>(variableAddress) = varNode->GetString(); break;
+				case ReflectionPropertyVariable::Type::Bool: read = varNode->TryGet(*reinterpret_cast<bool*>(variableAddress)); break;
+				case ReflectionPropertyVariable::Type::Int8: read = varNode->TryGet(*reinterpret_cast<int8_t*>(variableAddress)); break;
+				case ReflectionPropertyVariable::Type::Int16: read = varNode->TryGet(*reinterpret_cast<int16_t*>(variableAddress)); break;
+				case ReflectionPropertyVariable::Type::Int32: read = varNode->TryGet(*reinterpret_cast<int32_t*>(variableAddress)); break;
+				case ReflectionPropertyVariable::Type::Int64: read = varNode->TryGet(*reinterpret_cast<int64_t*>(variableAddress)); break;
+				case ReflectionPropertyVariable::Type::UInt8: read = varNode->TryGet(*reinterpret_cast<uint8_t*>(variableAddress)); break;
+				case ReflectionPropertyVariable::Type::UInt16: read = varNode->TryGet(*reinterpret_cast<uint16_t*>(variableAddress)); break;
+				case ReflectionPropertyVariable::Type::UInt32: read = varNode->TryGet(*reinterpret_cast<uint32_t*>(variableAddress)); break;
+				case ReflectionPropertyVariable::Type::UInt64: read = varNode->TryGet(*reinterpret_cast<uint64_t*>(variableAddress)); break;
+				case ReflectionPropertyVariable::Type::Float32: read = varNode->TryGet(*reinterpret_cast<float*>(variableAddress)); break;
+				case ReflectionPropertyVariable::Type::Float64: read = varNode->TryGet(*reinterpret_cast<double*>(variableAddress)); break;
+				case ReflectionPropertyVariable::Type::String: read = varNode->TryGet(*reinterpret_cast<String*>(variableAddress)); break;
 
 				default: assert(false); break;
+			}
+			if (read == false)
+			{
+				OUTPUT_ERROR("Serializer: {} ({}) can't be {}: left as it was", property->GetName(),
+				             ReflectionPropertyVariable::_typeLabels[static_cast<uint8_t>(property->GetType())], varNode->DescribeValue());
 			}
 		}
 
@@ -432,7 +454,7 @@ namespace hod::inline core
 
 		switch (property->GetType())
 		{
-			// case ReflectionPropertyVariable::Type::Bool: arrayNode.SetValues(ArrayView<bool>(*reinterpret_cast<const Vector<bool>*>(arrayAddress))); break;
+			case ReflectionPropertyVariable::Type::Bool: arrayNode.SetValues(ArrayView<bool>(*reinterpret_cast<const Vector<bool>*>(arrayAddress))); break;
 			case ReflectionPropertyVariable::Type::Int8: arrayNode.SetValues(ArrayView<int8_t>(*reinterpret_cast<const Vector<int8_t>*>(arrayAddress))); break;
 			case ReflectionPropertyVariable::Type::Int16: arrayNode.SetValues(ArrayView<int16_t>(*reinterpret_cast<const Vector<int16_t>*>(arrayAddress))); break;
 			case ReflectionPropertyVariable::Type::Int32: arrayNode.SetValues(ArrayView<int32_t>(*reinterpret_cast<const Vector<int32_t>*>(arrayAddress))); break;
@@ -495,18 +517,18 @@ namespace hod::inline core
 			{
 				switch (property->GetType())
 				{
-					case ReflectionPropertyVariable::Type::Bool: reinterpret_cast<Vector<bool>*>(arrayAddress)->push_back(varNode->GetBool()); break;
-					case ReflectionPropertyVariable::Type::Int8: reinterpret_cast<Vector<int8_t>*>(arrayAddress)->push_back(varNode->GetInt8()); break;
-					case ReflectionPropertyVariable::Type::Int16: reinterpret_cast<Vector<int16_t>*>(arrayAddress)->push_back(varNode->GetInt16()); break;
-					case ReflectionPropertyVariable::Type::Int32: reinterpret_cast<Vector<int32_t>*>(arrayAddress)->push_back(varNode->GetInt32()); break;
-					case ReflectionPropertyVariable::Type::Int64: reinterpret_cast<Vector<int64_t>*>(arrayAddress)->push_back(varNode->GetInt64()); break;
-					case ReflectionPropertyVariable::Type::UInt8: reinterpret_cast<Vector<uint8_t>*>(arrayAddress)->push_back(varNode->GetUInt8()); break;
-					case ReflectionPropertyVariable::Type::UInt16: reinterpret_cast<Vector<uint16_t>*>(arrayAddress)->push_back(varNode->GetUInt16()); break;
-					case ReflectionPropertyVariable::Type::UInt32: reinterpret_cast<Vector<uint32_t>*>(arrayAddress)->push_back(varNode->GetUInt32()); break;
-					case ReflectionPropertyVariable::Type::UInt64: reinterpret_cast<Vector<uint64_t>*>(arrayAddress)->push_back(varNode->GetUInt64()); break;
-					case ReflectionPropertyVariable::Type::Float32: reinterpret_cast<Vector<float>*>(arrayAddress)->push_back(varNode->GetFloat32()); break;
-					case ReflectionPropertyVariable::Type::Float64: reinterpret_cast<Vector<double>*>(arrayAddress)->push_back(varNode->GetFloat64()); break;
-					case ReflectionPropertyVariable::Type::String: reinterpret_cast<Vector<String>*>(arrayAddress)->push_back(varNode->GetString()); break;
+					case ReflectionPropertyVariable::Type::Bool: reinterpret_cast<Vector<bool>*>(arrayAddress)->push_back(ReadElement<bool>(*varNode, *property)); break;
+					case ReflectionPropertyVariable::Type::Int8: reinterpret_cast<Vector<int8_t>*>(arrayAddress)->push_back(ReadElement<int8_t>(*varNode, *property)); break;
+					case ReflectionPropertyVariable::Type::Int16: reinterpret_cast<Vector<int16_t>*>(arrayAddress)->push_back(ReadElement<int16_t>(*varNode, *property)); break;
+					case ReflectionPropertyVariable::Type::Int32: reinterpret_cast<Vector<int32_t>*>(arrayAddress)->push_back(ReadElement<int32_t>(*varNode, *property)); break;
+					case ReflectionPropertyVariable::Type::Int64: reinterpret_cast<Vector<int64_t>*>(arrayAddress)->push_back(ReadElement<int64_t>(*varNode, *property)); break;
+					case ReflectionPropertyVariable::Type::UInt8: reinterpret_cast<Vector<uint8_t>*>(arrayAddress)->push_back(ReadElement<uint8_t>(*varNode, *property)); break;
+					case ReflectionPropertyVariable::Type::UInt16: reinterpret_cast<Vector<uint16_t>*>(arrayAddress)->push_back(ReadElement<uint16_t>(*varNode, *property)); break;
+					case ReflectionPropertyVariable::Type::UInt32: reinterpret_cast<Vector<uint32_t>*>(arrayAddress)->push_back(ReadElement<uint32_t>(*varNode, *property)); break;
+					case ReflectionPropertyVariable::Type::UInt64: reinterpret_cast<Vector<uint64_t>*>(arrayAddress)->push_back(ReadElement<uint64_t>(*varNode, *property)); break;
+					case ReflectionPropertyVariable::Type::Float32: reinterpret_cast<Vector<float>*>(arrayAddress)->push_back(ReadElement<float>(*varNode, *property)); break;
+					case ReflectionPropertyVariable::Type::Float64: reinterpret_cast<Vector<double>*>(arrayAddress)->push_back(ReadElement<double>(*varNode, *property)); break;
+					case ReflectionPropertyVariable::Type::String: reinterpret_cast<Vector<String>*>(arrayAddress)->push_back(ReadElement<String>(*varNode, *property)); break;
 					case ReflectionPropertyVariable::Type::Object:
 					{
 						property->InsertElement(instance, property->GetElementCount(instance));
