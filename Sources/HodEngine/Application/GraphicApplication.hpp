@@ -38,7 +38,7 @@ namespace hod::inline application
 
 		struct RendererConfig
 		{
-			bool _rhiValidationLayers = false; // The graphics API's validation (RhiDevice::InitInfo::_validationLayers): off unless asked
+			bool _rhiValidationLayers = false; // The graphics API's validation (RhiDevice::InitInfo::_validationLayers): as the game's build says (its BuildSettings), off for the editor
 		};
 
 		virtual void ConfigureRenderer(RendererConfig& /*rendererConfig*/) {}

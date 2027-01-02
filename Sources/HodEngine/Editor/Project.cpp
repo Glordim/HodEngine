@@ -51,6 +51,26 @@
 
 namespace hod::inline editor
 {
+	namespace
+	{
+		/// @brief A file the project's CMake reads, written again only when it changes: its builds configure again then
+		bool WriteGeneratedFile(const Path& path, const std::string& content)
+		{
+			const String contentString(content.data(), static_cast<uint32_t>(content.size()));
+			String       existing;
+			if (FileSystem::GetInstance()->Exists(path) && FileSystem::GetInstance()->ReadAllText(path, existing) && existing == contentString)
+			{
+				return true;
+			}
+			if (FileSystem::GetInstance()->CreateDirectories(path.ParentPath()) == false || FileSystem::GetInstance()->WriteAllText(path, contentString) == false)
+			{
+				OUTPUT_ERROR("Failed to write {}", path);
+				return false;
+			}
+			return true;
+		}
+	}
+
 	DESCRIBE_REFLECTED_CLASS(Project)
 	{
 		HOD_PROPERTY(_name);
@@ -441,6 +461,7 @@ namespace hod::inline editor
 		GenerateCMakePresets();    // The engine's paths for the IDEs follow the editor opening the project (not needed by the editor itself)
 		UpdateProductIdentity();   // Its identity for the game run in the editor, the project settings read (see Load)
 		GenerateProductSettings(); // And for its build
+		GenerateBuildSettings();
 		return true;
 	}
 
@@ -652,6 +673,10 @@ namespace hod::inline editor
 		{
 			UpdateProductIdentity();          // What the game run in the editor knows
 			return GenerateProductSettings(); // What its build graves in its executable
+		}
+		if (settings.GetReflectionDescriptorV().GetType() == BuildSettings::GetReflectionDescriptor().GetType())
+		{
+			return GenerateBuildSettings();
 		}
 		return true;
 	}
@@ -953,21 +978,24 @@ namespace hod::inline editor
 		                                  "set(HOD_PRODUCT_VERSION_PATCH {})\n",
 		                                  bracket(productSettings->_name), bracket(productSettings->GetExecutableName()), bracket(productSettings->_identifier),
 		                                  bracket(productSettings->_company), productSettings->_version._major, productSettings->_version._minor, productSettings->_version._patch);
-		const String contentString(content.data(), static_cast<uint32_t>(content.size()));
+		return WriteGeneratedFile(_projectPath.ParentPath() / "Cache" / "Generated" / "ProductSettings.cmake", content);
+	}
 
-		// Written again only when it changes: the build configures again then
-		const Path path = _projectPath.ParentPath() / "Cache" / "Generated" / "ProductSettings.cmake";
-		String     existing;
-		if (FileSystem::GetInstance()->Exists(path) && FileSystem::GetInstance()->ReadAllText(path, existing) && existing == contentString)
+	/// @brief
+	/// @return
+	bool Project::GenerateBuildSettings() const
+	{
+		const BuildSettings* buildSettings = BuildSettings::Get();
+		if (buildSettings == nullptr)
 		{
-			return true;
-		}
-		if (FileSystem::GetInstance()->CreateDirectories(path.ParentPath()) == false || FileSystem::GetInstance()->WriteAllText(path, contentString) == false)
-		{
-			OUTPUT_ERROR("Failed to write {}", path);
 			return false;
 		}
-		return true;
+
+		const std::string content = fmt::format("# Written by the editor from ProjectSettings/BuildSettings.json (Project::GenerateBuildSettings), don't edit\n"
+		                                        "# The graphics API's validation in the applications, never in Shipping (hod_add_build_settings, hod_deploy_runtime_files)\n"
+		                                        "set(HOD_BUILD_VALIDATION_LAYERS {})\n",
+		                                        buildSettings->_validationLayers ? "ON" : "OFF");
+		return WriteGeneratedFile(_projectPath.ParentPath() / "Cache" / "Generated" / "BuildSettings.cmake", content);
 	}
 
 	/// @brief

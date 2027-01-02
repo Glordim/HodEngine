@@ -7,6 +7,7 @@
 #include "HodEngine/Core/Reflection/ReflectionProperty.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitColumns.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitDescription.hpp"
+#include "HodEngine/Core/Reflection/Traits/ReflectionTraitDevelopmentOnly.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitEnabledIf.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitHide.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitPlaceholder.hpp"
@@ -103,6 +104,31 @@ namespace hod::inline editor
 			return propertyHighlight;
 		}
 
+		/// @brief A word in a small frame after the last item, what it means in its tooltip
+		void DrawBadge(const char* text, const char* tooltip)
+		{
+			ImGui::SameLine();
+			const ImGuiStyle& style = ImGui::GetStyle();
+			const ImVec2      textSize = ImGui::CalcTextSize(text);
+			const ImVec2      size(textSize.x + style.FramePadding.x * 2.0f, textSize.y + 2.0f);
+			const ImVec2      min(ImGui::GetCursorScreenPos().x, ImGui::GetCursorScreenPos().y + (ImGui::GetFrameHeight() - size.y) * 0.5f);
+			ImGui::Dummy(ImVec2(size.x, ImGui::GetFrameHeight()));
+			ImGui::SetItemTooltip("%s", tooltip);
+
+			const ImU32 color = ImGui::GetColorU32(ImGuiCol_TextDisabled);
+			ImGui::GetWindowDrawList()->AddRect(min, ImVec2(min.x + size.x, min.y + size.y), color, style.FrameRounding);
+			ImGui::GetWindowDrawList()->AddText(ImVec2(min.x + style.FramePadding.x, min.y + 1.0f), color, text);
+		}
+
+		/// @brief What a property's traits say of its scope, after its label
+		void DrawBadges(const ReflectionProperty& property)
+		{
+			if (property.FindTrait<ReflectionTraitDevelopmentOnly>() != nullptr)
+			{
+				DrawBadge("Dev", "Only in a Development build, without effect in Shipping");
+			}
+		}
+
 		/// @return The property of an object by its name, nullptr without it
 		EditorReflectedProperty* FindReflectedProperty(EditorReflectedObject& object, std::string_view name)
 		{
@@ -135,9 +161,16 @@ namespace hod::inline editor
 			{
 				return false;
 			}
-			// The labels as wide as out of a table
+			// The labels as wide as out of a table, as their text in a value's place, narrower
 			const float columnWeight = 0.6f / static_cast<float>(Max(columns.Size(), 1u));
-			ImGui::TableSetupColumn(onlyValue ? "" : property.GetDisplayName().CStr(), ImGuiTableColumnFlags_WidthStretch, 0.4f);
+			if (onlyValue)
+			{
+				ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed);
+			}
+			else
+			{
+				ImGui::TableSetupColumn(property.GetDisplayName().CStr(), ImGuiTableColumnFlags_WidthStretch, 0.4f);
+			}
 			for (EditorReflectedProperty* column : columns)
 			{
 				ImGui::TableSetupColumn(column->GetReflectionProperty()->GetDisplayName().CStr(), ImGuiTableColumnFlags_WidthStretch, columnWeight);
@@ -165,6 +198,7 @@ namespace hod::inline editor
 					ImGui::AlignTextToFramePadding();
 					ImGui::TextUnformatted(rowProperty.GetDisplayName().CStr());
 					DrawDescriptionTooltip(rowProperty);
+					DrawBadges(rowProperty);
 					for (uint32_t columnIndex = 0; columnIndex < columns.Size(); ++columnIndex)
 					{
 						ImGui::TableNextColumn();
@@ -780,6 +814,17 @@ namespace hod::inline editor
 		{
 			changed |= DrawObjectColumns(reflectedProperty, onlyValue);
 		}
+		else if (instanceDescriptor->FindTrait<ReflectionTraitTabs>() != nullptr)
+		{
+			if (onlyValue == false)
+			{
+				changed |= BeginProperty(reflectedProperty);
+				ImGui::SameLine(ImGui::GetContentRegionAvail().x * 0.4f);
+			}
+			ImGui::BeginGroup(); // The tab bar and what is under it, all in the value's place
+			changed |= ReflectionDrawer::DrawDescriptor(*reflectedProperty.GetEditorReflectedObject());
+			ImGui::EndGroup();
+		}
 		else
 		{
 			bool opened = ImGui::CollapsingHeader(property->GetDisplayName().CStr());
@@ -790,11 +835,7 @@ namespace hod::inline editor
 			}
 			if (opened == true)
 			{
-				EditorReflectedObject* subEditorReflectedObject = reflectedProperty.GetEditorReflectedObject();
-				for (EditorReflectedProperty* subEditorReflectedProperty : subEditorReflectedObject->GetProperties())
-				{
-					changed |= ReflectionDrawer::DrawProperty(*subEditorReflectedProperty);
-				}
+				changed |= ReflectionDrawer::DrawDescriptor(*reflectedProperty.GetEditorReflectedObject());
 			}
 		}
 		return changed;
@@ -841,6 +882,7 @@ namespace hod::inline editor
 		ImGui::TextUnformatted(editorReflectedProperty.GetReflectionProperty()->GetDisplayName().CStr());
 		DrawDescriptionTooltip(*editorReflectedProperty.GetReflectionProperty());
 		changed |= DrawContextMenu(editorReflectedProperty);
+		DrawBadges(*editorReflectedProperty.GetReflectionProperty());
 
 		return changed;
 	}

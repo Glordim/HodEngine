@@ -27,6 +27,14 @@
 #include <HodEngine/Core/Profiler.hpp>
 #include <HodEngine/Core/Thread/Thread.hpp>
 
+#if defined(HOD_APPLICATION_STATIC)
+extern "C"
+{
+	// Generated in the application build (BuildSettings.generated.cpp, see hod_add_build_settings): what the project's BuildSettings choose
+	bool HodAreRhiValidationLayersEnabled();
+}
+#endif
+
 namespace hod::inline application
 {
 	bool GraphicApplication::RunInternal()
@@ -98,6 +106,9 @@ namespace hod::inline application
 	bool GraphicApplication::InitRenderer()
 	{
 		RendererConfig config;
+#if defined(HOD_APPLICATION_STATIC)
+		config._rhiValidationLayers = HodAreRhiValidationLayersEnabled();
+#endif
 		ConfigureRenderer(config);
 
 		RhiDevice::InitInfo initInfo;

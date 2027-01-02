@@ -21,11 +21,12 @@ namespace hod::inline application
 		return RunInternal();
 	}
 
-	/// @brief Launched with --EnableRhiValidationLayers: the graphics API's validation (off otherwise; not in Shipping, ignored there)
+	/// @brief Launched with --EnableRhiValidationLayers: the graphics API's validation (otherwise as the game's BuildSettings say; not in Shipping,
+	/// ignored there)
 	/// @param rendererConfig
 	void DesktopApplication::ConfigureRenderer(RendererConfig& rendererConfig)
 	{
 		ArgumentParser argumentParser(_argc, _argv);
-		rendererConfig._rhiValidationLayers = argumentParser.GetArgument('\0', "EnableRhiValidationLayers") != nullptr;
+		rendererConfig._rhiValidationLayers |= argumentParser.GetArgument('\0', "EnableRhiValidationLayers") != nullptr;
 	}
 }

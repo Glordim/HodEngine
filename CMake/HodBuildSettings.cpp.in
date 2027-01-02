@@ -1,0 +1,14 @@
+// clang-format off
+// Generated at configure time by hod_add_build_settings (HodEngineConfig.cmake) from Cache/Generated/BuildSettings.cmake, written by the editor
+// from the project's BuildSettings, don't edit: what its build chooses for the game, graved in its executable
+
+// Called by GraphicApplication::InitRenderer: whether the graphics API's validation is on from the start (see RhiDevice::InitInfo). Never in
+// Shipping, the engine has none there
+extern "C" bool HodAreRhiValidationLayersEnabled()
+{
+#if defined(HOD_SHIPPING)
+	return false;
+#else
+	return @HOD_BUILD_VALIDATION_LAYERS_LITERAL@;
+#endif
+}

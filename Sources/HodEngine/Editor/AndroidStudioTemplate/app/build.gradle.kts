@@ -34,6 +34,12 @@ android {
         }
     }
 
+    packaging {
+        jniLibs {
+            excludes += listOf<String>([[EXCLUDED_JNI_LIBS]])
+        }
+    }
+
     buildTypes {
         release {
             // R8: the Java code and the resources never used are left out (see proguard-rules.pro)

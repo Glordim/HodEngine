@@ -232,7 +232,7 @@ No console opened, in every config: what it writes goes to the debugger (OutputD
 # Android: the launch arguments, through the extras of the intent starting it
 
 Android has no command line: AndroidApplication gets no argv, so what a desktop program is asked for by its launch arguments can't be there
-- --EnableRhiValidationLayers first: the Development APK packages the Vulkan validation layer (jniLibs), nothing can enable it
+- --EnableRhiValidationLayers first: a Development APK has the Vulkan validation layer when its BuildSettings ask for it, always on then
 - Read the extras of the activity's intent (getIntent().getExtras() through JNI), given by adb shell am start -n <package>/<activity>
   --ez EnableRhiValidationLayers true, then AndroidApplication::ConfigureRenderer as DesktopApplication's
 - Maybe the same names as the desktop's arguments (one place reading both), so that each launch argument is asked for the same on every platform

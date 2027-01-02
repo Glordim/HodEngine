@@ -87,6 +87,9 @@ namespace hod::inline editor
 		/// @brief Cache/Generated/ProductSettings.cmake, the game's identity for its build (graved in its executable: hod_add_product_identity in
 		/// HodEngineConfig.cmake), written again when it changes: as the project opens and when its ProductSettings are saved
 		bool GenerateProductSettings() const;
+		/// @brief Cache/Generated/BuildSettings.cmake, what its BuildSettings choose for its builds (hod_add_build_settings in HodEngineConfig.cmake), as
+		/// GenerateProductSettings
+		bool GenerateBuildSettings() const;
 		bool ConfigureProjectModules() const;
 		bool BuildProjectModules() const;
 

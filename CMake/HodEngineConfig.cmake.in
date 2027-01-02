@@ -205,8 +205,32 @@ if(TARGET HodEngine::RHI AND NOT APPLE AND NOT ANDROID)
 	unset(_VVL_JSON)
 endif()
 
+# The project's BuildSettings, in the caller's scope (HOD_BUILD_VALIDATION_LAYERS: the graphics API's validation, never in Shipping whatever it
+# says, Debug taking what Development does): Cache/Generated/BuildSettings.cmake, written by the editor (see Project::GenerateBuildSettings);
+# configured again when it changes
+macro(hod_read_build_settings)
+	if(NOT EXISTS "${CMAKE_SOURCE_DIR}/Cache/Generated/BuildSettings.cmake")
+		message(FATAL_ERROR "${CMAKE_SOURCE_DIR}/Cache/Generated/BuildSettings.cmake doesn't exist: open the project in the editor, it writes it (the game's BuildSettings)")
+	endif()
+	include("${CMAKE_SOURCE_DIR}/Cache/Generated/BuildSettings.cmake")
+endmacro()
+
+# What the project's BuildSettings choose for the game, graved in its executable (HodBuildSettings.cpp.in)
+function(hod_add_build_settings target)
+	hod_read_build_settings()
+	set(HOD_BUILD_VALIDATION_LAYERS_LITERAL "false")
+	if(HOD_BUILD_VALIDATION_LAYERS)
+		set(HOD_BUILD_VALIDATION_LAYERS_LITERAL "true")
+	endif()
+	set(source "${CMAKE_CURRENT_BINARY_DIR}/BuildSettings.generated.cpp")
+	configure_file("${_HOD_CONFIG_DIR}/HodBuildSettings.cpp.in" "${source}" @ONLY)
+	target_sources(${target} PRIVATE "${source}")
+endfunction()
+
 function(hod_deploy_runtime_files target)
-	if (NOT ANDROID)
+	# Only when the project's BuildSettings ask for it (Android's: left out of its APK by Gradle, see ApplicationBuild)
+	hod_read_build_settings()
+	if (HOD_BUILD_VALIDATION_LAYERS AND NOT ANDROID)
 		get_target_property(_lib  HodEngine::RHI HOD_VALIDATION_LAYER_LIB)
 		get_target_property(_json HodEngine::RHI HOD_VALIDATION_LAYER_JSON)
 
@@ -420,6 +444,7 @@ function(hod_add_project_runtime_module name)
 	if(HOD_PROJECT_BUILD_TYPE STREQUAL "Application")
 		hod_add_engine_modules_entry_points(${name} ${engineModules} ${name}) # The project's runtime module last
 		hod_add_product_identity(${name})
+		hod_add_build_settings(${name})
 		if(ANDROID)
 			target_link_options(${name} PRIVATE
 				"-Wl,--undefined=Java_com_google_androidgamesdk_GameActivity_initializeNativeCode"

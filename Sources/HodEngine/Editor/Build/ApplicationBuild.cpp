@@ -311,7 +311,7 @@ namespace hod::inline editor
 		if (platform == Platform::Android)
 		{
 			const BuildSettings* buildSettings = BuildSettings::Get();
-			const Vector<String> abis = (buildSettings != nullptr ? *buildSettings : BuildSettings())._android.Get(config).GetAbis();
+			const Vector<String> abis = (buildSettings != nullptr ? *buildSettings : BuildSettings())._abi._android.Get(config).GetAbis();
 			for (const String& abi : abis)
 			{
 				if (isInstalledFor(std::string_view(abi.CStr(), abi.Length())) == false)
@@ -492,7 +492,7 @@ namespace hod::inline editor
 	Vector<String> ApplicationBuild::CheckBuildSettings(const BuildSettings& settings, Platform platform, Config config)
 	{
 		Vector<String> errors;
-		if (platform == Platform::Android && settings._android.Get(config).GetAbis().Empty())
+		if (platform == Platform::Android && settings._abi._android.Get(config).GetAbis().Empty())
 		{
 			errors.PushBack(fmt::format("no processor is chosen for Android in {}: check arm64 or x86_64 in File > Build > Build Settings", ToString(config)).c_str());
 		}
@@ -854,10 +854,13 @@ namespace hod::inline editor
 		const Path            appDirPath = destination / "app";
 
 		std::string abis; // "arm64-v8a", "x86_64"
-		for (const String& abi : _buildSettings._android.Get(_config).GetAbis())
+		for (const String& abi : _buildSettings._abi._android.Get(_config).GetAbis())
 		{
 			abis += fmt::format("{}\"{}\"", abis.empty() ? "" : ", ", abi);
 		}
+
+		// The engine's Vulkan validation layer, in the jniLibs of Development whatever the project asks for
+		const String excludedJniLibs = _buildSettings.HasValidationLayers(_config) ? "" : "\"**/libVkLayer_khronos_validation.so\"";
 
 		return FillTemplate(destination / "settings.gradle.kts", {{"[[PROJECT_NAME]]", runtimeModuleName}}) &&
 		       FillTemplate(appDirPath / "build.gradle.kts", {{"[[PRODUCT_IDENTIFIER]]", _productSettings._identifier},
@@ -867,6 +870,7 @@ namespace hod::inline editor
 		                                                      {"[[PROJECT_GAME_CMAKELIST]]", cmakeLists.GetString()},
 		                                                      {"[[PROJECT_CMAKE_ARGS]]", cmakeArgs.c_str()},
 		                                                      {"[[PROJECT_ABIS]]", abis.c_str()},
+		                                                      {"[[EXCLUDED_JNI_LIBS]]", excludedJniLibs},
 		                                                      {"[[EXTERNAL_JAR_DIR]]", externalJarDirPath.GetString()},
 		                                                      {"[[JNI_LIBS_DIR]]", jniLibsDirPath.GetString()}}) &&
 		       FillTemplate(appDirPath / "src" / "main" / "AndroidManifest.xml", {{"[[PROJECT_NAME]]", runtimeModuleName}}) &&
@@ -889,6 +893,13 @@ namespace hod::inline editor
 		const bool shipping = _config == Config::Shipping;
 		const Path projectDirPath = buildDir / "AndroidStudioProject";
 
+		// Packaged from nothing: Gradle would change the previous one in place, leaving what was in it as a hole, its size kept
+		const Path outputsDirPath = projectDirPath / "app" / "build" / "outputs" / "apk";
+		if (EmptyDirectory(outputsDirPath) == false)
+		{
+			return false;
+		}
+
 		// Its wrapper as gradlew runs it, without a shell in between (gradlew.bat would need cmd.exe and its quoting)
 		Process::Desc desc;
 		desc._program = AndroidTools::GetJavaPath(javaHomePath).GetString();
@@ -903,7 +914,6 @@ namespace hod::inline editor
 			return false;
 		}
 
-		const Path outputsDirPath = projectDirPath / "app" / "build" / "outputs" / "apk";
 		const Path builtApkPath = shipping ? outputsDirPath / "release" / "app-release-unsigned.apk" : outputsDirPath / "debug" / "app-debug.apk";
 		const Path apkPath = buildDir / GetApkFileName(_productSettings, _config);
 		if (FileSystem::GetInstance()->CopyFile(builtApkPath, apkPath, true) == false)

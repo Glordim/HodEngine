@@ -5,12 +5,13 @@
 
 #include <HodEngine/Core/Reflection/Traits/ReflectionTraitColumns.hpp>
 #include <HodEngine/Core/Reflection/Traits/ReflectionTraitDescription.hpp>
+#include <HodEngine/Core/Reflection/Traits/ReflectionTraitDevelopmentOnly.hpp>
 #include <HodEngine/Core/Reflection/Traits/ReflectionTraitDisplayName.hpp>
 #include <HodEngine/Core/Reflection/Traits/ReflectionTraitTabs.hpp>
 
 namespace hod::inline editor
 {
-	DESCRIBE_REFLECTED_CLASS(AndroidConfigBuildSettings)
+	DESCRIBE_REFLECTED_CLASS(AndroidConfigAbiSettings)
 	{
 		ReflectionProperty* arm64Property = HOD_PROPERTY(_arm64);
 		arm64Property->AddTrait<ReflectionTraitDisplayName>("arm64");
@@ -21,22 +22,33 @@ namespace hod::inline editor
 		x86_64Property->AddTrait<ReflectionTraitDescription>("The emulator of a PC, some Chromebooks");
 	}
 
-	DESCRIBE_REFLECTED_CLASS(AndroidBuildSettings)
+	DESCRIBE_REFLECTED_CLASS(AndroidAbiSettings)
 	{
 		HOD_PROPERTY(_development);
 		HOD_PROPERTY(_shipping);
 	}
 
-	DESCRIBE_REFLECTED_CLASS(BuildSettings)
+	DESCRIBE_REFLECTED_CLASS(AbiSettings)
 	{
 		HOD_TRAIT(ReflectionTraitTabs); // One by platform
 
 		HOD_PROPERTY(_android)->AddTrait<ReflectionTraitColumns>(); // Its configs side by side
 	}
 
+	DESCRIBE_REFLECTED_CLASS(BuildSettings)
+	{
+		HOD_PROPERTY(_abi)->AddTrait<ReflectionTraitDescription>("The processors the game is built for");
+
+		ReflectionProperty* validationLayersProperty = HOD_PROPERTY(_validationLayers);
+		validationLayersProperty->AddTrait<ReflectionTraitDevelopmentOnly>();
+		validationLayersProperty->AddTrait<ReflectionTraitDescription>("The graphics API's validation, delivered with the game and on from its start: what it reports is "
+		                                                               "written with what the game does. Slower, and a bigger build (23 MB for each processor on "
+		                                                               "Android). Not on macOS");
+	}
+
 	/// @brief
 	/// @return
-	Vector<String> AndroidConfigBuildSettings::GetAbis() const
+	Vector<String> AndroidConfigAbiSettings::GetAbis() const
 	{
 		Vector<String> abis;
 		if (_arm64)
@@ -51,7 +63,7 @@ namespace hod::inline editor
 	}
 
 	/// @brief
-	AndroidBuildSettings::AndroidBuildSettings()
+	AndroidAbiSettings::AndroidAbiSettings()
 	{
 		_development._x86_64 = true;
 	}
@@ -59,7 +71,7 @@ namespace hod::inline editor
 	/// @brief
 	/// @param config
 	/// @return
-	const AndroidConfigBuildSettings& AndroidBuildSettings::Get(Config config) const
+	const AndroidConfigAbiSettings& AndroidAbiSettings::Get(Config config) const
 	{
 		return config == Config::Shipping ? _shipping : _development;
 	}
@@ -70,5 +82,13 @@ namespace hod::inline editor
 	{
 		ProjectSettingsManager* projectSettingsManager = ProjectSettingsManager::GetInstance();
 		return projectSettingsManager != nullptr ? projectSettingsManager->Get<BuildSettings>() : nullptr;
+	}
+
+	/// @brief
+	/// @param config
+	/// @return
+	bool BuildSettings::HasValidationLayers(Config config) const
+	{
+		return _validationLayers && config == Config::Development;
 	}
 }

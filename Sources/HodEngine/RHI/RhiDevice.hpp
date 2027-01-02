@@ -51,7 +51,7 @@ namespace hod::inline rhi
 		{
 			uint32_t _physicalDeviceIdentifier = 0; // 0: the recommended one
 			// The graphics API's validation (Vulkan's validation layers, D3D12's debug layer): what it reports written as errors and warnings,
-			// slower. Off unless asked (a program launched with --EnableRhiValidationLayers, the renderer's tests); compiled in every config but
+			// slower. Off unless asked (a game's BuildSettings, a program launched with --EnableRhiValidationLayers, the renderer's tests); compiled in every config but
 			// Shipping, asked for there ignored; none on Metal (its API validation is Xcode's, or MTL_DEBUG_LAYER's)
 			bool _validationLayers = false;
 			// The application, as the graphics API may know it (Vulkan's VkApplicationInfo: drivers may adapt to it): the game's (ProductIdentity);
