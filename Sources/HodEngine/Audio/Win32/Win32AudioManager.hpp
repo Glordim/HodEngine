@@ -26,8 +26,8 @@ namespace hod::inline audio
 		Microsoft::WRL::ComPtr<IMMDevice>           _device;
 		Microsoft::WRL::ComPtr<IAudioClient>        _audioClient;
 		Microsoft::WRL::ComPtr<IAudioRenderClient>  _renderClient;
-		WAVEFORMATEX*                               _waveFormat;
-		UINT32                                      _bufferFrameCount;
+		WAVEFORMATEX*                               _waveFormat = nullptr;
+		UINT32                                      _bufferFrameCount = 0;
 		bool                                        _comInitialized = false;
 	};
 }

@@ -37,6 +37,22 @@ extern "C"
 
 namespace hod::inline application
 {
+#if defined(HOD_APPLICATION_STATIC)
+	namespace
+	{
+		/// @brief The folder of the game's data (the resources, the project settings): Datas next to its executable, on Android the root of the APK's
+		/// assets (see AndroidStudioTemplate/app/build.gradle.kts)
+		Path GetDatasPath()
+		{
+	#if defined(PLATFORM_ANDROID)
+			return Path();
+	#else
+			return FileSystem::GetExecutablePath().ParentPath() / "Datas";
+	#endif
+		}
+	}
+#endif
+
 	bool Application::InitCore()
 	{
 		ThisThread::SetName("MainThread");
@@ -94,8 +110,7 @@ namespace hod::inline application
 	{
 		_runtimeModuleHost = DefaultAllocator::GetInstance().New<ModuleHost>();
 #if defined(HOD_APPLICATION_STATIC)
-		Path buildPath = FileSystem::GetExecutablePath().ParentPath();
-		ProjectSettingsManager::GetInstance()->Load(buildPath / "Datas" / "ProjectSettings");
+		ProjectSettingsManager::GetInstance()->Load(GetDatasPath() / "ProjectSettings");
 		if (HodStartRuntimeModules(*_runtimeModuleHost) == false)
 		{
 			DefaultAllocator::GetInstance().Delete(_runtimeModuleHost);
@@ -121,16 +136,7 @@ namespace hod::inline application
 	bool Application::InitWorld()
 	{
 #if defined(HOD_APPLICATION_STATIC)
-		Path buildPath = FileSystem::GetExecutablePath().ParentPath();
-		/*
-		const Argument* datasPathArgument = argumentParser.GetArgument('p', "BuildPath");
-		if (datasPathArgument != nullptr && datasPathArgument->_values[0] != nullptr)
-		{
-			buildPath = datasPathArgument->_values[0];
-		}
-		*/
-
-		ResourceManager::GetInstance()->SetResourceDirectory(buildPath / "Datas");
+		ResourceManager::GetInstance()->SetResourceDirectory(GetDatasPath());
 
 		const StartupSettings* startupSettings = StartupSettings::Get();
 		if (startupSettings == nullptr || startupSettings->_scene.GetUid().IsValid() == false)

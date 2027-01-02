@@ -103,9 +103,12 @@ namespace hod::inline core
 		return duplicate;
 	}
 
-	bool FileSystem::Exists(const char* /*path*/)
+	/// @brief A file of the APK's assets, the only ones read on Android (a folder isn't one: false)
+	/// @param path
+	/// @return
+	bool FileSystem::Exists(const char* path)
 	{
-		return false;
+		return IsRegularFile(path);
 	}
 
 	bool FileSystem::IsDirectory(const char* /*path*/)
@@ -133,9 +136,18 @@ namespace hod::inline core
 		return false;
 	}
 
-	bool FileSystem::IsRegularFile(const char* /*path*/)
+	/// @brief
+	/// @param path
+	/// @return
+	bool FileSystem::IsRegularFile(const char* path)
 	{
-		return false;
+		AAsset* asset = AAssetManager_open(_assetManager, path, AASSET_MODE_UNKNOWN);
+		if (asset == nullptr)
+		{
+			return false;
+		}
+		AAsset_close(asset);
+		return true;
 	}
 
 	bool FileSystem::Rename(const char* /*pathSrc*/, const char* /*pathDst*/)

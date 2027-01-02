@@ -50,6 +50,31 @@
 
 namespace hod::inline imgui
 {
+	namespace
+	{
+		/// @brief
+		/// @param window
+		/// @return nullptr on a platform without desktop windows (Android: its only window fills the screen)
+		DesktopWindow* ToDesktopWindow(window::Window* window)
+		{
+	#if defined(PLATFORM_WINDOWS) || defined(PLATFORM_MACOS) || defined(PLATFORM_LINUX)
+			return static_cast<DesktopWindow*>(window);
+	#else
+			(void)window;
+			return nullptr;
+	#endif
+		}
+
+		/// @brief
+		/// @param window
+		/// @return Its position on the screen, its corner without desktop windows
+		Vector2 GetWindowPosition(window::Window* window)
+		{
+			const DesktopWindow* desktopWindow = ToDesktopWindow(window);
+			return desktopWindow != nullptr ? desktopWindow->GetPosition() : Vector2(0.0f, 0.0f);
+		}
+	}
+
 	void ImGuiManager::PlatformCreateWindow(ImGuiViewport* vp)
 	{
 		// Hidden until ImGui has placed and sized it (Platform_ShowWindow), otherwise it flashes at the default position first
@@ -489,8 +514,8 @@ namespace hod::inline imgui
 		std::strcpy(iniFileName, projectsPath.GetString().CStr());
 
 		ImGui::GetIO().IniFilename = iniFileName;
-		ImGui::GetIO().BackendFlags |= ImGuiBackendFlags_RendererHasTextures | ImGuiBackendFlags_RendererHasViewports | ImGuiBackendFlags_PlatformHasViewports;
-		ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_DockingEnable | ImGuiConfigFlags_ViewportsEnable;
+		ImGui::GetIO().BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
+		ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_DockingEnable;
 
 		ImFontConfig icons_configRoboto;
 		icons_configRoboto.FontDataOwnedByAtlas = false; // Roboto_Regular_ttf is a static array, not heap-allocated, so ImGui must not free it
@@ -521,32 +546,38 @@ namespace hod::inline imgui
 
 		_mainWindow = window;
 
-		ImGui::GetPlatformIO().Platform_CreateWindow = &ImGuiManager::PlatformCreateWindow;
-		ImGui::GetPlatformIO().Platform_DestroyWindow = &ImGuiManager::PlatformDestroyWindow;
-		ImGui::GetPlatformIO().Platform_ShowWindow = &ImGuiManager::PlatformShowWindow;
-		ImGui::GetPlatformIO().Platform_SetWindowPos = &ImGuiManager::PlatformSetWindowPos;
-		ImGui::GetPlatformIO().Platform_GetWindowPos = &ImGuiManager::PlatformGetWindowPos;
-		ImGui::GetPlatformIO().Platform_SetWindowSize = &ImGuiManager::PlatformSetWindowSize;
-		ImGui::GetPlatformIO().Platform_GetWindowSize = &ImGuiManager::PlatformGetWindowSize;
-		ImGui::GetPlatformIO().Platform_GetWindowFramebufferScale = &ImGuiManager::PlatformGetWindowFramebufferScale;
-		ImGui::GetPlatformIO().Platform_SetWindowFocus = &ImGuiManager::PlatformSetWindowFocus;
-		ImGui::GetPlatformIO().Platform_GetWindowFocus = &ImGuiManager::PlatformGetWindowFocus;
-		ImGui::GetPlatformIO().Platform_GetWindowMinimized = &ImGuiManager::PlatformGetWindowMinimized;
-		ImGui::GetPlatformIO().Platform_SetWindowTitle = &ImGuiManager::PlatformSetWindowTitle;
+		if (ToDesktopWindow(_mainWindow) != nullptr) // Its windows out of the main one are desktop windows
+		{
+			ImGui::GetIO().BackendFlags |= ImGuiBackendFlags_RendererHasViewports | ImGuiBackendFlags_PlatformHasViewports;
+			ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
 
-		ImGui::GetPlatformIO().Renderer_CreateWindow = &ImGuiManager::RendererCreateWindow;
-		ImGui::GetPlatformIO().Renderer_DestroyWindow = &ImGuiManager::RendererDestroyWindow;
-		ImGui::GetPlatformIO().Renderer_SetWindowSize = &ImGuiManager::RendererSetWindowSize;
-		ImGui::GetPlatformIO().Renderer_RenderWindow = &ImGuiManager::RendererRenderWindow;
-		ImGui::GetPlatformIO().Renderer_SwapBuffers = &ImGuiManager::RendererSwapBuffers;
+			ImGui::GetPlatformIO().Platform_CreateWindow = &ImGuiManager::PlatformCreateWindow;
+			ImGui::GetPlatformIO().Platform_DestroyWindow = &ImGuiManager::PlatformDestroyWindow;
+			ImGui::GetPlatformIO().Platform_ShowWindow = &ImGuiManager::PlatformShowWindow;
+			ImGui::GetPlatformIO().Platform_SetWindowPos = &ImGuiManager::PlatformSetWindowPos;
+			ImGui::GetPlatformIO().Platform_GetWindowPos = &ImGuiManager::PlatformGetWindowPos;
+			ImGui::GetPlatformIO().Platform_SetWindowSize = &ImGuiManager::PlatformSetWindowSize;
+			ImGui::GetPlatformIO().Platform_GetWindowSize = &ImGuiManager::PlatformGetWindowSize;
+			ImGui::GetPlatformIO().Platform_GetWindowFramebufferScale = &ImGuiManager::PlatformGetWindowFramebufferScale;
+			ImGui::GetPlatformIO().Platform_SetWindowFocus = &ImGuiManager::PlatformSetWindowFocus;
+			ImGui::GetPlatformIO().Platform_GetWindowFocus = &ImGuiManager::PlatformGetWindowFocus;
+			ImGui::GetPlatformIO().Platform_GetWindowMinimized = &ImGuiManager::PlatformGetWindowMinimized;
+			ImGui::GetPlatformIO().Platform_SetWindowTitle = &ImGuiManager::PlatformSetWindowTitle;
+
+			ImGui::GetPlatformIO().Renderer_CreateWindow = &ImGuiManager::RendererCreateWindow;
+			ImGui::GetPlatformIO().Renderer_DestroyWindow = &ImGuiManager::RendererDestroyWindow;
+			ImGui::GetPlatformIO().Renderer_SetWindowSize = &ImGuiManager::RendererSetWindowSize;
+			ImGui::GetPlatformIO().Renderer_RenderWindow = &ImGuiManager::RendererRenderWindow;
+			ImGui::GetPlatformIO().Renderer_SwapBuffers = &ImGuiManager::RendererSwapBuffers;
+		}
 
 		ImGuiViewport* mainViewport = ImGui::GetMainViewport();
 		mainViewport->PlatformHandle = _mainWindow;
 		mainViewport->PlatformUserData = _mainWindow;
-		mainViewport->Pos.x = static_cast<DesktopWindow*>(_mainWindow)->GetPosition().GetX();
-		mainViewport->Pos.y = static_cast<DesktopWindow*>(_mainWindow)->GetPosition().GetY();
-		mainViewport->Size.x = static_cast<DesktopWindow*>(_mainWindow)->GetWidth();
-		mainViewport->Size.y = static_cast<DesktopWindow*>(_mainWindow)->GetHeight();
+		const Vector2 mainWindowPosition = GetWindowPosition(_mainWindow);
+		mainViewport->Pos = ImVec2(mainWindowPosition.GetX(), mainWindowPosition.GetY());
+		mainViewport->Size.x = _mainWindow->GetWidth();
+		mainViewport->Size.y = _mainWindow->GetHeight();
 		mainViewport->DpiScale = 1.0f;
 
 		UpdateMonitors();
@@ -632,7 +663,8 @@ namespace hod::inline imgui
 		if (imguiMonitors.Size == 0)
 		{
 			ImGuiPlatformMonitor imguiMonitor;
-			imguiMonitor.MainPos = ImVec2(static_cast<DesktopWindow*>(_mainWindow)->GetPosition().GetX(), static_cast<DesktopWindow*>(_mainWindow)->GetPosition().GetY());
+			const Vector2 mainWindowPosition = GetWindowPosition(_mainWindow);
+			imguiMonitor.MainPos = ImVec2(mainWindowPosition.GetX(), mainWindowPosition.GetY());
 			imguiMonitor.MainSize = ImVec2((float)_mainWindow->GetWidth(), (float)_mainWindow->GetHeight());
 			imguiMonitor.WorkPos = imguiMonitor.MainPos;
 			imguiMonitor.WorkSize = imguiMonitor.MainSize;
@@ -666,8 +698,9 @@ namespace hod::inline imgui
 		bool appFocused = false;
 		for (int i = 0; i < platformIO.Viewports.Size; i++)
 		{
-			DesktopWindow* desktopWindow = static_cast<DesktopWindow*>(platformIO.Viewports[i]->PlatformHandle);
-			if (desktopWindow != nullptr && desktopWindow->IsFocused())
+			window::Window*      window = static_cast<window::Window*>(platformIO.Viewports[i]->PlatformHandle);
+			const DesktopWindow* desktopWindow = ToDesktopWindow(window);
+			if (window != nullptr && (desktopWindow == nullptr || desktopWindow->IsFocused())) // Always without desktop windows
 			{
 				appFocused = true;
 				break;
@@ -689,7 +722,8 @@ namespace hod::inline imgui
 
 		io.DisplaySize.x = _mainWindow->GetWidth();
 		io.DisplaySize.y = _mainWindow->GetHeight();
-		float mainWindowScale = static_cast<DesktopWindow*>(_mainWindow)->GetScaleFactor();
+		const DesktopWindow* mainDesktopWindow = ToDesktopWindow(_mainWindow);
+		float                mainWindowScale = mainDesktopWindow != nullptr ? mainDesktopWindow->GetScaleFactor() : 1.0f;
 		io.DisplayFramebufferScale = ImVec2(mainWindowScale, mainWindowScale);
 
 	#if defined(PLATFORM_WINDOWS) || defined(PLATFORM_MACOS) || defined(PLATFORM_LINUX)
@@ -846,7 +880,7 @@ namespace hod::inline imgui
 			{
 				if ((io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable) != 0)
 				{
-					Vector2 windowPos = static_cast<DesktopWindow*>(window)->GetPosition();
+					Vector2 windowPos = GetWindowPosition(window);
 					io.AddMousePosEvent(event.data.mouseMove.x + windowPos.GetX(), event.data.mouseMove.y + windowPos.GetY());
 				}
 				else

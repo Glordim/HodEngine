@@ -61,7 +61,13 @@ namespace hod::inline audio
 	{
 		if (_stream != nullptr)
 		{
-			AAudioStream_requestStop(_stream);
+			if (AAudioStream_requestStop(_stream) == AAUDIO_OK)
+			{
+				// Only asked for: its thread may still be in DataCallback
+				constexpr int64_t     timeoutNanoseconds = 1'000'000'000;
+				aaudio_stream_state_t state = AAUDIO_STREAM_STATE_UNINITIALIZED;
+				AAudioStream_waitForStateChange(_stream, AAUDIO_STREAM_STATE_STOPPING, &state, timeoutNanoseconds);
+			}
 			AAudioStream_close(_stream);
 			_stream = nullptr;
 		}

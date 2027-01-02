@@ -27,6 +27,7 @@ namespace hod::inline audio
 		virtual ~AudioManager() = default;
 
 		virtual bool Initialize() = 0;
+		/// @brief The device stopped, nothing calls it anymore once done. Called before its destruction, after an Initialize that failed too
 		virtual void Terminate() = 0;
 
 		virtual void Update() = 0;
@@ -46,6 +47,7 @@ namespace hod::inline audio
 
 	private:
 		MemberFunctionJob<AudioManager> _updateJob;
+		bool                            _updateJobInserted = false;
 
 		std::atomic<PlayingId> _nextPlayingId = { 0 };
 

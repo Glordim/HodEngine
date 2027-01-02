@@ -73,8 +73,18 @@ namespace hod::inline audio
 	{
 		RemoveUpdateJob();
 
-		_audioClient->Stop();
+		if (_audioClient != nullptr)
+		{
+			_audioClient->Stop();
+		}
 		CoTaskMemFree(_waveFormat);
+		_waveFormat = nullptr;
+
+		// Released before COM is
+		_renderClient.Reset();
+		_audioClient.Reset();
+		_device.Reset();
+		_deviceEnumerator.Reset();
 
 		if (_comInitialized)
 		{

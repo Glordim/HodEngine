@@ -12,7 +12,12 @@ namespace hod::inline audio
 	HOD_STARTUP_MODULE(Audio, registration)
 	{
 		PlatformAudioManager::CreateInstance();
-		registration.AddUnregister([]() { PlatformAudioManager::DestroyInstance(); });
+		registration.AddUnregister(
+			[]()
+			{
+				PlatformAudioManager::GetInstance()->Terminate(); // Before: the device may be calling it from its own thread
+				PlatformAudioManager::DestroyInstance();
+			});
 		return PlatformAudioManager::GetInstance()->Initialize();
 	}
 }

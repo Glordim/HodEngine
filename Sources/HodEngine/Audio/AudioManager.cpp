@@ -18,12 +18,18 @@ namespace hod::inline audio
 	void AudioManager::InsertUpdateJob()
 	{
 		FrameSequencer::GetInstance()->InsertJob(&_updateJob, FrameSequencer::Step::Render);
+		_updateJobInserted = true;
 	}
 
-	/// @brief
+	/// @brief Nothing if it isn't inserted (an Initialize that failed)
 	void AudioManager::RemoveUpdateJob()
 	{
+		if (_updateJobInserted == false)
+		{
+			return;
+		}
 		FrameSequencer::GetInstance()->RemoveJob(&_updateJob, FrameSequencer::Step::Render);
+		_updateJobInserted = false;
 	}
 
 	AudioManager::PlayingId AudioManager::Play(ResourceHandle<AudioResource> audioResource, bool loop)
