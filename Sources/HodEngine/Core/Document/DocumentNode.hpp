@@ -36,6 +36,10 @@ namespace hod::inline core
 	public:
 		DocumentNode&       AddChild(const std::string_view& name);
 		const DocumentNode* GetChild(const std::string_view& name) const;
+		/// @brief GetChild searched from the child after previous, a child found before (what reads the children in the order they were written
+		/// finds each one at once: the Serializer), then from the first up to previous; from the first without one. Of several of this name, the
+		/// first after previous
+		const DocumentNode* GetChild(const std::string_view& name, const DocumentNode* previous) const;
 		DocumentNode&       GetOrAddChild(const std::string_view& name);
 
 		DocumentNode* GetFirstChild() const;

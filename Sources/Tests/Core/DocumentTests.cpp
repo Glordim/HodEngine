@@ -242,6 +242,27 @@ namespace hod
 		EXPECT_EQ(root["kept"].GetString(), "yes");
 	}
 
+	// A child searched from the one after the previous one found, then from the first up to it: found in any order; of several of one name,
+	// the first after the previous one
+	TEST(Document, ChildSearchedFromThePreviousOne)
+	{
+		Document            document;
+		DocumentNode&       root = document.GetRootNode();
+		const DocumentNode* a = &root.AddChild("a");
+		const DocumentNode* b = &root.AddChild("b");
+		const DocumentNode* c = &root.AddChild("c");
+		const DocumentNode* secondA = &root.AddChild("a");
+
+		EXPECT_EQ(root.GetChild("a", nullptr), a);
+		EXPECT_EQ(root.GetChild("b", a), b);       // The next one
+		EXPECT_EQ(root.GetChild("a", b), secondA); // After the previous one first
+		EXPECT_EQ(root.GetChild("b", c), b);       // Before it: from the first
+		EXPECT_EQ(root.GetChild("c", c), c);       // Itself, searched last
+		EXPECT_EQ(root.GetChild("a", secondA), a); // The last one: from the first
+		EXPECT_EQ(root.GetChild("d", b), nullptr);
+		EXPECT_EQ(root.GetChild("a"), a);
+	}
+
 	TEST(Document, JsonWriter)
 	{
 		Document document;

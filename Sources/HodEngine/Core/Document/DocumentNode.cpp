@@ -1,5 +1,6 @@
 #include "HodEngine/Core/Pch.hpp"
 #include "HodEngine/Core/Document/DocumentNode.hpp"
+#include "HodEngine/Core/Assert.hpp"
 #include "HodEngine/Core/Document/Document.hpp"
 #include "HodEngine/Core/Output/OutputService.hpp"
 
@@ -107,6 +108,35 @@ namespace hod::inline core
 	const DocumentNode* DocumentNode::GetChild(const std::string_view& name) const
 	{
 		return FindChild(name);
+	}
+
+	/// @brief
+	/// @param name
+	/// @param previous
+	/// @return
+	const DocumentNode* DocumentNode::GetChild(const std::string_view& name, const DocumentNode* previous) const
+	{
+		if (previous == nullptr)
+		{
+			return FindChild(name);
+		}
+		Assert(previous->_parent == this);
+
+		for (const DocumentNode* child = previous->_nextSibling; child != nullptr; child = child->_nextSibling)
+		{
+			if (child->_name == name)
+			{
+				return child;
+			}
+		}
+		for (const DocumentNode* child = _firstChild; child != previous->_nextSibling; child = child->_nextSibling)
+		{
+			if (child->_name == name)
+			{
+				return child;
+			}
+		}
+		return nullptr;
 	}
 
 	/// @brief

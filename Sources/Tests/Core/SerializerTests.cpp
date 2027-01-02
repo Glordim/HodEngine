@@ -43,9 +43,42 @@ namespace hod
 		HOD_PROPERTY(_flags);
 	}
 
+	class SerializedBase
+	{
+		REFLECTED_CLASS_NO_VIRTUAL(SerializedBase)
+
+	public:
+		uint32_t _first = 0;
+		uint32_t _second = 0;
+	};
+
+	DESCRIBE_REFLECTED_CLASS(SerializedBase)
+	{
+		HOD_PROPERTY(_first);
+		HOD_PROPERTY(_second);
+	}
+
+	class SerializedDerived : public SerializedBase
+	{
+		REFLECTED_CLASS_NO_VIRTUAL_WITH_PARENT(SerializedDerived, SerializedBase)
+
+	public:
+		uint32_t         _third = 0;
+		SerializedValues _values; // Its properties in a node of their own
+		uint32_t         _fourth = 0;
+	};
+
+	DESCRIBE_REFLECTED_CLASS(SerializedDerived)
+	{
+		HOD_PROPERTY(_third);
+		HOD_PROPERTY(_values);
+		HOD_PROPERTY(_fourth);
+	}
+
 	namespace
 	{
-		bool ReadValues(SerializedValues& values, std::string_view text)
+		template<typename T>
+		bool ReadValues(T& values, std::string_view text)
 		{
 			Document           document;
 			DocumentReaderJson reader;
@@ -127,6 +160,64 @@ namespace hod
 		EXPECT_TRUE(values._flags[0]);
 		EXPECT_FALSE(values._flags[1]);
 		EXPECT_TRUE(values._flags[2]);
+	}
+
+	// Written in another order than its properties', some of them missing, a key of none of them in between: each one found still
+	TEST(Serializer, ReadInAnyOrder)
+	{
+		SerializedValues values;
+		ASSERT_TRUE(ReadValues(values, "{\"_flags\":[false],\"_unknown\":1,\"_name\":\"Reversed\",\"_sint32\":-5,\"_float\":2.5}"));
+		EXPECT_EQ(values._float, 2.5f);
+		EXPECT_EQ(values._uint8, 8);
+		EXPECT_EQ(values._uint32, 32u);
+		EXPECT_EQ(values._sint32, -5);
+		EXPECT_EQ(values._name, "Reversed");
+		EXPECT_TRUE(values._flag);
+		EXPECT_TRUE(values._bytes.Empty());
+		ASSERT_EQ(values._flags.Size(), 1u);
+		EXPECT_FALSE(values._flags[0]);
+	}
+
+	// A derived class's properties written after its parent's, a nested object's in its node: read back; in another order, read still
+	TEST(Serializer, ADerivedClassAfterItsParent)
+	{
+		SerializedDerived derived;
+		derived._first = 1;
+		derived._second = 2;
+		derived._third = 3;
+		derived._values._uint32 = 5;
+		derived._values._name = "Nested";
+		derived._fourth = 4;
+
+		Document document;
+		ASSERT_TRUE(Serializer::Serialize(derived, document.GetRootNode()));
+		const char* const   names[] = {"_first", "_second", "_third", "_values", "_fourth"};
+		const DocumentNode* child = document.GetRootNode().GetFirstChild();
+		for (const char* name : names)
+		{
+			ASSERT_NE(child, nullptr);
+			EXPECT_EQ(child->GetName(), name);
+			child = child->GetNextSibling();
+		}
+		EXPECT_EQ(child, nullptr);
+
+		SerializedDerived readBack;
+		ASSERT_TRUE(Serializer::Deserialize(readBack, document.GetRootNode()));
+		EXPECT_EQ(readBack._first, 1u);
+		EXPECT_EQ(readBack._second, 2u);
+		EXPECT_EQ(readBack._third, 3u);
+		EXPECT_EQ(readBack._values._uint32, 5u);
+		EXPECT_EQ(readBack._values._name, "Nested");
+		EXPECT_EQ(readBack._fourth, 4u);
+
+		SerializedDerived reordered;
+		ASSERT_TRUE(ReadValues(reordered, "{\"_fourth\":4,\"_values\":{\"_name\":\"Nested\",\"_uint32\":5},\"_second\":2,\"_third\":3,\"_first\":1}"));
+		EXPECT_EQ(reordered._first, 1u);
+		EXPECT_EQ(reordered._second, 2u);
+		EXPECT_EQ(reordered._third, 3u);
+		EXPECT_EQ(reordered._values._uint32, 5u);
+		EXPECT_EQ(reordered._values._name, "Nested");
+		EXPECT_EQ(reordered._fourth, 4u);
 	}
 
 	// Each type's label, the one its messages say

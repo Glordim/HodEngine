@@ -17,6 +17,8 @@ namespace hod::inline core
 	class HOD_CORE_API Serializer
 	{
 	public:
+		/// @brief Its properties read from the children of documentNode (its parents' first), each one searched from the node after the previous
+		/// one's: found at once in the order Serialize writes them, in any other order found still. A property not written is left as it is
 		static bool Deserialize(const ReflectionDescriptor& reflectionDescriptor, void* instance, const DocumentNode& documentNode,
 		                        const std::function<bool(void*, const ReflectionDescriptor&, const DocumentNode&)>& customDeserializationCallback = nullptr);
 		static bool DeserializeWithPath(const std::string_view& path, const ReflectionDescriptor& reflectionDescriptor, void* instance, const DocumentNode& documentNode);
