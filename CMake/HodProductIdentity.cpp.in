@@ -13,5 +13,4 @@ extern "C" void HodFillProductIdentity(hod::gamesystems::ProductIdentity& identi
 	identity._majorVersion = @HOD_PRODUCT_VERSION_MAJOR@u;
 	identity._minorVersion = @HOD_PRODUCT_VERSION_MINOR@u;
 	identity._patchVersion = @HOD_PRODUCT_VERSION_PATCH@u;
-	identity._buildNumber = @HOD_PRODUCT_BUILD_NUMBER@u;
 }

@@ -24,6 +24,5 @@ namespace hod::inline gamesystems
 		uint32_t _majorVersion = 0;
 		uint32_t _minorVersion = 0;
 		uint32_t _patchVersion = 0;
-		uint32_t _buildNumber = 0;
 	};
 }

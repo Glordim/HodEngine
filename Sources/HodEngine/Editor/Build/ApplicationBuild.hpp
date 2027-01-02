@@ -4,6 +4,7 @@
 #include "HodEngine/Editor/Build/BuildJob.hpp"
 #include "HodEngine/Editor/Build/DependencyWalk.hpp"
 #include "HodEngine/Editor/Cooker/Cooker.hpp"
+#include "HodEngine/Editor/ProductSettings.hpp"
 
 #include <HodEngine/Core/FileSystem/Path.hpp>
 #include <HodEngine/Core/String.hpp>
@@ -14,8 +15,6 @@
 
 namespace hod::inline editor
 {
-	class ProductSettings;
-
 	/// @brief The project built into an application for one platform in one config (Development, Shipping: the build config of the engine installed
 	/// it is built against, see CMake/BuildConfigs.cmake, and the one its resources are cooked in), in Build/<Platform>/<Config> (see GetDirPath), as a
 	/// BuildJob: its startup scene and its identity checked (on the main thread: the asset database, see CheckProductSettings), its CMakeLists
@@ -60,9 +59,14 @@ namespace hod::inline editor
 
 		/// @brief What the build for platform needs of the game's identity (see ProductSettings), refused before anything is done: a name; its
 		/// executable's, once made a file name, on the platforms with one (not Android: its library is the one its activity loads);
-		/// its version's numbers in the 16 bits Windows has for each
+		/// its version's numbers in the 16 bits Windows has for each; on Android an identifier its applicationId and its namespace can be, a version
+		/// giving a versionCode (see ProductVersion::GetAndroidVersionCode)
 		/// @return Each refusal as the users read it, where to change it; empty if it can be built
 		static Vector<String> CheckProductSettings(const ProductSettings& settings, Platform platform);
+
+		/// @brief text as the content of a string resource of Android (strings.xml), read back the same: quoted (its spaces kept), what Android's
+		/// strings and XML give a meaning to escaped, the control characters left out (XML can't hold them)
+		static String MakeAndroidString(const String& text);
 
 	protected:
 		bool RunMainThreadSteps() override;
@@ -83,15 +87,18 @@ namespace hod::inline editor
 		/// @brief Datas emptied, then the resources of cooked copied there, each variant in its folder (Datas/<variant>/<uid>.res, as the application
 		/// loads them), then the project settings
 		bool CopyDatas(const Path& buildDir, const Vector<UID>& cooked) const;
+		/// @brief The Android Studio project building the APK (see AndroidStudioTemplate), its identity the game's: applicationId and namespace its
+		/// identifier, label its name, versionName and versionCode its version
 		bool MakeAndroidStudioProject(const Path& buildDir) const;
 
 	private:
 		Platform _platform = Platform::Windows;
 		Config   _config = Config::Shipping;
 
-		// Read on the main thread (see CheckStartupScene)
-		UID    _startupScene;
-		String _startupSceneName;
+		// Read on the main thread (see RunMainThreadSteps)
+		UID             _startupScene;
+		String          _startupSceneName;
+		ProductSettings _productSettings; // A copy: the next steps read it in the background
 
 		static constexpr uint32_t NoStep = UINT32_MAX; // Not one of its platform's
 

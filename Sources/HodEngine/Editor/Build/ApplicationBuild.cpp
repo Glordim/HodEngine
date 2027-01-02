@@ -49,6 +49,83 @@ namespace hod::inline editor
 			}
 		}
 
+		/// @brief What an identifier isn't on Android, its applicationId and its namespace (a Java package) being the same
+		/// @return Why as the users read it, null if it can be
+		const char* FindAndroidIdentifierError(const String& identifier)
+		{
+			constexpr std::string_view javaKeywords[] = {"abstract", "assert",    "boolean",   "break",  "byte",     "case",  "catch",      "char",         "class",
+			                                             "const",    "continue",  "default",   "do",     "double",   "else",  "enum",       "extends",      "false",
+			                                             "final",    "finally",   "float",     "for",    "goto",     "if",    "implements", "import",       "instanceof",
+			                                             "int",      "interface", "long",      "native", "new",      "null",  "package",    "private",      "protected",
+			                                             "public",   "return",    "short",     "static", "strictfp", "super", "switch",     "synchronized", "this",
+			                                             "throw",    "throws",    "transient", "true",   "try",      "void",  "volatile",   "while"};
+
+			std::string_view remaining(identifier.CStr(), identifier.Length());
+			uint32_t         segmentCount = 0;
+			while (true)
+			{
+				const size_t           dot = remaining.find('.');
+				const std::string_view segment = remaining.substr(0, dot);
+				if (segment.empty() || std::isalpha(static_cast<unsigned char>(segment[0])) == 0)
+				{
+					return "each of its parts starts with a letter";
+				}
+				for (char character : segment)
+				{
+					if (std::isalnum(static_cast<unsigned char>(character)) == 0 && character != '_')
+					{
+						return "only letters without accent, digits and '_' between its dots";
+					}
+				}
+				for (std::string_view keyword : javaKeywords)
+				{
+					if (segment == keyword)
+					{
+						return "one of its parts is a keyword of Java";
+					}
+				}
+				++segmentCount;
+				if (dot == std::string_view::npos)
+				{
+					return segmentCount >= 2 ? nullptr : "at least two parts, separated by a dot";
+				}
+				remaining.remove_prefix(dot + 1);
+			}
+		}
+
+		/// @brief The tags of a file copied from a template ([[NAME]]) replaced by their values
+		struct TemplateValue
+		{
+			const char* _tag;
+			String      _value;
+		};
+
+		/// @return false (with an error) if it can't be read or written
+		bool FillTemplate(const Path& path, const Vector<TemplateValue>& values)
+		{
+			String content;
+			if (FileSystem::GetInstance()->ReadAllText(path, content) == false)
+			{
+				OUTPUT_ERROR("Build error : cannot open {}", path);
+				return false;
+			}
+			for (const TemplateValue& value : values)
+			{
+				uint32_t position = 0;
+				while ((position = content.Find(value._tag, position)) != String::Npos)
+				{
+					content.Replace(position, static_cast<uint32_t>(std::strlen(value._tag)), value._value);
+					position += value._value.Length();
+				}
+			}
+			if (FileSystem::GetInstance()->WriteAllText(path, content) == false)
+			{
+				OUTPUT_ERROR("Build error : cannot write {}", path);
+				return false;
+			}
+			return true;
+		}
+
 		Path GetResourcePath(const Path& dirPath, std::string_view variant, const UID& uid)
 		{
 			return dirPath / variant / (uid.ToString() + ".res").CStr();
@@ -223,6 +300,7 @@ namespace hod::inline editor
 			bool succeeded = CheckStartupScene();
 			if (const ProductSettings* productSettings = ProductSettings::Get(); productSettings != nullptr)
 			{
+				_productSettings = *productSettings; // Read by the next steps, in the background
 				for (const String& error : CheckProductSettings(*productSettings, _platform))
 				{
 					OUTPUT_ERROR("Build error : {}", error);
@@ -323,7 +401,55 @@ namespace hod::inline editor
 			                            version._major, version._minor, version._patch, maxWindowsNumber)
 			                    .c_str());
 		}
+		if (platform == Platform::Android)
+		{
+			if (settings._identifier.Empty())
+			{
+				errors.PushBack("the game has no identifier, Android knows it by it (com.studio.game): set Identifier in Edit > Project Settings (ProductSettings)");
+			}
+			else if (const char* error = FindAndroidIdentifierError(settings._identifier); error != nullptr)
+			{
+				errors.PushBack(fmt::format("the game's identifier \"{}\" can't be Android's, {} (com.studio.game): set Identifier in Edit > Project Settings (ProductSettings)",
+				                            settings._identifier, error)
+				                    .c_str());
+			}
+			if (version.GetAndroidVersionCode() == 0)
+			{
+				errors.PushBack(fmt::format("the game's version {}.{}.{} can't be Android's, from 0.0.1 to 2099.999.999 (999 at most for minor and patch): set Version in Edit > "
+				                            "Project Settings (ProductSettings)",
+				                            version._major, version._minor, version._patch)
+				                    .c_str());
+			}
+		}
 		return errors;
+	}
+
+	/// @brief
+	/// @param text
+	/// @return
+	String ApplicationBuild::MakeAndroidString(const String& text)
+	{
+		String result = "\"";
+		for (char character : text)
+		{
+			const unsigned char byte = static_cast<unsigned char>(character);
+			if (byte < 0x20 || byte == 0x7F)
+			{
+				continue;
+			}
+			switch (character)
+			{
+				case '\\': result += "\\\\"; break;
+				case '"': result += "\\\""; break;
+				case '\'': result += "\\'"; break;
+				case '&': result += "&amp;"; break;
+				case '<': result += "&lt;"; break;
+				case '>': result += "&gt;"; break;
+				default: result.PushBack(character); break; // The bytes of UTF-8 kept
+			}
+		}
+		result += "\"";
+		return result;
 	}
 
 	/// @brief
@@ -640,67 +766,25 @@ namespace hod::inline editor
 		std::string cmakeArgs =
 			fmt::format("\"-DHodEngine_DIR={}\", \"-DHOD_PROJECT_BUILD_TYPE={}\", \"-DCMAKE_BUILD_TYPE={}\"", engineDirPath, projectBuildType, ToString(_config));
 
-		{
-			Path   buildGradlePath = buildDir / "AndroidStudioProject" / "app" / "build.gradle.kts";
-			String content;
-			if (FileSystem::GetInstance()->ReadAllText(buildGradlePath, content) == false)
-			{
-				OUTPUT_ERROR("Build error : cannot open {}", buildGradlePath.GetString().CStr());
-				return false;
-			}
+		dataDirPath.PortableSeparator();
+		cmakeLists.PortableSeparator();
+		externalJarDirPath.PortableSeparator();
+		jniLibsDirPath.PortableSeparator();
 
-			auto replaceAll = [](String& str, const char* from, const char* to)
-			{
-				uint32_t fromLen = (uint32_t)strlen(from);
-				uint32_t pos = 0;
-				while ((pos = str.Find(from, pos)) != String::Npos)
-				{
-					str.Replace(pos, fromLen, to);
-					pos += (uint32_t)strlen(to);
-				}
-			};
-
-			dataDirPath.PortableSeparator();
-			cmakeLists.PortableSeparator();
-			externalJarDirPath.PortableSeparator();
-			jniLibsDirPath.PortableSeparator();
-			replaceAll(content, "[[PROJECT_GAME_DATAS]]", dataDirPath.GetString().CStr());
-			replaceAll(content, "[[PROJECT_GAME_CMAKELIST]]", cmakeLists.GetString().CStr());
-			replaceAll(content, "[[PROJECT_CMAKE_ARGS]]", cmakeArgs.c_str());
-			replaceAll(content, "[[EXTERNAL_JAR_DIR]]", externalJarDirPath.GetString().CStr());
-			replaceAll(content, "[[JNI_LIBS_DIR]]", jniLibsDirPath.GetString().CStr());
-
-			if (FileSystem::GetInstance()->WriteAllText(buildGradlePath, content) == false)
-			{
-				OUTPUT_ERROR("Build error : cannot write {}", buildGradlePath.GetString().CStr());
-				return false;
-			}
-		}
-
-		{
-			Path   manifestPath = buildDir / "AndroidStudioProject" / "app" / "src" / "main" / "AndroidManifest.xml";
-			String content;
-			if (FileSystem::GetInstance()->ReadAllText(manifestPath, content) == false)
-			{
-				OUTPUT_ERROR("Build error : cannot open {}", manifestPath.GetString().CStr());
-				return false;
-			}
-
-			String                 projectRuntimeName = Project::GetRuntimeModuleName(Project::GetInstance()->GetName()); // The library the activity loads
-			const std::string_view tag = "[[PROJECT_NAME]]";
-			uint32_t               pos = 0;
-			while ((pos = content.Find(tag, pos)) != String::Npos)
-			{
-				content.Replace(pos, static_cast<uint32_t>(tag.size()), projectRuntimeName);
-				pos += projectRuntimeName.Length();
-			}
-
-			if (FileSystem::GetInstance()->WriteAllText(manifestPath, content) == false)
-			{
-				OUTPUT_ERROR("Build error : cannot write {}", manifestPath.GetString().CStr());
-				return false;
-			}
-		}
-		return true;
+		// Its identifier and its version checked by CheckProductSettings; the runtime module is the library the activity loads
+		const ProductVersion& version = _productSettings._version;
+		const String          runtimeModuleName = Project::GetRuntimeModuleName(Project::GetInstance()->GetName());
+		const Path            appDirPath = destination / "app";
+		return FillTemplate(destination / "settings.gradle.kts", {{"[[PROJECT_NAME]]", runtimeModuleName}}) &&
+		       FillTemplate(appDirPath / "build.gradle.kts", {{"[[PRODUCT_IDENTIFIER]]", _productSettings._identifier},
+		                                                      {"[[PRODUCT_VERSION_CODE]]", fmt::format("{}", version.GetAndroidVersionCode()).c_str()},
+		                                                      {"[[PRODUCT_VERSION]]", fmt::format("{}.{}.{}", version._major, version._minor, version._patch).c_str()},
+		                                                      {"[[PROJECT_GAME_DATAS]]", dataDirPath.GetString()},
+		                                                      {"[[PROJECT_GAME_CMAKELIST]]", cmakeLists.GetString()},
+		                                                      {"[[PROJECT_CMAKE_ARGS]]", cmakeArgs.c_str()},
+		                                                      {"[[EXTERNAL_JAR_DIR]]", externalJarDirPath.GetString()},
+		                                                      {"[[JNI_LIBS_DIR]]", jniLibsDirPath.GetString()}}) &&
+		       FillTemplate(appDirPath / "src" / "main" / "AndroidManifest.xml", {{"[[PROJECT_NAME]]", runtimeModuleName}}) &&
+		       FillTemplate(appDirPath / "src" / "main" / "res" / "values" / "strings.xml", {{"[[PRODUCT_NAME]]", MakeAndroidString(_productSettings._name)}});
 	}
 }

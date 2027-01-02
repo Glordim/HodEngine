@@ -54,6 +54,7 @@ namespace hod
 	TEST(ProductSettings, CheckedByTheBuild)
 	{
 		ProductSettings settings;
+		settings._identifier = "com.studio.circle";
 		EXPECT_EQ(ApplicationBuild::CheckProductSettings(settings, Platform::Windows).Size(), 1u); // No name, its executable's not refused again
 		EXPECT_EQ(ApplicationBuild::CheckProductSettings(settings, Platform::Android).Size(), 1u);
 
@@ -79,6 +80,61 @@ namespace hod
 		EXPECT_TRUE(ApplicationBuild::CheckProductSettings(settings, Platform::Linux).Empty());
 	}
 
+	// Its applicationId, its namespace and its versionCode
+	TEST(ProductSettings, CheckedByTheAndroidBuild)
+	{
+		ProductSettings settings;
+		settings._name = "Circle";
+
+		auto isRefused = [&settings](const char* identifier)
+		{
+			settings._identifier = identifier;
+			EXPECT_TRUE(ApplicationBuild::CheckProductSettings(settings, Platform::Windows).Empty()); // Android's rules only
+			return ApplicationBuild::CheckProductSettings(settings, Platform::Android).Size() == 1;
+		};
+		for (const char* identifier : {"com.studio.circle", "com.studio2.my_Game", "a.b"})
+		{
+			EXPECT_FALSE(isRefused(identifier)) << identifier;
+		}
+		for (const char* identifier :
+		     {"", "circle", "com.", ".com.circle", "com..circle", "com.2studio", "com._studio", "com.my-studio", "com.my studio", "com.\xC3\xA9t\xC3\xA9", "com.studio.new"})
+		{
+			EXPECT_TRUE(isRefused(identifier)) << identifier;
+		}
+
+		settings._identifier = "com.studio.circle";
+		settings._version._major = 0;
+		settings._version._minor = 0;
+		settings._version._patch = 0;
+		EXPECT_EQ(ApplicationBuild::CheckProductSettings(settings, Platform::Android).Size(), 1u);
+	}
+
+	TEST(ProductSettings, AndroidVersionCode)
+	{
+		auto getVersionCode = [](uint32_t major, uint32_t minor, uint32_t patch)
+		{
+			ProductVersion version;
+			version._major = major;
+			version._minor = minor;
+			version._patch = patch;
+			return version.GetAndroidVersionCode();
+		};
+		EXPECT_EQ(getVersionCode(1, 2, 3), 1002003u);
+		EXPECT_EQ(getVersionCode(0, 0, 1), 1u);
+		EXPECT_EQ(getVersionCode(2099, 999, 999), 2099999999u); // Google Play's limit is 2100000000
+		EXPECT_EQ(getVersionCode(0, 0, 0), 0u);
+		EXPECT_EQ(getVersionCode(2100, 0, 0), 0u);
+		EXPECT_EQ(getVersionCode(0, 1000, 0), 0u);
+		EXPECT_EQ(getVersionCode(0, 0, 1000), 0u);
+	}
+
+	TEST(ProductSettings, AndroidString)
+	{
+		EXPECT_EQ(ApplicationBuild::MakeAndroidString("Circle"), "\"Circle\"");
+		EXPECT_EQ(ApplicationBuild::MakeAndroidString("@it's  \"<R&D>\" \\n"), "\"@it\\'s  \\\"&lt;R&amp;D&gt;\\\" \\\\n\"");
+		EXPECT_EQ(ApplicationBuild::MakeAndroidString("\xC3\xA9t\xC3\xA9\x01"), "\"\xC3\xA9t\xC3\xA9\""); // UTF-8 kept, no control character
+	}
+
 	TEST(ProductSettings, FillIdentity)
 	{
 		const bool ownsIdentity = ProductIdentity::GetInstance() == nullptr;
@@ -94,7 +150,6 @@ namespace hod
 		settings._version._major = 1;
 		settings._version._minor = 2;
 		settings._version._patch = 3;
-		settings._buildNumber = 7;
 		settings.FillIdentity(*ProductIdentity::GetInstance());
 
 		const ProductIdentity& identity = *ProductIdentity::GetInstance();
@@ -104,7 +159,6 @@ namespace hod
 		EXPECT_EQ(identity._majorVersion, 1u);
 		EXPECT_EQ(identity._minorVersion, 2u);
 		EXPECT_EQ(identity._patchVersion, 3u);
-		EXPECT_EQ(identity._buildNumber, 7u);
 
 		if (ownsIdentity)
 		{
@@ -128,7 +182,6 @@ namespace hod
 		saved._version._major = 1;
 		saved._version._minor = 2;
 		saved._version._patch = 3;
-		saved._buildNumber = 7;
 		ASSERT_TRUE(ProjectSettingsManager::Save(directory, saved)); // Without loading the folder: a new project's
 
 		ProjectSettingsManager* manager = ProjectSettingsManager::CreateInstance();
@@ -141,7 +194,6 @@ namespace hod
 		EXPECT_EQ(loaded->_version._major, 1u);
 		EXPECT_EQ(loaded->_version._minor, 2u);
 		EXPECT_EQ(loaded->_version._patch, 3u);
-		EXPECT_EQ(loaded->_buildNumber, 7u);
 
 		ProjectSettingsManager::DestroyInstance();
 		FileSystem::GetInstance()->RemoveAll(directory);

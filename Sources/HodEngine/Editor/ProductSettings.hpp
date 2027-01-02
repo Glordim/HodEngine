@@ -21,6 +21,12 @@ namespace hod::inline editor
 		REFLECTED_CLASS_NO_VIRTUAL(ProductVersion)
 
 	public:
+		/// @brief The integer Android orders the versions by, its versionCode: 1.2.3 gives 1002003
+		/// @return 0 if it can't give one: 0.0.0 (Android's is at least 1), a minor or a patch over 999, a major over 2099 (Google Play's limit,
+		/// 2100000000)
+		uint32_t GetAndroidVersionCode() const;
+
+	public:
 		uint32_t _major = 0;
 		uint32_t _minor = 1;
 		uint32_t _patch = 0;
@@ -56,6 +62,5 @@ namespace hod::inline editor
 		String         _identifier;     // Reverse domain: com.studio.game
 		String         _company;        // Optional
 		ProductVersion _version;
-		uint32_t       _buildNumber = 1; // Grows at each build delivered: Android's versionCode (at least 1)
 	};
 }

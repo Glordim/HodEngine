@@ -32,10 +32,19 @@ namespace hod::inline editor
 			                                       "app id on Linux. An Android build is refused without one");
 		HOD_PROPERTY(_company)->AddTrait<ReflectionTraitDescription>("Who makes it, optional: shown in its executable's tooltip on Windows, not in its properties");
 		HOD_PROPERTY(_version)->AddTrait<ReflectionTraitDescription>("Its version as the players read it, major.minor.patch: in its executable's properties on "
-		                                                             "Windows, each number 65535 at most there");
-		HOD_PROPERTY(_buildNumber)
-			->AddTrait<ReflectionTraitDescription>("To grow at each build delivered: Android refuses an update whose number isn't greater (its versionCode, at "
-			                                       "least 1)");
+		                                                             "Windows, each number 65535 at most there. It grows at each build given to the players: Android "
+		                                                             "refuses an update whose version isn't greater, major 2099 at most, minor and patch 999 at most there");
+	}
+
+	/// @brief
+	/// @return
+	uint32_t ProductVersion::GetAndroidVersionCode() const
+	{
+		if (_major > 2099 || _minor > 999 || _patch > 999)
+		{
+			return 0;
+		}
+		return _major * 1000000 + _minor * 1000 + _patch;
 	}
 
 	/// @brief
@@ -56,7 +65,6 @@ namespace hod::inline editor
 		identity._majorVersion = _version._major;
 		identity._minorVersion = _version._minor;
 		identity._patchVersion = _version._patch;
-		identity._buildNumber = _buildNumber;
 	}
 
 	/// @brief

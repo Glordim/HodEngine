@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "HodAndroidStudioTemplate"
+rootProject.name = "[[PROJECT_NAME]]"
 include(":app")

@@ -939,19 +939,17 @@ namespace hod::inline editor
 			return "[" + equals + "[" + text + "]" + equals + "]";
 		};
 		// Its executable's name made a file name here (GetExecutableName), never by CMake
-		std::string content =
-			fmt::format("# Written by the editor from ProjectSettings/ProductSettings.json (Project::GenerateProductSettings), don't edit: the game's\n"
-			            "# identity, graved in its executable by its build, and its executable's name (hod_add_product_identity)\n"
-			            "set(HOD_PRODUCT_NAME {})\n"
-			            "set(HOD_PRODUCT_EXECUTABLE_NAME {})\n"
-			            "set(HOD_PRODUCT_IDENTIFIER {})\n"
-			            "set(HOD_PRODUCT_COMPANY {})\n"
-			            "set(HOD_PRODUCT_VERSION_MAJOR {})\n"
-			            "set(HOD_PRODUCT_VERSION_MINOR {})\n"
-			            "set(HOD_PRODUCT_VERSION_PATCH {})\n"
-			            "set(HOD_PRODUCT_BUILD_NUMBER {})\n",
-			            bracket(productSettings->_name), bracket(productSettings->GetExecutableName()), bracket(productSettings->_identifier), bracket(productSettings->_company),
-			            productSettings->_version._major, productSettings->_version._minor, productSettings->_version._patch, productSettings->_buildNumber);
+		std::string content = fmt::format("# Written by the editor from ProjectSettings/ProductSettings.json (Project::GenerateProductSettings), don't edit: the game's\n"
+		                                  "# identity, graved in its executable by its build, and its executable's name (hod_add_product_identity)\n"
+		                                  "set(HOD_PRODUCT_NAME {})\n"
+		                                  "set(HOD_PRODUCT_EXECUTABLE_NAME {})\n"
+		                                  "set(HOD_PRODUCT_IDENTIFIER {})\n"
+		                                  "set(HOD_PRODUCT_COMPANY {})\n"
+		                                  "set(HOD_PRODUCT_VERSION_MAJOR {})\n"
+		                                  "set(HOD_PRODUCT_VERSION_MINOR {})\n"
+		                                  "set(HOD_PRODUCT_VERSION_PATCH {})\n",
+		                                  bracket(productSettings->_name), bracket(productSettings->GetExecutableName()), bracket(productSettings->_identifier),
+		                                  bracket(productSettings->_company), productSettings->_version._major, productSettings->_version._minor, productSettings->_version._patch);
 		const String contentString(content.data(), static_cast<uint32_t>(content.size()));
 
 		// Written again only when it changes: the build configures again then

@@ -3,7 +3,7 @@ plugins {
 }
 
 android {
-    namespace = "com.glordim.hodandroidstudiotemplate"
+    namespace = "[[PRODUCT_IDENTIFIER]]"
     compileSdk {
         version = release(36) {
             minorApiLevel = 1
@@ -11,11 +11,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.glordim.hodandroidstudiotemplate"
+        applicationId = "[[PRODUCT_IDENTIFIER]]"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = [[PRODUCT_VERSION_CODE]]
+        versionName = "[[PRODUCT_VERSION]]"
         externalNativeBuild {
             cmake {
                 arguments([[PROJECT_CMAKE_ARGS]])
