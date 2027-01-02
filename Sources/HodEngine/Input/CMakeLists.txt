@@ -7,7 +7,7 @@ endif()
 if (WIN32)
 	CollectSourceFiles(${PROJECT_SOURCE_DIR} Srcs Includes)
 else()
-	CollectSourceFiles(${PROJECT_SOURCE_DIR} Srcs Includes EXCLUDES RawInput XInput)
+	CollectSourceFiles(${PROJECT_SOURCE_DIR} Srcs Includes EXCLUDES RawInput XInput GameInput)
 endif()
 
 assign_source_group(${Srcs}) # for VS

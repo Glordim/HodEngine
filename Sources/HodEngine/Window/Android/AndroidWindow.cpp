@@ -1,14 +1,6 @@
 #include "HodEngine/Window/Pch.hpp"
 #include "HodEngine/Window/Android/AndroidWindow.hpp"
 
-#include "HodEngine/Core/String.hpp"
-
-#include <HodEngine/Core/Output/OutputService.hpp>
-#include <HodEngine/GameSystems/Job/JobQueue.hpp>
-#include <HodEngine/GameSystems/Frame/FrameSequencer.hpp>
-
-#include <cstdlib>
-
 #include <android/native_window.h>
 
 namespace hod::inline window
@@ -27,5 +19,11 @@ namespace hod::inline window
 	ANativeWindow* AndroidWindow::GetNativeWindow() const
 	{
 		return _nativeWindow;
+	}
+
+	/// @brief
+	void AndroidWindow::Close()
+	{
+		CloseInternal();
 	}
 }

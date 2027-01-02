@@ -18,8 +18,8 @@ namespace hod::inline window
 
 		bool    Initialize() override { return false; };
 		bool    Initialize(android_app* androidApp);
-		void    Update() override {};
-		bool    Run() override;
+		/// @brief Handles the events of the system received since its last call, without waiting; the main window closed once the activity is destroyed
+		void    Update() override;
 		void    Terminate() override {}
 
 		Window* CreateMainWindow(ANativeWindow* nativeWindow);
@@ -31,6 +31,6 @@ namespace hod::inline window
 		void        CommandHandle(int32_t command);
 
 	private:
-		android_app* _androidApp;
+		android_app* _androidApp = nullptr;
 	};
 }

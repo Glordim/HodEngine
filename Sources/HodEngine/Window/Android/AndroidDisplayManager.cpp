@@ -80,25 +80,36 @@ namespace hod::inline window
 		return _mainWindow;
 	}
 
-	bool AndroidDisplayManager::Run()
+	/// @brief
+	void AndroidDisplayManager::Update()
 	{
 		while (true)
 		{
-			int                  events;
-			android_poll_source* source;
-			int                  result = ALooper_pollOnce(-1, nullptr, &events, reinterpret_cast<void**>(&source));
+			int                  events = 0;
+			android_poll_source* source = nullptr;
+			int                  result = ALooper_pollOnce(0, nullptr, &events, reinterpret_cast<void**>(&source));
+
+			if (result == ALOOPER_POLL_TIMEOUT)
+			{
+				break; // Nothing left
+			}
 
 			if (result == ALOOPER_POLL_ERROR)
 			{
 				OUTPUT_ERROR("ALooper_pollOnce returned an error");
-				return EXIT_FAILURE;
+				break;
 			}
 
 			if (source != nullptr)
+			{
 				source->process(_androidApp, source);
+			}
 
 			if (_androidApp->destroyRequested)
-				return EXIT_SUCCESS;
+			{
+				static_cast<AndroidWindow*>(_mainWindow)->Close();
+				break;
+			}
 		}
 	}
 }

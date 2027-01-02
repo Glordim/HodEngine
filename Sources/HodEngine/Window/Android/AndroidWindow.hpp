@@ -14,6 +14,9 @@ namespace hod::inline window
 
 		ANativeWindow*			GetNativeWindow() const;
 
+		/// @brief Its activity is destroyed: the application stops
+		void					Close();
+
 	private:
 
 		ANativeWindow*			_nativeWindow = nullptr;
