@@ -1,7 +1,9 @@
 #include "HodEngine/Core/Pch.hpp"
 #include "HodEngine/Core/Reflection/ReflectionDescriptor.hpp"
 
+#include "HodEngine/Core/Assert.hpp"
 #include "HodEngine/Core/CharHelper.hpp"
+#include "HodEngine/Core/Output/OutputService.hpp"
 #include "HodEngine/Core/Reflection/Properties/ReflectionPropertyObject.hpp"
 #include "HodEngine/Core/Reflection/ReflectionProperty.hpp"
 #include "HodEngine/Core/Reflection/ReflectionTrait.hpp"
@@ -214,6 +216,19 @@ namespace hod::inline core
 	///@param property
 	void ReflectionDescriptor::AddProperty(ReflectionProperty* property)
 	{
+		const std::string_view name = (property->GetName() != nullptr) ? property->GetName() : std::string_view();
+		bool                   valid = true;
+		if (name.empty())
+		{
+			OUTPUT_ERROR("ReflectionDescriptor: {} has a property without a name", GetTypeName());
+			valid = false;
+		}
+		else if (FindProperty(name) != nullptr)
+		{
+			OUTPUT_ERROR("ReflectionDescriptor: {} has two properties named {} (its own or its parents')", GetTypeName(), name);
+			valid = false;
+		}
+		Assert(valid);
 		_properties.push_back(property);
 	}
 

@@ -56,6 +56,9 @@ namespace hod::inline core
 		_Trait_* AddTrait(Args&&... args);
 		void     AddTrait(ReflectionTrait* trait);
 
+		/// @brief A property without a name, or of a name taken already in its chain (its own properties and its parents'), is an error, then a fatal
+		/// Assert: its name is its identity in a document (the Serializer writes those of a chain without searching whether one of them took it, an
+		/// empty name being an array element's)
 		template<typename _Property_, typename... Args>
 		_Property_* AddProperty(Args&&... args);
 		void        AddProperty(ReflectionProperty* property);
