@@ -2,9 +2,7 @@
 #include "HodEngine/Core/Memory/MallocAllocator.hpp"
 
 #include <cstdlib>
-#if PLATFORM_ANDROID
-	#include <malloc.h>
-#endif
+#include <cstring>
 
 namespace hod::inline core
 {
@@ -12,10 +10,10 @@ namespace hod::inline core
 	{
 #if PLATFORM_WINDOWS
 		return _aligned_malloc(Size, alignment);
-#elif PLATFORM_ANDROID
-		return memalign(alignment, Size);
 #else
-		return std::aligned_alloc(alignment, Size);
+		// Any size, std::aligned_alloc may refuse one that isn't a multiple of the alignment (macOS)
+		void* allocation = nullptr;
+		return posix_memalign(&allocation, alignment, Size) == 0 ? allocation : nullptr;
 #endif
 	}
 
@@ -29,7 +27,20 @@ namespace hod::inline core
 #if PLATFORM_WINDOWS
 		return _aligned_realloc(ptr, newSize, alignment); // Its block's alignment: _aligned_malloc's
 #else
-		return std::realloc(ptr, newSize);
+		// std::realloc only keeps the alignment of std::max_align_t: once moved, a block aligned beyond may have to be moved again
+		void* allocation = std::realloc(ptr, newSize);
+		if (allocation == nullptr || reinterpret_cast<uintptr_t>(allocation) % alignment == 0)
+		{
+			return allocation;
+		}
+
+		void* alignedAllocation = AllocateInternal(newSize, alignment);
+		if (alignedAllocation != nullptr)
+		{
+			std::memcpy(alignedAllocation, allocation, newSize);
+		}
+		std::free(allocation);
+		return alignedAllocation;
 #endif
 	}
 
