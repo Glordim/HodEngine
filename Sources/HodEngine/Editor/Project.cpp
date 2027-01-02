@@ -660,7 +660,9 @@ namespace hod::inline editor
 		const ProjectSettingsManager& projectSettingsManager = *ProjectSettingsManager::GetInstance();
 		const Path                    path = ProjectSettingsManager::GetFilePath(projectSettingsManager.GetDirectory(), settings.GetReflectionDescriptorV());
 		String                        error;
-		if (VersionControl::GetInstance() != nullptr && VersionControl::GetInstance()->PrepareWrite(ArrayView<Path>(&path, 1), &error) == false)
+		// Its local options aren't versioned: nothing to check out for them
+		if (projectSettingsManager.IsProjectFileOutdated(settings) && VersionControl::GetInstance() != nullptr &&
+		    VersionControl::GetInstance()->PrepareWrite(ArrayView<Path>(&path, 1), &error) == false)
 		{
 			OUTPUT_ERROR("Can't save {}: {}", path, error);
 			return false;
@@ -991,7 +993,7 @@ namespace hod::inline editor
 			return false;
 		}
 
-		const std::string content = fmt::format("# Written by the editor from ProjectSettings/BuildSettings.json (Project::GenerateBuildSettings), don't edit\n"
+		const std::string content = fmt::format("# Written by the editor from ProjectSettings/BuildSettings.json and BuildSettings.user.json (Project::GenerateBuildSettings), don't edit\n"
 		                                        "# The graphics API's validation in the applications, never in Shipping (hod_add_build_settings, hod_deploy_runtime_files)\n"
 		                                        "set(HOD_BUILD_VALIDATION_LAYERS {})\n",
 		                                        buildSettings->_validationLayers ? "ON" : "OFF");

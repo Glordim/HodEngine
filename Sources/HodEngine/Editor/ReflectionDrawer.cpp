@@ -8,6 +8,7 @@
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitColumns.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitDescription.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitDevelopmentOnly.hpp"
+#include "HodEngine/Core/Reflection/Traits/ReflectionTraitLocal.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitEnabledIf.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitHide.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitPlaceholder.hpp"
@@ -104,20 +105,35 @@ namespace hod::inline editor
 			return propertyHighlight;
 		}
 
+		/// @brief The place of a property's value, after its label (the last item): the same for every row, further for a label going beyond (its
+		/// badges), as long as the value keeps some room
+		void SameLineValue()
+		{
+			const float width = ImGui::GetContentRegionAvail().x;
+			const float labelEnd = ImGui::GetItemRectMax().x + ImGui::GetStyle().ItemInnerSpacing.x;
+			ImGui::SameLine(width * 0.4f);
+			const ImVec2 position = ImGui::GetCursorScreenPos();
+			if (labelEnd > position.x)
+			{
+				ImGui::SetCursorScreenPos(ImVec2(Min(labelEnd, position.x + width * 0.2f), position.y));
+			}
+		}
+
 		/// @brief A word in a small frame after the last item, what it means in its tooltip
 		void DrawBadge(const char* text, const char* tooltip)
 		{
-			ImGui::SameLine();
+			constexpr float   padding = 3.0f;
 			const ImGuiStyle& style = ImGui::GetStyle();
+			ImGui::SameLine(0.0f, style.ItemInnerSpacing.x);
 			const ImVec2      textSize = ImGui::CalcTextSize(text);
-			const ImVec2      size(textSize.x + style.FramePadding.x * 2.0f, textSize.y + 2.0f);
+			const ImVec2      size(textSize.x + padding * 2.0f, textSize.y + 2.0f);
 			const ImVec2      min(ImGui::GetCursorScreenPos().x, ImGui::GetCursorScreenPos().y + (ImGui::GetFrameHeight() - size.y) * 0.5f);
 			ImGui::Dummy(ImVec2(size.x, ImGui::GetFrameHeight()));
 			ImGui::SetItemTooltip("%s", tooltip);
 
 			const ImU32 color = ImGui::GetColorU32(ImGuiCol_TextDisabled);
 			ImGui::GetWindowDrawList()->AddRect(min, ImVec2(min.x + size.x, min.y + size.y), color, style.FrameRounding);
-			ImGui::GetWindowDrawList()->AddText(ImVec2(min.x + style.FramePadding.x, min.y + 1.0f), color, text);
+			ImGui::GetWindowDrawList()->AddText(ImVec2(min.x + padding, min.y + 1.0f), color, text);
 		}
 
 		/// @brief What a property's traits say of its scope, after its label
@@ -126,6 +142,10 @@ namespace hod::inline editor
 			if (property.FindTrait<ReflectionTraitDevelopmentOnly>() != nullptr)
 			{
 				DrawBadge("Dev", "Only in a Development build, without effect in Shipping");
+			}
+			if (property.FindTrait<ReflectionTraitLocal>() != nullptr)
+			{
+				DrawBadge("Local", "Only for you: saved in a file of your own, not versioned");
 			}
 		}
 
@@ -396,7 +416,7 @@ namespace hod::inline editor
 		if (onlyValue == false)
 		{
 			changed |= BeginProperty(editorReflectedProperty);
-			ImGui::SameLine(ImGui::GetContentRegionAvail().x * 0.4f);
+			SameLineValue();
 		}
 
 		// The instances edited together differ: the widget shows a mixed value (see ImGuiItemFlags_MixedValue), an edit applies to them all
@@ -684,7 +704,7 @@ namespace hod::inline editor
 		if (onlyValue == false)
 		{
 			changed |= BeginProperty(editorReflectedProperty);
-			ImGui::SameLine(ImGui::GetContentRegionAvail().x * 0.4f);
+			SameLineValue();
 		}
 
 		// Their elements and size are edited on the first instance only for now
@@ -805,7 +825,7 @@ namespace hod::inline editor
 			if (onlyValue == false)
 			{
 				changed |= BeginProperty(reflectedProperty);
-				ImGui::SameLine(ImGui::GetContentRegionAvail().x * 0.4f);
+				SameLineValue();
 			}
 			PropertyValuesBase values(reflectedProperty);
 			changed |= propertyDrawer->Draw(values);
@@ -819,7 +839,7 @@ namespace hod::inline editor
 			if (onlyValue == false)
 			{
 				changed |= BeginProperty(reflectedProperty);
-				ImGui::SameLine(ImGui::GetContentRegionAvail().x * 0.4f);
+				SameLineValue();
 			}
 			ImGui::BeginGroup(); // The tab bar and what is under it, all in the value's place
 			changed |= ReflectionDrawer::DrawDescriptor(*reflectedProperty.GetEditorReflectedObject());

@@ -60,8 +60,8 @@ namespace hod::inline editor
 		bool Load();
 		bool Save();
 
-		/// @brief Saved in its file of the project (see ProjectSettingsManager::Save), checked out first if the version control needs it: by the Project
-		/// Settings window, by what sets one (the asset browser's "Set as startup scene")
+		/// @brief Saved in its files of the project (see ProjectSettingsManager::Save), the versioned one checked out first if it changes and the version
+		/// control needs it: by the Project Settings window, by what sets one (the asset browser's "Set as startup scene")
 		/// @return false (with an error) if it can't be written
 		bool SaveProjectSettings(const ProjectSettings& settings) const;
 

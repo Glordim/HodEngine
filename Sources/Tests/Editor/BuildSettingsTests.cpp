@@ -61,6 +61,15 @@ namespace hod
 		saved._validationLayers = true;
 		ASSERT_TRUE(ProjectSettingsManager::Save(directory, saved));
 
+		// The validation layers are each user's
+		String text;
+		ASSERT_TRUE(FileSystem::GetInstance()->ReadAllText(ProjectSettingsManager::GetFilePath(directory, BuildSettings::GetReflectionDescriptor()), text));
+		EXPECT_NE(text.Find("_abi"), String::Npos);
+		EXPECT_EQ(text.Find("_validationLayers"), String::Npos);
+		ASSERT_TRUE(FileSystem::GetInstance()->ReadAllText(ProjectSettingsManager::GetLocalFilePath(directory, BuildSettings::GetReflectionDescriptor()), text));
+		EXPECT_EQ(text.Find("_abi"), String::Npos);
+		EXPECT_NE(text.Find("_validationLayers"), String::Npos);
+
 		ProjectSettingsManager* manager = ProjectSettingsManager::CreateInstance();
 		EXPECT_EQ(BuildSettings::Get(), nullptr); // Not registered
 		manager->Register<BuildSettings>();

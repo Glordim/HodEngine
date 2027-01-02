@@ -19,6 +19,10 @@ namespace hod::inline gamesystems
 	/// @brief Owns the instance of every registered ProjectSettings class. A class registered after Load() is
 	/// loaded right away, so registering (module startup, the project's included) and loading can come in any order.
 	/// A settings class without file keeps its default values.
+	///
+	/// Each one has two files: <TypeName>.json, the project's, versioned; and <TypeName>.user.json, its local options (ReflectionTraitLocal, of an
+	/// object in it too), each user's own, neither versioned nor delivered with the game: read after the project's, over it. An option is written in
+	/// one only, and a file only when what it says changes: a local option set never writes the project's.
 	class HOD_GAME_SYSTEMS_API ProjectSettingsManager
 	{
 		_Singleton(ProjectSettingsManager)
@@ -47,12 +51,22 @@ namespace hod::inline gamesystems
 		/// into the registered settings, and keeps it for the settings registered later and for Save()
 		bool        Load(const Path& directory);
 		bool        Save(const ProjectSettings& settings) const;
+		/// @return true if Save writes the project's file (to check it out first), not only the local options' or nothing
+		bool        IsProjectFileOutdated(const ProjectSettings& settings) const;
 		/// @brief settings written in directory, without loading it (a new project's)
 		static bool Save(const Path& directory, const ProjectSettings& settings);
 		const Path& GetDirectory() const;
 
 		/// @brief Settings file of the class descriptor describes, in directory
 		static Path GetFilePath(const Path& directory, const ReflectionDescriptor& descriptor);
+		/// @brief File of its local options, in directory
+		static Path GetLocalFilePath(const Path& directory, const ReflectionDescriptor& descriptor);
+		/// @return true for a file of local options, whatever its class: what lists the folder leaves it out (the version control, the builds)
+		static bool IsLocalFile(const Path& path);
+
+	public:
+		/// @brief Of a file of local options, what comes after the name of its class
+		static constexpr const char* LocalFileSuffix = ".user.json";
 
 	private:
 		bool LoadSettings(ProjectSettings& settings) const;

@@ -11,6 +11,7 @@
 #include <HodEngine/Core/Document/DocumentReaderJson.hpp>
 #include <HodEngine/Core/Document/DocumentWriterJson.hpp>
 #include <HodEngine/Core/FileSystem/FileSystem.hpp>
+#include <HodEngine/GameSystems/ProjectSettings/ProjectSettingsManager.hpp>
 
 #include <algorithm>
 
@@ -1430,7 +1431,7 @@ namespace hod::inline editor
 	/// @return
 	bool VersionControl::IsExcluded(const Path& path) const
 	{
-		return path == _userSettingsPath;
+		return path == _userSettingsPath || ProjectSettingsManager::IsLocalFile(path);
 	}
 
 	/// @brief Unknown ones (not refreshed yet) included: the provider tells
@@ -1474,7 +1475,8 @@ namespace hod::inline editor
 		VersionControlProvider::WorkspaceSetup setup;
 		setup._ignoredFolders = {_projectDir / "Cache", _projectDir / "Build"};
 		setup._ignoredFiles = {_userSettingsPath}; // Per user (the CMakeLists.txt are the project's, versioned, see Project::GenerateProjectCMakeLists)
-		setup._ignoredNames = {".DS_Store"};       // macOS's Finder, in every folder it opens
+		setup._ignoredNames = {String("*") + ProjectSettingsManager::LocalFileSuffix, // The local options of the project settings
+		                       ".DS_Store"};                                          // macOS's Finder, in every folder it opens
 
 		Vector<String> extensions = AssetDatabase::GetInstance()->GetAssetExtensions();
 		for (String& extension : AssetDatabase::GetInstance()->GetImporterExtensions())

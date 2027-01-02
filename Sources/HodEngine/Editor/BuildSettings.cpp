@@ -7,6 +7,7 @@
 #include <HodEngine/Core/Reflection/Traits/ReflectionTraitDescription.hpp>
 #include <HodEngine/Core/Reflection/Traits/ReflectionTraitDevelopmentOnly.hpp>
 #include <HodEngine/Core/Reflection/Traits/ReflectionTraitDisplayName.hpp>
+#include <HodEngine/Core/Reflection/Traits/ReflectionTraitLocal.hpp>
 #include <HodEngine/Core/Reflection/Traits/ReflectionTraitTabs.hpp>
 
 namespace hod::inline editor
@@ -41,6 +42,7 @@ namespace hod::inline editor
 
 		ReflectionProperty* validationLayersProperty = HOD_PROPERTY(_validationLayers);
 		validationLayersProperty->AddTrait<ReflectionTraitDevelopmentOnly>();
+		validationLayersProperty->AddTrait<ReflectionTraitLocal>(); // Who looks for an error of rendering turns it on, not the team
 		validationLayersProperty->AddTrait<ReflectionTraitDescription>("The graphics API's validation, delivered with the game and on from its start: what it reports is "
 		                                                               "written with what the game does. Slower, and a bigger build (23 MB for each processor on "
 		                                                               "Android). Not on macOS");

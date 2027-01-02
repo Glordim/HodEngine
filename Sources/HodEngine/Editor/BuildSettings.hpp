@@ -69,6 +69,6 @@ namespace hod::inline editor
 
 	public:
 		AbiSettings _abi;
-		bool        _validationLayers = false; // See HasValidationLayers
+		bool        _validationLayers = false; // Local (see ReflectionTraitLocal), see HasValidationLayers
 	};
 }

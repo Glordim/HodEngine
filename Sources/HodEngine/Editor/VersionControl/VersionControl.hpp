@@ -243,7 +243,7 @@ namespace hod::inline editor
 		void ApplyStatuses(VersionControlProvider::StatusMap&& statuses, bool fullRefresh, ArrayView<Path> refreshedPaths);
 		void RebuildFolderStatuses(); // _statusLock held
 
-		/// @brief Without UserSettings.json and the paths out of the root folders
+		/// @brief Without UserSettings.json, the local options of the project settings and the paths out of the root folders
 		Vector<Path> FilterPaths(ArrayView<Path> paths) const;
 		bool         IsUnderRootFolders(const Path& path) const;
 		bool         IsExcluded(const Path& path) const;

@@ -377,7 +377,7 @@ TEST_F(GitProviderTest, SetupWorkspaceCreatesWhatsMissing)
 	VersionControlProvider::WorkspaceSetup setup;
 	setup._ignoredFolders = {_projectDir / "Cache", _projectDir / "Build"};
 	setup._ignoredFiles = {_projectDir / "UserSettings.json"};
-	setup._ignoredNames = {".DS_Store"};
+	setup._ignoredNames = {"*.user.json", ".DS_Store"};
 	setup._binaryExtensions = {"texture", "png"};
 	VersionControlProvider::Result result = _provider.SetupWorkspace(_projectDir, setup);
 	ASSERT_TRUE(result._success) << result._error.CStr();
@@ -408,10 +408,12 @@ TEST_F(GitProviderTest, SetupWorkspaceCreatesWhatsMissing)
 	ASSERT_TRUE(FileSystem::GetInstance()->CreateDirectories(_projectDir / "Cache"));
 	ASSERT_TRUE(Write(_projectDir / "Cache" / "Cooked.bin", "x"));
 	ASSERT_TRUE(Write(_projectDir / "UserSettings.json", "{}"));
+	ASSERT_TRUE(Write(_projectDir / "ProjectSettings" / "BuildSettings.user.json", "{}"));
 	String output;
 	ASSERT_TRUE(RunGit(_repository, {"status", "--porcelain", "--untracked-files=all"}, &output));
 	EXPECT_EQ(std::string_view(output).find("Cache"), std::string_view::npos);
 	EXPECT_EQ(std::string_view(output).find("UserSettings.json"), std::string_view::npos);
+	EXPECT_EQ(std::string_view(output).find("BuildSettings.user.json"), std::string_view::npos);
 }
 
 TEST_F(GitProviderTest, SetupWorkspaceKeepsTheTeamsFiles)

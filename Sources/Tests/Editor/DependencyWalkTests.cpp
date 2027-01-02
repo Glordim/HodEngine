@@ -161,6 +161,7 @@ namespace hod::dependency_walk_tests
 		UID       startupScene = UID::GenerateUID();
 		ASSERT_TRUE(Serializer::Serialize(startupScene, first.GetRootNode().AddChild("_scene").AddChild("_uid")));
 		ASSERT_TRUE(writer.Write(first, directory / "A.json"));
+		ASSERT_TRUE(writer.Write(first, directory / "A.user.json")); // Local options: not delivered, left out
 
 		Vector<DependencyLink> roots;
 		EXPECT_TRUE(ApplicationBuild::CollectSettingsReferences(directory, roots));

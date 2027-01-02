@@ -565,7 +565,7 @@ namespace hod::inline editor
 		{
 			for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(ToStdPath(projectSettingsDirPath)))
 			{
-				if (entry.is_regular_file() && entry.path().extension() == ".json")
+				if (entry.is_regular_file() && entry.path().extension() == ".json" && ProjectSettingsManager::IsLocalFile(FromStdPath(entry.path())) == false)
 				{
 					files.push_back(entry.path());
 				}
@@ -756,7 +756,7 @@ namespace hod::inline editor
 
 		// Loaded by Application::InitModules, absent when every setting has its default value: one file per settings class (see
 		// ProjectSettingsManager::GetFilePath). Not ProductSettings nor BuildSettings, the editor's: the game's identity is in its executable (ProductIdentity,
-		// hod_add_product_identity, from Cache/Generated/ProductSettings.cmake)
+		// hod_add_product_identity, from Cache/Generated/ProductSettings.cmake); nor the local options, this user's
 		Path projectSettingsDirPath = Project::GetInstance()->GetProjectSettingsDirPath();
 		if (fileSystem->Exists(projectSettingsDirPath))
 		{
@@ -775,7 +775,7 @@ namespace hod::inline editor
 				{
 					const Path file = FromStdPath(entry.path());
 					if (entry.is_regular_file() == false || file.Filename().GetString() == productSettingsFileName ||
-					    file.Filename().GetString() == buildSettingsFileName)
+					    file.Filename().GetString() == buildSettingsFileName || ProjectSettingsManager::IsLocalFile(file))
 					{
 						continue;
 					}
