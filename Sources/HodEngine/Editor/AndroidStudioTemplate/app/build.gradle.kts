@@ -59,7 +59,5 @@ android {
 
 dependencies {
     implementation(libs.androidx.appcompat)
-    implementation(libs.androidx.core.ktx)
     implementation(files("[[EXTERNAL_JAR_DIR]]/games-activity.jar"))
-    implementation(libs.material)
 }
