@@ -5,6 +5,7 @@
 #include <HodEngine/Core/Document/DocumentWriterJson.hpp>
 #include <HodEngine/Core/Reflection/Properties/ReflectionPropertyVariable.hpp>
 #include <HodEngine/Core/Reflection/ReflectionMacros.hpp>
+#include <HodEngine/Core/Reflection/Traits/ReflectionTraitCustomSerialization.hpp>
 #include <HodEngine/Core/Serialization/Serializer.hpp>
 #include <HodEngine/Core/String.hpp>
 #include <HodEngine/Core/Vector.hpp>
@@ -73,6 +74,56 @@ namespace hod
 		HOD_PROPERTY(_third);
 		HOD_PROPERTY(_values);
 		HOD_PROPERTY(_fourth);
+	}
+
+	// Written and read by hand, failing
+	class SerializedFailing
+	{
+		REFLECTED_CLASS_NO_VIRTUAL(SerializedFailing)
+	};
+
+	DESCRIBE_REFLECTED_CLASS(SerializedFailing)
+	{
+		HOD_TRAIT(ReflectionTraitCustomSerialization, [](const void*, DocumentNode&) { return false; }, [](void*, const DocumentNode&) { return false; });
+	}
+
+	class SerializedHoldingFailing
+	{
+		REFLECTED_CLASS_NO_VIRTUAL(SerializedHoldingFailing)
+
+	public:
+		SerializedFailing _failing;
+	};
+
+	DESCRIBE_REFLECTED_CLASS(SerializedHoldingFailing)
+	{
+		HOD_PROPERTY(_failing);
+	}
+
+	class SerializedArrayOfFailing
+	{
+		REFLECTED_CLASS_NO_VIRTUAL(SerializedArrayOfFailing)
+
+	public:
+		Vector<SerializedFailing> _failings;
+	};
+
+	DESCRIBE_REFLECTED_CLASS(SerializedArrayOfFailing)
+	{
+		HOD_PROPERTY(_failings);
+	}
+
+	class SerializedAfterFailingParent : public SerializedHoldingFailing
+	{
+		REFLECTED_CLASS_NO_VIRTUAL_WITH_PARENT(SerializedAfterFailingParent, SerializedHoldingFailing)
+
+	public:
+		uint32_t _own = 0;
+	};
+
+	DESCRIBE_REFLECTED_CLASS(SerializedAfterFailingParent)
+	{
+		HOD_PROPERTY(_own);
 	}
 
 	namespace
@@ -218,6 +269,54 @@ namespace hod
 		EXPECT_EQ(reordered._values._uint32, 5u);
 		EXPECT_EQ(reordered._values._name, "Nested");
 		EXPECT_EQ(reordered._fourth, 4u);
+	}
+
+	// Written in a node that has children already: those of its properties' names written over in their place, the others kept, its other
+	// properties added after them in their order; written again, the same children
+	TEST(Serializer, WrittenOverWhatTheNodeHas)
+	{
+		Document      document;
+		DocumentNode& root = document.GetRootNode();
+		root.AddChild("kept").SetString("yes");
+		root.AddChild("_uint8").SetInteger(uint8_t {1});
+
+		SerializedValues values;
+		values._uint8 = 200;
+		for (uint32_t pass = 0; pass < 2; ++pass)
+		{
+			ASSERT_TRUE(Serializer::Serialize(values, root));
+			const char* const   names[] = {"kept", "_uint8", "_float", "_uint32", "_sint32", "_name", "_flag", "_bytes", "_flags"};
+			const DocumentNode* child = root.GetFirstChild();
+			for (const char* name : names)
+			{
+				ASSERT_NE(child, nullptr);
+				EXPECT_EQ(child->GetName(), name);
+				child = child->GetNextSibling();
+			}
+			EXPECT_EQ(child, nullptr);
+			EXPECT_EQ(root.GetChild("kept")->GetString(), "yes");
+			EXPECT_EQ(root.GetChild("_uint8")->GetUInt8(), 200);
+		}
+	}
+
+	// A failure (written by hand, a nested object's, an array element's, a parent's) fails what writes it, as it fails what reads it
+	TEST(Serializer, AFailureFailsItsWriter)
+	{
+		Document document;
+		EXPECT_FALSE(Serializer::Serialize(SerializedFailing(), document.GetRootNode()));
+
+		Document holding;
+		EXPECT_FALSE(Serializer::Serialize(SerializedHoldingFailing(), holding.GetRootNode()));
+
+		SerializedArrayOfFailing arrayOfFailing;
+		arrayOfFailing._failings.EmplaceBack();
+		Document array;
+		EXPECT_FALSE(Serializer::Serialize(arrayOfFailing, array.GetRootNode()));
+
+		Document afterParent;
+		EXPECT_FALSE(Serializer::Serialize(SerializedAfterFailingParent(), afterParent.GetRootNode()));
+		SerializedAfterFailingParent read;
+		EXPECT_FALSE(Serializer::Deserialize(read, holding.GetRootNode()));
 	}
 
 	// Each type's label, the one its messages say

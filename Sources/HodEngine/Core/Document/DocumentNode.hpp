@@ -43,6 +43,7 @@ namespace hod::inline core
 		DocumentNode&       GetOrAddChild(const std::string_view& name);
 
 		DocumentNode* GetFirstChild() const;
+		DocumentNode* GetLastChild() const;
 		DocumentNode* GetNextSibling() const;
 		DocumentNode* GetParent() const;
 

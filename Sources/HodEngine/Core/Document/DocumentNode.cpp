@@ -201,6 +201,13 @@ namespace hod::inline core
 
 	/// @brief
 	/// @return
+	DocumentNode* DocumentNode::GetLastChild() const
+	{
+		return _lastChild;
+	}
+
+	/// @brief
+	/// @return
 	DocumentNode* DocumentNode::GetNextSibling() const
 	{
 		return _nextSibling;

@@ -246,12 +246,16 @@ namespace hod
 	// the first after the previous one
 	TEST(Document, ChildSearchedFromThePreviousOne)
 	{
-		Document            document;
-		DocumentNode&       root = document.GetRootNode();
+		Document      document;
+		DocumentNode& root = document.GetRootNode();
+		EXPECT_EQ(root.GetFirstChild(), nullptr);
+		EXPECT_EQ(root.GetLastChild(), nullptr);
 		const DocumentNode* a = &root.AddChild("a");
 		const DocumentNode* b = &root.AddChild("b");
 		const DocumentNode* c = &root.AddChild("c");
 		const DocumentNode* secondA = &root.AddChild("a");
+		EXPECT_EQ(root.GetFirstChild(), a);
+		EXPECT_EQ(root.GetLastChild(), secondA);
 
 		EXPECT_EQ(root.GetChild("a", nullptr), a);
 		EXPECT_EQ(root.GetChild("b", a), b);       // The next one

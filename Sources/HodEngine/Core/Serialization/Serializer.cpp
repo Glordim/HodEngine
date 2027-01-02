@@ -202,6 +202,197 @@ namespace hod::inline core
 
 			return true;
 		}
+
+		/// @brief A variable written in its node
+		void WriteVariable(const ReflectionPropertyVariable& property, const void* instance, DocumentNode& varNode)
+		{
+			const uint8_t* instanceAddress = reinterpret_cast<const uint8_t*>(instance);
+			const uint8_t* variableAddress = instanceAddress + property.GetOffset();
+
+			switch (property.GetType())
+			{
+				case ReflectionPropertyVariable::Type::Bool: varNode.SetBool(*reinterpret_cast<const bool*>(variableAddress)); break;
+				case ReflectionPropertyVariable::Type::Int8: varNode.SetInteger(*reinterpret_cast<const int8_t*>(variableAddress)); break;
+				case ReflectionPropertyVariable::Type::Int16: varNode.SetInteger(*reinterpret_cast<const int16_t*>(variableAddress)); break;
+				case ReflectionPropertyVariable::Type::Int32: varNode.SetInteger(*reinterpret_cast<const int32_t*>(variableAddress)); break;
+				case ReflectionPropertyVariable::Type::Int64: varNode.SetInteger(*reinterpret_cast<const int64_t*>(variableAddress)); break;
+				case ReflectionPropertyVariable::Type::UInt8: varNode.SetInteger(*reinterpret_cast<const uint8_t*>(variableAddress)); break;
+				case ReflectionPropertyVariable::Type::UInt16: varNode.SetInteger(*reinterpret_cast<const uint16_t*>(variableAddress)); break;
+				case ReflectionPropertyVariable::Type::UInt32: varNode.SetInteger(*reinterpret_cast<const uint32_t*>(variableAddress)); break;
+				case ReflectionPropertyVariable::Type::UInt64: varNode.SetInteger(*reinterpret_cast<const uint64_t*>(variableAddress)); break;
+				case ReflectionPropertyVariable::Type::Float32: varNode.SetFloat32(*reinterpret_cast<const float*>(variableAddress)); break;
+				case ReflectionPropertyVariable::Type::Float64: varNode.SetFloat64(*reinterpret_cast<const double*>(variableAddress)); break;
+				case ReflectionPropertyVariable::Type::String: varNode.SetString(*reinterpret_cast<const String*>(variableAddress)); break;
+				case ReflectionPropertyVariable::Type::Object: varNode.SetString(*reinterpret_cast<const String*>(variableAddress)); break;
+
+				default: assert(false); break;
+			}
+		}
+
+		/// @brief An array written in its node: its values, or each element object in a node of its own
+		bool WriteArray(const ReflectionPropertyArray& property, const void* instance, DocumentNode& arrayNode)
+		{
+			const uint8_t* instanceAddress = reinterpret_cast<const uint8_t*>(instance);
+			const uint8_t* arrayAddress = instanceAddress + property.GetOffset();
+
+			switch (property.GetType())
+			{
+				case ReflectionPropertyVariable::Type::Bool: arrayNode.SetValues(ArrayView<bool>(*reinterpret_cast<const Vector<bool>*>(arrayAddress))); break;
+				case ReflectionPropertyVariable::Type::Int8: arrayNode.SetValues(ArrayView<int8_t>(*reinterpret_cast<const Vector<int8_t>*>(arrayAddress))); break;
+				case ReflectionPropertyVariable::Type::Int16: arrayNode.SetValues(ArrayView<int16_t>(*reinterpret_cast<const Vector<int16_t>*>(arrayAddress))); break;
+				case ReflectionPropertyVariable::Type::Int32: arrayNode.SetValues(ArrayView<int32_t>(*reinterpret_cast<const Vector<int32_t>*>(arrayAddress))); break;
+				case ReflectionPropertyVariable::Type::Int64: arrayNode.SetValues(ArrayView<int64_t>(*reinterpret_cast<const Vector<int64_t>*>(arrayAddress))); break;
+				case ReflectionPropertyVariable::Type::UInt8: arrayNode.SetValues(ArrayView<uint8_t>(*reinterpret_cast<const Vector<uint8_t>*>(arrayAddress))); break;
+				case ReflectionPropertyVariable::Type::UInt16: arrayNode.SetValues(ArrayView<uint16_t>(*reinterpret_cast<const Vector<uint16_t>*>(arrayAddress))); break;
+				case ReflectionPropertyVariable::Type::UInt32: arrayNode.SetValues(ArrayView<uint32_t>(*reinterpret_cast<const Vector<uint32_t>*>(arrayAddress))); break;
+				case ReflectionPropertyVariable::Type::UInt64: arrayNode.SetValues(ArrayView<uint64_t>(*reinterpret_cast<const Vector<uint64_t>*>(arrayAddress))); break;
+				case ReflectionPropertyVariable::Type::Float32: arrayNode.SetValues(ArrayView<float>(*reinterpret_cast<const Vector<float>*>(arrayAddress))); break;
+				case ReflectionPropertyVariable::Type::Float64: arrayNode.SetValues(ArrayView<double>(*reinterpret_cast<const Vector<double>*>(arrayAddress))); break;
+				case ReflectionPropertyVariable::Type::String: arrayNode.SetValues(ArrayView<String>(*reinterpret_cast<const Vector<String>*>(arrayAddress))); break;
+				case ReflectionPropertyVariable::Type::Object:
+				{
+					uint32_t elementCount = property.GetElementCount(instance);
+					if (elementCount == 0)
+					{
+						arrayNode.SetType(DocumentNode::Type::Array);
+					}
+					else
+					{
+						for (uint32_t elementIndex = 0; elementIndex < elementCount; ++elementIndex)
+						{
+							void* element = property.GetValue<void*>(instance, elementIndex);
+							if (Serializer::Serialize(*property.GetElementReflectionDescriptor(), element, arrayNode.AddChild("")) == false)
+							{
+								return false;
+							}
+						}
+					}
+				}
+				break;
+
+				default: assert(false); break;
+			}
+			return true;
+		}
+
+		/// @brief An object written in its node
+		bool WriteObject(const ReflectionPropertyObject& property, const void* instance, DocumentNode& objectNode,
+		                 const std::function<bool(const void*, const ReflectionDescriptor&, DocumentNode&)>& customSerializationCallback)
+		{
+			const uint8_t* instanceAddress = reinterpret_cast<const uint8_t*>(instance);
+			const uint8_t* objectAddress = instanceAddress + property.GetOffset();
+			const void*    objectInstance = reinterpret_cast<const void*>(objectAddress);
+
+			return Serializer::Serialize(*property.GetReflectionDescriptor(), objectInstance, objectNode, customSerializationCallback);
+		}
+
+		/// @brief The node of a property Serialize writes: searched among the children there before it wrote anything (up to lastBefore, none
+		/// without one), those its properties wrote since having other names (ReflectionDescriptor::AddProperty refuses one taken); added otherwise
+		DocumentNode& FindOrAddChild(DocumentNode& documentNode, const char* name, const DocumentNode* lastBefore)
+		{
+			if (lastBefore != nullptr)
+			{
+				const std::string_view nameView(name);
+				for (DocumentNode* child = documentNode.GetFirstChild(); child != nullptr; child = child->GetNextSibling())
+				{
+					if (child->GetName() == nameView)
+					{
+						return *child;
+					}
+					if (child == lastBefore)
+					{
+						break;
+					}
+				}
+			}
+			return documentNode.AddChild(name);
+		}
+
+		/// @brief Serializer::Serialize, lastBefore the last child of documentNode before it wrote anything (its parents' levels too): what its
+		/// properties write isn't searched again, what a level written by hand (its trait, its callback) writes is, its names its own
+		bool SerializeProperties(const ReflectionDescriptor& reflectionDescriptor, const void* instance, DocumentNode& documentNode,
+		                         const std::function<bool(const void*, const ReflectionDescriptor&, DocumentNode&)>& customSerializationCallback, const DocumentNode*& lastBefore)
+		{
+			const ReflectionDescriptor* parent = reflectionDescriptor.GetParent();
+			if (parent != nullptr)
+			{
+				if (SerializeProperties(*parent, instance, documentNode, nullptr, lastBefore) == false)
+				{
+					return false;
+				}
+			}
+
+			if (reflectionDescriptor.FindTrait<ReflectionTraitSerializedByCallback>() != nullptr)
+			{
+				assert(customSerializationCallback);
+				if (customSerializationCallback(instance, reflectionDescriptor, documentNode) == false)
+				{
+					return false;
+				}
+				lastBefore = documentNode.GetLastChild();
+			}
+			else
+			{
+				ReflectionTraitCustomSerialization* customSerialization = reflectionDescriptor.FindTrait<ReflectionTraitCustomSerialization>();
+				if (customSerialization != nullptr)
+				{
+					if (customSerialization->Serialize(instance, documentNode) == false)
+					{
+						return false;
+					}
+					lastBefore = documentNode.GetLastChild();
+				}
+				else
+				{
+					for (const ReflectionProperty* property : reflectionDescriptor.GetProperties())
+					{
+						ReflectionTraitNoSerialization* noSerialization = property->FindTrait<ReflectionTraitNoSerialization>();
+						if (noSerialization != nullptr)
+						{
+							continue;
+						}
+
+						DocumentNode& propertyNode = FindOrAddChild(documentNode, property->GetName(), lastBefore);
+
+						RttiType type = property->GetRttiType();
+						switch (type)
+						{
+							case ReflectionPropertyVariable::GetRttiTypeStatic():
+							{
+								WriteVariable(*static_cast<const ReflectionPropertyVariable*>(property), instance, propertyNode);
+							}
+							break;
+
+							case ReflectionPropertyArray::GetRttiTypeStatic():
+							{
+								if (WriteArray(*static_cast<const ReflectionPropertyArray*>(property), instance, propertyNode) == false)
+								{
+									return false;
+								}
+							}
+							break;
+
+							case ReflectionPropertyObject::GetRttiTypeStatic():
+							{
+								if (WriteObject(*static_cast<const ReflectionPropertyObject*>(property), instance, propertyNode, customSerializationCallback) == false)
+								{
+									return false;
+								}
+							}
+							break;
+
+							default:
+							{
+								assert(false);
+								break;
+							}
+						}
+					}
+				}
+			}
+
+			return true;
+		}
 	}
 
 	/// @brief
@@ -212,66 +403,8 @@ namespace hod::inline core
 	bool Serializer::Serialize(const ReflectionDescriptor& reflectionDescriptor, const void* instance, DocumentNode& documentNode,
 	                           const std::function<bool(const void*, const ReflectionDescriptor&, DocumentNode&)>& customSerializationCallback)
 	{
-		const ReflectionDescriptor* parent = reflectionDescriptor.GetParent();
-		if (parent != nullptr)
-		{
-			Serializer::Serialize(*parent, instance, documentNode);
-		}
-
-		if (reflectionDescriptor.FindTrait<ReflectionTraitSerializedByCallback>() != nullptr)
-		{
-			assert(customSerializationCallback);
-			customSerializationCallback(instance, reflectionDescriptor, documentNode);
-		}
-		else
-		{
-			ReflectionTraitCustomSerialization* customSerialization = reflectionDescriptor.FindTrait<ReflectionTraitCustomSerialization>();
-			if (customSerialization != nullptr)
-			{
-				customSerialization->Serialize(instance, documentNode);
-			}
-			else
-			{
-				for (const ReflectionProperty* property : reflectionDescriptor.GetProperties())
-				{
-					ReflectionTraitNoSerialization* noSerialization = property->FindTrait<ReflectionTraitNoSerialization>();
-					if (noSerialization != nullptr)
-					{
-						continue;
-					}
-
-					RttiType type = property->GetRttiType();
-					switch (type)
-					{
-						case ReflectionPropertyVariable::GetRttiTypeStatic():
-						{
-							Serializer::SerializeVariable(static_cast<const ReflectionPropertyVariable*>(property), instance, documentNode);
-						}
-						break;
-
-						case ReflectionPropertyArray::GetRttiTypeStatic():
-						{
-							Serializer::SerializeArray(static_cast<const ReflectionPropertyArray*>(property), instance, documentNode);
-						}
-						break;
-
-						case ReflectionPropertyObject::GetRttiTypeStatic():
-						{
-							Serializer::SerializeObject(static_cast<const ReflectionPropertyObject*>(property), instance, documentNode, customSerializationCallback);
-						}
-						break;
-
-						default:
-						{
-							assert(false);
-							break;
-						}
-					}
-				}
-			}
-		}
-
-		return true;
+		const DocumentNode* lastBefore = documentNode.GetLastChild();
+		return SerializeProperties(reflectionDescriptor, instance, documentNode, customSerializationCallback, lastBefore);
 	}
 
 	/*
@@ -455,34 +588,11 @@ namespace hod::inline core
 	/// @return
 	bool Serializer::SerializeVariable(const ReflectionPropertyVariable* property, const void* instance, DocumentNode& documentNode, std::string_view overrideNodeName)
 	{
-		const uint8_t* instanceAddress = reinterpret_cast<const uint8_t*>(instance);
-		const uint8_t* variableAddress = instanceAddress + property->GetOffset();
-
 		if (overrideNodeName.empty())
 		{
 			overrideNodeName = property->GetName();
 		}
-		DocumentNode& varNode = documentNode.GetOrAddChild(overrideNodeName);
-
-		switch (property->GetType())
-		{
-			case ReflectionPropertyVariable::Type::Bool: varNode.SetBool(*reinterpret_cast<const bool*>(variableAddress)); break;
-			case ReflectionPropertyVariable::Type::Int8: varNode.SetInteger(*reinterpret_cast<const int8_t*>(variableAddress)); break;
-			case ReflectionPropertyVariable::Type::Int16: varNode.SetInteger(*reinterpret_cast<const int16_t*>(variableAddress)); break;
-			case ReflectionPropertyVariable::Type::Int32: varNode.SetInteger(*reinterpret_cast<const int32_t*>(variableAddress)); break;
-			case ReflectionPropertyVariable::Type::Int64: varNode.SetInteger(*reinterpret_cast<const int64_t*>(variableAddress)); break;
-			case ReflectionPropertyVariable::Type::UInt8: varNode.SetInteger(*reinterpret_cast<const uint8_t*>(variableAddress)); break;
-			case ReflectionPropertyVariable::Type::UInt16: varNode.SetInteger(*reinterpret_cast<const uint16_t*>(variableAddress)); break;
-			case ReflectionPropertyVariable::Type::UInt32: varNode.SetInteger(*reinterpret_cast<const uint32_t*>(variableAddress)); break;
-			case ReflectionPropertyVariable::Type::UInt64: varNode.SetInteger(*reinterpret_cast<const uint64_t*>(variableAddress)); break;
-			case ReflectionPropertyVariable::Type::Float32: varNode.SetFloat32(*reinterpret_cast<const float*>(variableAddress)); break;
-			case ReflectionPropertyVariable::Type::Float64: varNode.SetFloat64(*reinterpret_cast<const double*>(variableAddress)); break;
-			case ReflectionPropertyVariable::Type::String: varNode.SetString(*reinterpret_cast<const String*>(variableAddress)); break;
-			case ReflectionPropertyVariable::Type::Object: varNode.SetString(*reinterpret_cast<const String*>(variableAddress)); break;
-
-			default: assert(false); break;
-		}
-
+		WriteVariable(*property, instance, documentNode.GetOrAddChild(overrideNodeName));
 		return true;
 	}
 
@@ -513,53 +623,11 @@ namespace hod::inline core
 	/// @return
 	bool Serializer::SerializeArray(const ReflectionPropertyArray* property, const void* instance, DocumentNode& documentNode, std::string_view overrideNodeName)
 	{
-		const uint8_t* instanceAddress = reinterpret_cast<const uint8_t*>(instance);
-		const uint8_t* arrayAddress = instanceAddress + property->GetOffset();
-
 		if (overrideNodeName.empty())
 		{
 			overrideNodeName = property->GetName();
 		}
-		DocumentNode& arrayNode = documentNode.GetOrAddChild(overrideNodeName);
-
-		switch (property->GetType())
-		{
-			case ReflectionPropertyVariable::Type::Bool: arrayNode.SetValues(ArrayView<bool>(*reinterpret_cast<const Vector<bool>*>(arrayAddress))); break;
-			case ReflectionPropertyVariable::Type::Int8: arrayNode.SetValues(ArrayView<int8_t>(*reinterpret_cast<const Vector<int8_t>*>(arrayAddress))); break;
-			case ReflectionPropertyVariable::Type::Int16: arrayNode.SetValues(ArrayView<int16_t>(*reinterpret_cast<const Vector<int16_t>*>(arrayAddress))); break;
-			case ReflectionPropertyVariable::Type::Int32: arrayNode.SetValues(ArrayView<int32_t>(*reinterpret_cast<const Vector<int32_t>*>(arrayAddress))); break;
-			case ReflectionPropertyVariable::Type::Int64: arrayNode.SetValues(ArrayView<int64_t>(*reinterpret_cast<const Vector<int64_t>*>(arrayAddress))); break;
-			case ReflectionPropertyVariable::Type::UInt8: arrayNode.SetValues(ArrayView<uint8_t>(*reinterpret_cast<const Vector<uint8_t>*>(arrayAddress))); break;
-			case ReflectionPropertyVariable::Type::UInt16: arrayNode.SetValues(ArrayView<uint16_t>(*reinterpret_cast<const Vector<uint16_t>*>(arrayAddress))); break;
-			case ReflectionPropertyVariable::Type::UInt32: arrayNode.SetValues(ArrayView<uint32_t>(*reinterpret_cast<const Vector<uint32_t>*>(arrayAddress))); break;
-			case ReflectionPropertyVariable::Type::UInt64: arrayNode.SetValues(ArrayView<uint64_t>(*reinterpret_cast<const Vector<uint64_t>*>(arrayAddress))); break;
-			case ReflectionPropertyVariable::Type::Float32: arrayNode.SetValues(ArrayView<float>(*reinterpret_cast<const Vector<float>*>(arrayAddress))); break;
-			case ReflectionPropertyVariable::Type::Float64: arrayNode.SetValues(ArrayView<double>(*reinterpret_cast<const Vector<double>*>(arrayAddress))); break;
-			case ReflectionPropertyVariable::Type::String: arrayNode.SetValues(ArrayView<String>(*reinterpret_cast<const Vector<String>*>(arrayAddress))); break;
-			case ReflectionPropertyVariable::Type::Object:
-			{
-				uint32_t elementCount = property->GetElementCount(instance);
-				if (elementCount == 0)
-				{
-					arrayNode.SetType(DocumentNode::Type::Array);
-				}
-				else
-				{
-					for (uint32_t elementIndex = 0; elementIndex < elementCount; ++elementIndex)
-					{
-						void* element = property->GetValue<void*>(instance, elementIndex);
-						if (Serializer::Serialize(*property->GetElementReflectionDescriptor(), element, arrayNode.AddChild("")) == false)
-						{
-							return false;
-						}
-					}
-				}
-			}
-			break;
-
-			default: assert(false); break;
-		}
-		return true;
+		return WriteArray(*property, instance, documentNode.GetOrAddChild(overrideNodeName));
 	}
 
 	/// @brief
@@ -594,13 +662,7 @@ namespace hod::inline core
 		{
 			overrideNodeName = property->GetName();
 		}
-		DocumentNode& objectNode = documentNode.GetOrAddChild(overrideNodeName);
-
-		const uint8_t* instanceAddress = reinterpret_cast<const uint8_t*>(instance);
-		const uint8_t* objectAddress = instanceAddress + property->GetOffset();
-		const void*    objectInstance = reinterpret_cast<const void*>(objectAddress);
-
-		return Serializer::Serialize(*property->GetReflectionDescriptor(), objectInstance, objectNode, customSerializationCallback);
+		return WriteObject(*property, instance, documentNode.GetOrAddChild(overrideNodeName), customSerializationCallback);
 	}
 
 	/// @brief
