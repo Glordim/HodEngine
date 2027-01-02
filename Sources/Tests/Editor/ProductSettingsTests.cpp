@@ -70,6 +70,13 @@ namespace hod
 		settings._name = "Circle";
 		settings._executableName = "?";
 		EXPECT_EQ(ApplicationBuild::CheckProductSettings(settings, Platform::Linux).Size(), 1u); // The override made a file name too
+
+		settings._executableName = "";
+		settings._version._minor = 65535;
+		EXPECT_TRUE(ApplicationBuild::CheckProductSettings(settings, Platform::Windows).Empty());
+		settings._version._minor = 65536;
+		EXPECT_EQ(ApplicationBuild::CheckProductSettings(settings, Platform::Windows).Size(), 1u); // 16 bits in its version resource
+		EXPECT_TRUE(ApplicationBuild::CheckProductSettings(settings, Platform::Linux).Empty());
 	}
 
 	TEST(ProductSettings, FillIdentity)

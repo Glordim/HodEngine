@@ -56,6 +56,6 @@ namespace hod::inline editor
 		String         _identifier;     // Reverse domain: com.studio.game
 		String         _company;        // Optional
 		ProductVersion _version;
-		uint32_t       _buildNumber = 1; // Grows at each build delivered: Android's versionCode (at least 1), the 4th number of Windows' version
+		uint32_t       _buildNumber = 1; // Grows at each build delivered: Android's versionCode (at least 1)
 	};
 }

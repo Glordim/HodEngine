@@ -30,11 +30,12 @@ namespace hod::inline editor
 		HOD_PROPERTY(_identifier)
 			->AddTrait<ReflectionTraitDescription>("What the systems know the game by, a reverse domain name (com.studio.game): its applicationId on Android, its "
 			                                       "app id on Linux. An Android build is refused without one");
-		HOD_PROPERTY(_company)->AddTrait<ReflectionTraitDescription>("Who makes it, optional: shown in its executable's properties on Windows");
-		HOD_PROPERTY(_version)->AddTrait<ReflectionTraitDescription>("Its version as the players read it, major.minor.patch");
+		HOD_PROPERTY(_company)->AddTrait<ReflectionTraitDescription>("Who makes it, optional: shown in its executable's tooltip on Windows, not in its properties");
+		HOD_PROPERTY(_version)->AddTrait<ReflectionTraitDescription>("Its version as the players read it, major.minor.patch: in its executable's properties on "
+		                                                             "Windows, each number 65535 at most there");
 		HOD_PROPERTY(_buildNumber)
 			->AddTrait<ReflectionTraitDescription>("To grow at each build delivered: Android refuses an update whose number isn't greater (its versionCode, at "
-			                                       "least 1); the 4th number of its version on Windows");
+			                                       "least 1)");
 	}
 
 	/// @brief

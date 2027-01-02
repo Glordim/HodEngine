@@ -285,10 +285,50 @@ function(hod_add_engine_modules_entry_points target)
 	target_sources(${target} PRIVATE "${source}")
 endfunction()
 
+# text (UTF-8) as the content of a wide string of a resource script, in outputVariable: its UTF-16 units, each one escaped (\x30B2...)
+function(hod_make_rc_string text outputVariable)
+	string(HEX "${text}" hex)
+	string(REGEX MATCHALL ".." bytes "${hex}")
+	set(codePoints "")
+	foreach(byte IN LISTS bytes)
+		math(EXPR byte "0x${byte}")
+		if(byte GREATER_EQUAL 128 AND byte LESS 192) # A following byte: 6 bits more for the last code point
+			list(POP_BACK codePoints codePoint)
+			math(EXPR codePoint "(${codePoint} << 6) | (${byte} & 0x3F)")
+		elseif(byte LESS 128)
+			set(codePoint ${byte})
+		elseif(byte LESS 224)
+			math(EXPR codePoint "${byte} & 0x1F")
+		elseif(byte LESS 240)
+			math(EXPR codePoint "${byte} & 0x0F")
+		else()
+			math(EXPR codePoint "${byte} & 0x07")
+		endif()
+		list(APPEND codePoints ${codePoint})
+	endforeach()
+
+	set(result "")
+	foreach(codePoint IN LISTS codePoints)
+		set(units ${codePoint})
+		if(codePoint GREATER 65535) # A pair of surrogates
+			math(EXPR high "0xD800 + ((${codePoint} - 0x10000) >> 10)")
+			math(EXPR low "0xDC00 + ((${codePoint} - 0x10000) & 0x3FF)")
+			set(units ${high} ${low})
+		endif()
+		foreach(unit IN LISTS units)
+			math(EXPR unit "0x10000 + ${unit}" OUTPUT_FORMAT HEXADECIMAL) # 0x1hhhh: always 4 digits, the 1 dropped
+			string(SUBSTRING "${unit}" 3 4 unit)
+			string(APPEND result "\\x${unit}")
+		endforeach()
+	endforeach()
+	set(${outputVariable} "${result}" PARENT_SCOPE)
+endfunction()
+
 # The game's identity (ProductIdentity) graved in target, its executable, never read from a file (see Application::InitGameSystems), and its
-# executable named as the game (OUTPUT_NAME: its symbols too): Cache/Generated/ProductSettings.cmake, written by the editor from the project's
-# ProductSettings (Project::GenerateProductSettings, the executable's name made a valid file name there), made ProductIdentity.generated.cpp.
-# Configured again when it changes (an included file)
+# executable named as the game (OUTPUT_NAME: its symbols too), on Windows with its version resource (HodProductVersion.rc.in: its name, its
+# version in its file's properties, its company in its tooltip): Cache/Generated/ProductSettings.cmake, written by the editor from the project's
+# ProductSettings (Project::GenerateProductSettings, the executable's name made a valid file name there), made ProductIdentity.generated.cpp
+# and ProductVersion.generated.rc. Configured again when it changes (an included file)
 function(hod_add_product_identity target)
 	set(productSettingsPath "${CMAKE_SOURCE_DIR}/Cache/Generated/ProductSettings.cmake")
 	if(NOT EXISTS "${productSettingsPath}")
@@ -312,6 +352,26 @@ function(hod_add_product_identity target)
 			message(FATAL_ERROR "The game's executable has no name: set its name, or its Executable Name, in Edit > Project Settings (ProductSettings)")
 		endif()
 		set_target_properties(${target} PROPERTIES OUTPUT_NAME "${HOD_PRODUCT_EXECUTABLE_NAME}")
+	endif()
+
+	if(WIN32)
+		foreach(number IN ITEMS ${HOD_PRODUCT_VERSION_MAJOR} ${HOD_PRODUCT_VERSION_MINOR} ${HOD_PRODUCT_VERSION_PATCH})
+			if(number GREATER 65535) # 16 bits each, the resource compiler would cut it without a word
+				message(FATAL_ERROR "The game's version has a number over 65535, Windows' limit: ${number}, set it in Edit > Project Settings (ProductSettings)")
+			endif()
+		endforeach()
+
+		hod_make_rc_string("${HOD_PRODUCT_NAME}" HOD_PRODUCT_NAME_UTF16)
+		hod_make_rc_string("${HOD_PRODUCT_EXECUTABLE_NAME}" HOD_PRODUCT_EXECUTABLE_NAME_UTF16)
+		set(HOD_PRODUCT_COMPANY_VALUE "") # Optional: not in the resource without one
+		if(NOT HOD_PRODUCT_COMPANY STREQUAL "")
+			hod_make_rc_string("${HOD_PRODUCT_COMPANY}" companyUtf16)
+			set(HOD_PRODUCT_COMPANY_VALUE "\t\t\tVALUE \"CompanyName\", L\"${companyUtf16}\"\n")
+		endif()
+
+		set(resource "${CMAKE_CURRENT_BINARY_DIR}/ProductVersion.generated.rc")
+		configure_file("${_HOD_CONFIG_DIR}/HodProductVersion.rc.in" "${resource}" @ONLY)
+		target_sources(${target} PRIVATE "${resource}")
 	endif()
 endfunction()
 

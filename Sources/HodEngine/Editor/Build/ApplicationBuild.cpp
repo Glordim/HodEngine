@@ -314,6 +314,15 @@ namespace hod::inline editor
 			errors.PushBack(
 				fmt::format("the game's executable has no name once \"{}\" made a file name: set Executable Name in Edit > Project Settings (ProductSettings)", source).c_str());
 		}
+		// Windows' version resource has 16 bits for each (hod_add_product_identity)
+		const ProductVersion& version = settings._version;
+		constexpr uint32_t    maxWindowsNumber = 65535;
+		if (platform == Platform::Windows && (version._major > maxWindowsNumber || version._minor > maxWindowsNumber || version._patch > maxWindowsNumber))
+		{
+			errors.PushBack(fmt::format("the game's version {}.{}.{} has a number over {}, Windows' limit: set Version in Edit > Project Settings (ProductSettings)",
+			                            version._major, version._minor, version._patch, maxWindowsNumber)
+			                    .c_str());
+		}
 		return errors;
 	}
 

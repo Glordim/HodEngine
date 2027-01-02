@@ -59,7 +59,8 @@ namespace hod::inline editor
 		static bool CollectSettingsReferences(const Path& projectSettingsDirPath, Vector<DependencyLink>& roots);
 
 		/// @brief What the build for platform needs of the game's identity (see ProductSettings), refused before anything is done: a name; its
-		/// executable's, once made a file name, on the platforms with one (not Android: its library is the one its activity loads)
+		/// executable's, once made a file name, on the platforms with one (not Android: its library is the one its activity loads);
+		/// its version's numbers in the 16 bits Windows has for each
 		/// @return Each refusal as the users read it, where to change it; empty if it can be built
 		static Vector<String> CheckProductSettings(const ProductSettings& settings, Platform platform);
 

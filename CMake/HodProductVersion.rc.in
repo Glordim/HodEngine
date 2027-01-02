@@ -1,0 +1,33 @@
+// Generated at configure time by hod_add_product_identity (HodEngineConfig.cmake) from Cache/Generated/ProductSettings.cmake, written by the
+// editor from the project's ProductSettings, don't edit: the version resource of the game's executable, what Windows shows of it (its file's
+// properties, FileDescription as its name in the task manager). Its strings are their UTF-16 units, each one escaped: any character,
+// whatever the resource compiler's code page. No include, the constants of verrsrc.h by their values. The 4th number is always 0: nothing
+// reads it
+LANGUAGE 0, 0 // Neutral: the same for every language
+
+1 VERSIONINFO // VS_VERSION_INFO
+FILEVERSION @HOD_PRODUCT_VERSION_MAJOR@, @HOD_PRODUCT_VERSION_MINOR@, @HOD_PRODUCT_VERSION_PATCH@, 0
+PRODUCTVERSION @HOD_PRODUCT_VERSION_MAJOR@, @HOD_PRODUCT_VERSION_MINOR@, @HOD_PRODUCT_VERSION_PATCH@, 0
+FILEFLAGSMASK 0x3FL
+FILEFLAGS 0x0L
+FILEOS 0x40004L // VOS_NT_WINDOWS32
+FILETYPE 0x1L   // VFT_APP
+FILESUBTYPE 0x0L
+BEGIN
+	BLOCK "StringFileInfo"
+	BEGIN
+		BLOCK "000004B0" // Neutral language, UTF-16
+		BEGIN
+@HOD_PRODUCT_COMPANY_VALUE@			VALUE "FileDescription", L"@HOD_PRODUCT_NAME_UTF16@"
+			VALUE "FileVersion", "@HOD_PRODUCT_VERSION_MAJOR@.@HOD_PRODUCT_VERSION_MINOR@.@HOD_PRODUCT_VERSION_PATCH@"
+			VALUE "InternalName", L"@HOD_PRODUCT_EXECUTABLE_NAME_UTF16@"
+			VALUE "OriginalFilename", L"@HOD_PRODUCT_EXECUTABLE_NAME_UTF16@.exe"
+			VALUE "ProductName", L"@HOD_PRODUCT_NAME_UTF16@"
+			VALUE "ProductVersion", "@HOD_PRODUCT_VERSION_MAJOR@.@HOD_PRODUCT_VERSION_MINOR@.@HOD_PRODUCT_VERSION_PATCH@"
+		END
+	END
+	BLOCK "VarFileInfo"
+	BEGIN
+		VALUE "Translation", 0x0, 1200
+	END
+END
