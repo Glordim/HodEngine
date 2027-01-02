@@ -15,7 +15,8 @@ namespace hod::inline editor
 
 	public:
 		/// @brief Opens the window, or focuses it when already open
-		static void Open();
+		/// @param settingsType The settings shown, their descriptor's type; 0: those selected already, the first ones otherwise
+		static void Open(uint64_t settingsType = 0);
 
 	public:
 		ProjectSettingsWindow();

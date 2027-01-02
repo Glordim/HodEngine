@@ -12,6 +12,7 @@
 #include "HodEngine/Core/Reflection/Properties/ReflectionPropertyArray.hpp"
 #include "HodEngine/Editor/Asset.hpp"
 #include "HodEngine/Editor/AssetDatabase.hpp"
+#include "HodEngine/Editor/BuildSettings.hpp"
 #include "HodEngine/Editor/ProductSettings.hpp"
 #include "HodEngine/GameSystems/Resource/ResourceContainer.hpp"
 #include "HodEngine/GameSystems/Resource/ResourceManager.hpp"
@@ -56,12 +57,13 @@ namespace hod::inline editor
 		HOD_PROPERTY(_disabledPlugins);
 	}
 
-	/// @brief The game's identity registered before a project is read: settings of the editor's (see ProductSettings)
+	/// @brief The settings of the editor's registered before a project is read: the game's identity (see ProductSettings), its builds' (see BuildSettings)
 	_SingletonConstructor(Project)
 	{
 		if (ProjectSettingsManager* projectSettingsManager = ProjectSettingsManager::GetInstance(); projectSettingsManager != nullptr)
 		{
 			projectSettingsManager->Register<ProductSettings>();
+			projectSettingsManager->Register<BuildSettings>();
 		}
 	}
 
@@ -70,6 +72,7 @@ namespace hod::inline editor
 	{
 		if (ProjectSettingsManager* projectSettingsManager = ProjectSettingsManager::GetInstance(); projectSettingsManager != nullptr)
 		{
+			projectSettingsManager->Unregister<BuildSettings>();
 			projectSettingsManager->Unregister<ProductSettings>();
 		}
 	}

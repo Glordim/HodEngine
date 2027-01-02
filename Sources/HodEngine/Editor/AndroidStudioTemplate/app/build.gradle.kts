@@ -19,8 +19,11 @@ android {
         externalNativeBuild {
             cmake {
                 arguments([[PROJECT_CMAKE_ARGS]])
-                abiFilters([[PROJECT_ABIS]])
             }
+        }
+        // What is compiled and what is packaged: the engine's own libraries (jniLibs) are there for each ABI it is installed for
+        ndk {
+            abiFilters += listOf([[PROJECT_ABIS]])
         }
     }
 

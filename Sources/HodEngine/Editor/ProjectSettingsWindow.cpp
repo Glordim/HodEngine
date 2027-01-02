@@ -16,16 +16,22 @@ namespace hod::inline editor
 	DESCRIBE_REFLECTED_CLASS(ProjectSettingsWindow) {}
 
 	/// @brief
-	void ProjectSettingsWindow::Open()
+	/// @param settingsType
+	void ProjectSettingsWindow::Open(uint64_t settingsType)
 	{
-		imgui::Window* window = ImGuiManager::GetInstance()->FindWindow(GetReflectionDescriptor());
+		ProjectSettingsWindow* window = static_cast<ProjectSettingsWindow*>(ImGuiManager::GetInstance()->FindWindow(GetReflectionDescriptor()));
 		if (window == nullptr)
 		{
-			ImGuiManager::GetInstance()->OpenWindow<ProjectSettingsWindow>()->CenterOnCurrentWindow();
+			window = ImGuiManager::GetInstance()->OpenWindow<ProjectSettingsWindow>();
+			window->CenterOnCurrentWindow();
 		}
 		else
 		{
 			ImGui::SetWindowFocus(window->GetIdentifier());
+		}
+		if (settingsType != 0)
+		{
+			window->_selectedType = settingsType;
 		}
 	}
 

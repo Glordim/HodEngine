@@ -266,20 +266,6 @@ namespace hod::inline editor
 	}
 
 	/// @brief
-	/// @param config
-	/// @return
-	Vector<String> ApplicationBuild::GetAndroidAbis(Config config)
-	{
-		Vector<String> abis;
-		abis.PushBack("arm64-v8a");
-		if (config != Config::Shipping)
-		{
-			abis.PushBack("x86_64");
-		}
-		return abis;
-	}
-
-	/// @brief
 	/// @param settings
 	/// @param config
 	/// @return
@@ -324,7 +310,9 @@ namespace hod::inline editor
 		};
 		if (platform == Platform::Android)
 		{
-			for (const String& abi : GetAndroidAbis(config))
+			const BuildSettings* buildSettings = BuildSettings::Get();
+			const Vector<String> abis = (buildSettings != nullptr ? *buildSettings : BuildSettings())._android.Get(config).GetAbis();
+			for (const String& abi : abis)
 			{
 				if (isInstalledFor(std::string_view(abi.CStr(), abi.Length())) == false)
 				{
@@ -352,6 +340,20 @@ namespace hod::inline editor
 					OUTPUT_ERROR("Build error : {}", error);
 					succeeded = false;
 				}
+			}
+			if (const BuildSettings* buildSettings = BuildSettings::Get(); buildSettings != nullptr)
+			{
+				_buildSettings = *buildSettings;
+				for (const String& error : CheckBuildSettings(*buildSettings, _platform, _config))
+				{
+					OUTPUT_ERROR("Build error : {}", error);
+					succeeded = false;
+				}
+			}
+			if (String reason; IsInstalled(_platform, _config, reason) == false) // Asked for by the menu too: its settings may have changed before a Retry
+			{
+				OUTPUT_ERROR("Build error : {}", reason);
+				succeeded = false;
 			}
 			if (_platform == Platform::Android)
 			{
@@ -478,6 +480,21 @@ namespace hod::inline editor
 				                            version._major, version._minor, version._patch)
 				                    .c_str());
 			}
+		}
+		return errors;
+	}
+
+	/// @brief
+	/// @param settings
+	/// @param platform
+	/// @param config
+	/// @return
+	Vector<String> ApplicationBuild::CheckBuildSettings(const BuildSettings& settings, Platform platform, Config config)
+	{
+		Vector<String> errors;
+		if (platform == Platform::Android && settings._android.Get(config).GetAbis().Empty())
+		{
+			errors.PushBack(fmt::format("no processor is chosen for Android in {}: check arm64 or x86_64 in File > Build > Build Settings", ToString(config)).c_str());
 		}
 		return errors;
 	}
@@ -738,13 +755,14 @@ namespace hod::inline editor
 		}
 
 		// Loaded by Application::InitModules, absent when every setting has its default value: one file per settings class (see
-		// ProjectSettingsManager::GetFilePath). Not ProductSettings, the editor's: the game's identity is in its executable (ProductIdentity,
+		// ProjectSettingsManager::GetFilePath). Not ProductSettings nor BuildSettings, the editor's: the game's identity is in its executable (ProductIdentity,
 		// hod_add_product_identity, from Cache/Generated/ProductSettings.cmake)
 		Path projectSettingsDirPath = Project::GetInstance()->GetProjectSettingsDirPath();
 		if (fileSystem->Exists(projectSettingsDirPath))
 		{
 			const Path   dataProjectSettingsDirPath = dataDirPath / "ProjectSettings";
 			const String productSettingsFileName = ProjectSettingsManager::GetFilePath(Path(), ProductSettings::GetReflectionDescriptor()).Filename().GetString();
+			const String buildSettingsFileName = ProjectSettingsManager::GetFilePath(Path(), BuildSettings::GetReflectionDescriptor()).Filename().GetString();
 			if (fileSystem->CreateDirectories(dataProjectSettingsDirPath) == false)
 			{
 				OUTPUT_ERROR("Build error : {} can't be created", dataProjectSettingsDirPath);
@@ -756,7 +774,8 @@ namespace hod::inline editor
 				for (const std::filesystem::directory_entry& entry : std::filesystem::directory_iterator(ToStdPath(projectSettingsDirPath)))
 				{
 					const Path file = FromStdPath(entry.path());
-					if (entry.is_regular_file() == false || file.Filename().GetString() == productSettingsFileName)
+					if (entry.is_regular_file() == false || file.Filename().GetString() == productSettingsFileName ||
+					    file.Filename().GetString() == buildSettingsFileName)
 					{
 						continue;
 					}
@@ -835,7 +854,7 @@ namespace hod::inline editor
 		const Path            appDirPath = destination / "app";
 
 		std::string abis; // "arm64-v8a", "x86_64"
-		for (const String& abi : GetAndroidAbis(_config))
+		for (const String& abi : _buildSettings._android.Get(_config).GetAbis())
 		{
 			abis += fmt::format("{}\"{}\"", abis.empty() ? "" : ", ", abi);
 		}

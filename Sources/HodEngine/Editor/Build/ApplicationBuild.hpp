@@ -3,6 +3,7 @@
 
 #include "HodEngine/Editor/Build/BuildJob.hpp"
 #include "HodEngine/Editor/Build/DependencyWalk.hpp"
+#include "HodEngine/Editor/BuildSettings.hpp"
 #include "HodEngine/Editor/Cooker/Cooker.hpp"
 #include "HodEngine/Editor/ProductSettings.hpp"
 
@@ -47,12 +48,10 @@ namespace hod::inline editor
 		Path GetOutputPath() const;
 
 		/// @brief Whether the engine it is built against is installed for the platform in the config (its HodEngineTargets-<config>.cmake, as
-		/// HodEngineConfig.cmake checks it; Android: each ABI it is built for)
+		/// HodEngineConfig.cmake checks it; Android: each ABI of its BuildSettings)
 		/// @param reason Why not, as the users read it
 		static bool IsInstalled(Platform platform, Config config, String& reason);
 
-		/// @brief The ABIs of an APK: the phones' (arm64-v8a), in Development the emulator's too (x86_64)
-		static Vector<String> GetAndroidAbis(Config config);
 		/// @brief An APK's file name: its executable's (see ProductSettings::GetExecutableName), otherwise its identifier, then its version;
 		/// "-unsigned" in Shipping, its signature to come: a phone refuses to install it
 		static String GetApkFileName(const ProductSettings& settings, Config config);
@@ -69,6 +68,10 @@ namespace hod::inline editor
 		/// giving a versionCode (see ProductVersion::GetAndroidVersionCode)
 		/// @return Each refusal as the users read it, where to change it; empty if it can be built
 		static Vector<String> CheckProductSettings(const ProductSettings& settings, Platform platform);
+
+		/// @brief What can't be built as its BuildSettings ask, refused before anything is done: an APK without any ABI
+		/// @return Each refusal as the users read it, where to change it; empty if it can be built
+		static Vector<String> CheckBuildSettings(const BuildSettings& settings, Platform platform, Config config);
 
 		/// @brief text as the content of a string resource of Android (strings.xml), read back the same: quoted (its spaces kept), what Android's
 		/// strings and XML give a meaning to escaped, the control characters left out (XML can't hold them)
@@ -107,7 +110,8 @@ namespace hod::inline editor
 		// Read on the main thread (see RunMainThreadSteps)
 		UID             _startupScene;
 		String          _startupSceneName;
-		ProductSettings _productSettings; // A copy: the next steps read it in the background
+		ProductSettings _productSettings; // Copies: the next steps read them in the background
+		BuildSettings   _buildSettings;
 
 		static constexpr uint32_t NoStep = UINT32_MAX; // Not one of its platform's
 

@@ -3,7 +3,6 @@
 #include <HodEngine/Core/FileSystem/FileSystem.hpp>
 #include <HodEngine/Core/OS.hpp>
 #include <HodEngine/Editor/Build/AndroidTools.hpp>
-#include <HodEngine/Editor/Build/ApplicationBuild.hpp>
 
 namespace hod
 {
@@ -94,18 +93,5 @@ namespace hod
 			ASSERT_TRUE(AndroidTools::FindSdk(found));
 			EXPECT_EQ(found, sdk);
 		}
-	}
-
-	// The phones' alone for the players, the emulator's too while developing
-	TEST(AndroidTools, AbisOfAConfig)
-	{
-		const Vector<String> development = ApplicationBuild::GetAndroidAbis(Config::Development);
-		ASSERT_EQ(development.Size(), 2u);
-		EXPECT_EQ(development[0], "arm64-v8a");
-		EXPECT_EQ(development[1], "x86_64");
-
-		const Vector<String> shipping = ApplicationBuild::GetAndroidAbis(Config::Shipping);
-		ASSERT_EQ(shipping.Size(), 1u);
-		EXPECT_EQ(shipping[0], "arm64-v8a");
 	}
 }

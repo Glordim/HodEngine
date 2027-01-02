@@ -5,10 +5,12 @@
 #include "HodEngine/Core/Reflection/Properties/ReflectionPropertyVariable.hpp"
 #include "HodEngine/Core/Reflection/ReflectionDescriptor.hpp"
 #include "HodEngine/Core/Reflection/ReflectionProperty.hpp"
+#include "HodEngine/Core/Reflection/Traits/ReflectionTraitColumns.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitDescription.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitEnabledIf.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitHide.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitPlaceholder.hpp"
+#include "HodEngine/Core/Reflection/Traits/ReflectionTraitTabs.hpp"
 #include "HodEngine/Core/Reflection/Traits/ReflectionTraitVisibleIf.hpp"
 #include "HodEngine/Editor/PropertyDrawer/PropertyDrawer.hpp"
 #include "HodEngine/Editor/PropertyDrawer/PropertyDrawerRegistry.hpp"
@@ -101,6 +103,89 @@ namespace hod::inline editor
 			return propertyHighlight;
 		}
 
+		/// @return The property of an object by its name, nullptr without it
+		EditorReflectedProperty* FindReflectedProperty(EditorReflectedObject& object, std::string_view name)
+		{
+			for (EditorReflectedProperty* property : object.GetProperties())
+			{
+				if (name == property->GetReflectionProperty()->GetName())
+				{
+					return property;
+				}
+			}
+			return nullptr;
+		}
+
+		/// @brief The object of a property as a table (see ReflectionTraitColumns): its name, unless only its value is drawn, then those of its
+		/// objects as the header
+		bool DrawObjectColumns(EditorReflectedProperty& reflectedProperty, bool onlyValue)
+		{
+			Vector<EditorReflectedProperty*> columns;
+			for (EditorReflectedProperty* column : reflectedProperty.GetEditorReflectedObject()->GetProperties())
+			{
+				if (column->GetReflectionProperty()->GetRttiType() == ReflectionPropertyObject::GetRttiTypeStatic())
+				{
+					columns.PushBack(column);
+				}
+			}
+
+			const ReflectionProperty& property = *reflectedProperty.GetReflectionProperty();
+			constexpr ImGuiTableFlags flags = ImGuiTableFlags_BordersOuter | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_NoSavedSettings;
+			if (ImGui::BeginTable(property.GetName(), static_cast<int>(columns.Size()) + 1, flags) == false)
+			{
+				return false;
+			}
+			// The labels as wide as out of a table
+			const float columnWeight = 0.6f / static_cast<float>(Max(columns.Size(), 1u));
+			ImGui::TableSetupColumn(onlyValue ? "" : property.GetDisplayName().CStr(), ImGuiTableColumnFlags_WidthStretch, 0.4f);
+			for (EditorReflectedProperty* column : columns)
+			{
+				ImGui::TableSetupColumn(column->GetReflectionProperty()->GetDisplayName().CStr(), ImGuiTableColumnFlags_WidthStretch, columnWeight);
+			}
+			ImGui::TableHeadersRow();
+
+			bool changed = false;
+			for (uint32_t ownerIndex = 0; ownerIndex < columns.Size(); ++ownerIndex)
+			{
+				for (EditorReflectedProperty* row : columns[ownerIndex]->GetEditorReflectedObject()->GetProperties())
+				{
+					const ReflectionProperty& rowProperty = *row->GetReflectionProperty();
+					bool                      drawn = rowProperty.FindTrait<ReflectionTraitHide>() != nullptr;
+					for (uint32_t previousIndex = 0; previousIndex < ownerIndex && drawn == false; ++previousIndex) // Its row is the first column's having it
+					{
+						drawn = FindReflectedProperty(*columns[previousIndex]->GetEditorReflectedObject(), rowProperty.GetName()) != nullptr;
+					}
+					if (drawn)
+					{
+						continue;
+					}
+
+					ImGui::TableNextRow();
+					ImGui::TableNextColumn();
+					ImGui::AlignTextToFramePadding();
+					ImGui::TextUnformatted(rowProperty.GetDisplayName().CStr());
+					DrawDescriptionTooltip(rowProperty);
+					for (uint32_t columnIndex = 0; columnIndex < columns.Size(); ++columnIndex)
+					{
+						ImGui::TableNextColumn();
+						ImGui::PushID(static_cast<int>(columnIndex));
+						if (EditorReflectedProperty* cell = FindReflectedProperty(*columns[columnIndex]->GetEditorReflectedObject(), rowProperty.GetName()); cell != nullptr)
+						{
+							changed |= ReflectionDrawer::DrawProperty(*cell, true);
+						}
+						else
+						{
+							ImGui::AlignTextToFramePadding();
+							ImGui::TextDisabled("-");
+						}
+						ImGui::PopID();
+					}
+				}
+			}
+			ImGui::EndTable();
+			return changed;
+		}
+
 		void DrawEnumValuePreview(ReflectionDrawer::EnumValuePreview preview, uint64_t value, const char* label)
 		{
 			if (preview != nullptr && ImGui::BeginItemTooltip())
@@ -139,6 +224,33 @@ namespace hod::inline editor
 	bool ReflectionDrawer::DrawDescriptor(EditorReflectedObject& reflectedObject)
 	{
 		bool changed = false;
+
+		if (reflectedObject.GetReflectionDescriptor()->FindTrait<ReflectionTraitTabs>() != nullptr)
+		{
+			if (ImGui::BeginTabBar(reflectedObject.GetReflectionDescriptor()->GetTypeName().CStr()))
+			{
+				for (EditorReflectedProperty* property : reflectedObject.GetProperties())
+				{
+					const ReflectionProperty& reflectionProperty = *property->GetReflectionProperty();
+					if (ImGui::BeginTabItem(reflectionProperty.GetDisplayName().CStr()) == false)
+					{
+						continue;
+					}
+					// Its name is the tab's
+					if (reflectionProperty.FindTrait<ReflectionTraitColumns>() != nullptr)
+					{
+						changed |= ReflectionDrawer::DrawProperty(*property, true);
+					}
+					else
+					{
+						changed |= ReflectionDrawer::DrawDescriptor(*property->GetEditorReflectedObject());
+					}
+					ImGui::EndTabItem();
+				}
+				ImGui::EndTabBar();
+			}
+			return changed;
+		}
 
 		for (EditorReflectedProperty* property : reflectedObject.GetProperties())
 		{
@@ -663,6 +775,10 @@ namespace hod::inline editor
 			}
 			PropertyValuesBase values(reflectedProperty);
 			changed |= propertyDrawer->Draw(values);
+		}
+		else if (property->FindTrait<ReflectionTraitColumns>() != nullptr)
+		{
+			changed |= DrawObjectColumns(reflectedProperty, onlyValue);
 		}
 		else
 		{

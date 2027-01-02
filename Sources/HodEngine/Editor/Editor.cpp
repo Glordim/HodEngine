@@ -19,6 +19,7 @@
 #include <HodEngine/ImGui/ImGuiManager.hpp>
 
 #include "HodEngine/Editor/ProjectBrowser.hpp"
+#include "HodEngine/Editor/BuildSettings.hpp"
 #include "HodEngine/Editor/ProjectSettingsWindow.hpp"
 #include "HodEngine/Editor/Plugins/PluginsWindow.hpp"
 #include "HodEngine/Core/Process/Process.hpp"
@@ -930,6 +931,11 @@ namespace hod::inline editor
 									}
 									ImGui::EndMenu();
 								}
+							}
+							ImGui::Separator();
+							if (ImGui::MenuItem("Build Settings"))
+							{
+								ProjectSettingsWindow::Open(BuildSettings::GetReflectionDescriptor().GetType());
 							}
 							ImGui::EndMenu();
 						}
