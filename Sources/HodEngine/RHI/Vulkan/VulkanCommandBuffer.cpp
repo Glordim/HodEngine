@@ -15,8 +15,6 @@
 #include <HodEngine/Math/Rect.hpp>
 #include <stdlib.h>
 
-#undef min
-
 namespace hod::inline rhi
 {
 	//-----------------------------------------------------------------------------

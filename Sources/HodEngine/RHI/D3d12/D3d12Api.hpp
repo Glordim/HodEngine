@@ -5,9 +5,6 @@
 #if !defined(WIN32_LEAN_AND_MEAN)
 	#define WIN32_LEAN_AND_MEAN
 #endif
-#if !defined(NOMINMAX)
-	#define NOMINMAX
-#endif
 #include <Windows.h>
 
 #include <d3d12.h>
@@ -17,8 +14,6 @@
 
 // Names of the RHI that Windows.h turns into macros
 #undef CreateSemaphore
-#undef min
-#undef max
 
 namespace hod::inline rhi
 {

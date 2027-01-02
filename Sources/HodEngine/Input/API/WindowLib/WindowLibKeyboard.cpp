@@ -6,8 +6,6 @@
 #include "HodEngine/Input/API/WindowLib/WindowLibKeyboard.hpp"
 #include "HodEngine/Input/InputIdHelper.hpp"
 
-#undef max
-
 namespace hod::inline input
 {
 	WindowLibKeyboard::WindowLibKeyboard()

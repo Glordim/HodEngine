@@ -12,7 +12,6 @@
 #include <stdint.h>
 
 #if defined(PLATFORM_WINDOWS)
-	#undef max
 	#undef FindWindow
 #endif
 

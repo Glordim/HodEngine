@@ -5,9 +5,6 @@
 #include "HodEngine/Core/StaticArray.hpp"
 #include <limits>
 
-#undef max
-#undef min
-
 namespace hod::inline core
 {
 	class EnumTrait

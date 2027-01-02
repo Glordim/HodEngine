@@ -13,8 +13,6 @@
 #include <algorithm>
 #include <limits>
 
-#undef min
-
 #if defined(PLATFORM_WINDOWS)
 	#include <HodEngine/Window/Desktop/Windows/Win32/Win32Window.hpp>
 	#include <vulkan/vulkan_win32.h>

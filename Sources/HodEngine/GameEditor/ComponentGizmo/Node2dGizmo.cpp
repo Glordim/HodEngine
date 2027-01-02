@@ -8,8 +8,6 @@
 
 #include "HodEngine/Core/StaticArray.hpp"
 
-#undef max
-
 namespace hod::inline editor
 {
 	/// @brief

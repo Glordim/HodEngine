@@ -58,6 +58,12 @@ target_compile_definitions(Core
 	PUBLIC ${HOD_PLATFORM_DEFINE} $<$<CONFIG:Shipping>:HOD_SHIPPING>
 )
 
+if(WIN32)
+	# Windows.h without its min and max macros, whoever includes it, in the engine and the project's code: they break std::numeric_limits<T>::max()
+	# in any header included after it
+	target_compile_definitions(Core PUBLIC NOMINMAX)
+endif()
+
 if(NOT BUILD_SHARED_LIBS)
 	# HOD_MONOLITHIC: everything linked in one binary (an application build), seen by every library and the application through Core: the modules'
 	# entry points get unique names (see HOD_STARTUP_MODULE)

@@ -13,8 +13,6 @@
 #include <string_view>
 #include <type_traits>
 
-#undef max
-
 namespace hod::inline core
 {
 	class DocumentNode;

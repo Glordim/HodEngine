@@ -9,8 +9,6 @@
 
 #include <Windows.h>
 
-#undef max
-
 namespace hod::inline input
 {
 	/*

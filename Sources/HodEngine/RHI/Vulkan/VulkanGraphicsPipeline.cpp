@@ -7,9 +7,6 @@
 
 #include "HodEngine/RHI/Vulkan/VulkanRhiDevice.hpp"
 
-#undef min
-#undef max
-
 #include <HodEngine/Core/Output/OutputService.hpp>
 
 #include <cassert>

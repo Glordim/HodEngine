@@ -6,8 +6,6 @@
 #include "HodEngine/Input/API/WindowLib/WindowLibMouse.hpp"
 #include "HodEngine/Input/InputIdHelper.hpp"
 
-#undef max
-
 namespace hod::inline input
 {
 	struct MouseState : public State

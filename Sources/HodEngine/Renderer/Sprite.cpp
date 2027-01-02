@@ -3,9 +3,6 @@
 
 #include <limits>
 
-#undef max
-#undef min
-
 namespace hod::inline renderer
 {
 	//-----------------------------------------------------------------------------

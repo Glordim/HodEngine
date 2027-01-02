@@ -46,7 +46,6 @@
 
 #if defined(PLATFORM_WINDOWS)
 	#undef FindWindow
-	#undef min
 #endif
 
 namespace hod::inline imgui

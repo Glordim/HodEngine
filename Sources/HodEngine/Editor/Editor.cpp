@@ -74,9 +74,6 @@
 
 #include <utility>
 
-#undef max
-#undef min
-
 namespace hod::inline editor
 {
 	_SingletonConstructor(Editor)

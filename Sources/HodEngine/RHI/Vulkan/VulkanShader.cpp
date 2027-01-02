@@ -9,9 +9,6 @@
 
 #include <HodEngine/Core/Output/OutputService.hpp>
 
-#undef min
-#undef max
-
 namespace hod::inline rhi
 {
 	/// @brief

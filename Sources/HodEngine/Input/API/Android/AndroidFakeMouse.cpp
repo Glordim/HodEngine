@@ -6,8 +6,6 @@
 #include "HodEngine/Input/API/Android/AndroidFakeMouse.hpp"
 #include "HodEngine/Input/InputIdHelper.hpp"
 
-#undef max
-
 namespace hod::inline input
 {
 	struct MouseState : public State

@@ -12,8 +12,6 @@
 
 #include <unordered_map>
 
-#undef max
-
 namespace hod::inline editor
 {
 	/// @brief The state of a handle, from frame to frame

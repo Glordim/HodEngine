@@ -11,9 +11,6 @@
 #include <cstring>
 #include <limits>
 
-#undef min
-#undef max
-
 namespace hod
 {
 	// FillDocument's document as compact JSON: what DocumentWriterJson writes with Style::Compact

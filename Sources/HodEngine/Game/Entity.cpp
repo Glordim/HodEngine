@@ -14,8 +14,6 @@
 #include <HodEngine/Core/Reflection/Traits/ReflectionTraitHide.hpp>
 #include <HodEngine/Core/Reflection/Traits/ReflectionTraitNoSerialization.hpp>
 
-#undef max
-
 namespace hod::inline game
 {
 	// From 1: 0 is "none" (WeakEntity, PickingManager::InvalidId: an entity of id 0 would not be pickable in the viewports)

@@ -7,8 +7,6 @@
 
 #include <algorithm>
 
-#undef max
-
 namespace hod::inline input
 {
 	struct MouseState : public State
