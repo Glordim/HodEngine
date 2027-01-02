@@ -5,15 +5,15 @@ plugins {
 android {
     namespace = "[[PRODUCT_IDENTIFIER]]"
     compileSdk {
-        version = release(36) {
-            minorApiLevel = 1
+        version = release(37) {
+            minorApiLevel = 2
         }
     }
 
     defaultConfig {
         applicationId = "[[PRODUCT_IDENTIFIER]]"
         minSdk = 29
-        targetSdk = 36
+        targetSdk = 37
         versionCode = [[PRODUCT_VERSION_CODE]]
         versionName = "[[PRODUCT_VERSION]]"
         externalNativeBuild {
@@ -50,10 +50,11 @@ android {
     externalNativeBuild {
         cmake {
             path = file("[[PROJECT_GAME_CMAKELIST]]")
-            version = "3.22.1"
+            version = "4.4.5"
         }
     }
-    ndkVersion = "29.0.14206865"
+    ndkVersion = "30.0.16248370"
+    buildToolsVersion = "37.0.0"
 }
 
 dependencies {
