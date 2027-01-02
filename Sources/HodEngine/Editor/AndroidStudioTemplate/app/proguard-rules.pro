@@ -1,21 +1,9 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# What R8 must keep as it is: what the native code finds by its name (FindClass, GetMethodID...), which R8 doesn't see.
+# games-activity.jar comes without its rules: GameActivity's and GameTextInput's are these.
+-keep class com.google.androidgamesdk.** { *; }
+-keep class androidx.core.graphics.Insets { *; }
+-keep class androidx.core.view.WindowInsetsCompat$Type { *; }
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
-
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
-
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# The names and the lines of a Java callstack stay readable, without a mapping file to keep for each version: 70 KB
+-dontobfuscate
+-keepattributes SourceFile,LineNumberTable
