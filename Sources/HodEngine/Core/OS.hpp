@@ -14,6 +14,9 @@ namespace hod::inline core
 
 		static bool OpenFileWithDefaultApp(const char* filePath);
 		static bool SetEnv(const char* name, const char* value);
+		/// @brief An environment variable, in UTF-8
+		/// @return Its value, empty without it
+		static String GetEnv(const char* name);
 
 		/// @brief The arguments the program was launched with, in UTF-8 as every text of the engine: argv elsewhere, read again on Windows from its
 		/// command line (GetCommandLineW), its argv being in the ANSI code page

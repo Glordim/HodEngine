@@ -22,8 +22,8 @@ namespace hod::inline editor
 	/// its platform in Development, the same folder), configured in its config against the installed engine (see CMakeHelper::Configure) in
 	/// Cache/Build/<platform>-<Config>, built, installed in its folders emptied first (what is delivered, the Runtime component: its executable,
 	/// named as the game, its runtime files, its symbols in Development; then what is kept aside, the Symbols component, in GetSymbolsDirPath:
-	/// Shipping's), its data made (Datas: the resources cooked, the project settings); for Android, its data made then an Android Studio project,
-	/// built by Android Studio. By Editor::Build
+	/// Shipping's), its data made (Datas: the resources cooked, the project settings); for Android, its data made, then an Android Studio project,
+	/// then its APK, built by the project's Gradle (see AndroidTools), its CMake included: nothing to open. By Editor::Build
 	class HOD_EDITOR_API ApplicationBuild : public BuildJob
 	{
 	public:
@@ -43,13 +43,19 @@ namespace hod::inline editor
 		/// @brief Where what is kept aside of it goes, never delivered: Build/<Platform>/<Config>-Symbols, next to its folder (Shipping's symbols, a
 		/// Windows PDB so far; Development keeps them next to its executable)
 		static Path GetSymbolsDirPath(Platform platform, Config config);
-		/// @brief What it makes once it succeeded: its folder (see GetDirPath), its Android Studio project for Android
+		/// @brief What it makes once it succeeded: its folder (see GetDirPath)
 		Path GetOutputPath() const;
 
 		/// @brief Whether the engine it is built against is installed for the platform in the config (its HodEngineTargets-<config>.cmake, as
 		/// HodEngineConfig.cmake checks it; Android: each ABI it is built for)
 		/// @param reason Why not, as the users read it
 		static bool IsInstalled(Platform platform, Config config, String& reason);
+
+		/// @brief The ABIs of an APK: the phones' (arm64-v8a), in Development the emulator's too (x86_64)
+		static Vector<String> GetAndroidAbis(Config config);
+		/// @brief An APK's file name: its executable's (see ProductSettings::GetExecutableName), otherwise its identifier, then its version;
+		/// "-unsigned" in Shipping, its signature to come: a phone refuses to install it
+		static String GetApkFileName(const ProductSettings& settings, Config config);
 
 		/// @brief Where the walk of what it cooks starts (see WalkDependencies): each UID written in a settings file of the folder (see
 		/// ResourceRefBase::CollectUids: a ResourceRef, a SoftResourceRef, a UID), in the order of their names, the file its referrer. The startup scene
@@ -90,6 +96,9 @@ namespace hod::inline editor
 		/// @brief The Android Studio project building the APK (see AndroidStudioTemplate), its identity the game's: applicationId and namespace its
 		/// identifier, label its name, versionName and versionCode its version
 		bool MakeAndroidStudioProject(const Path& buildDir) const;
+		/// @brief The Android Studio project built by its Gradle, the APK copied in buildDir (see GetApkFileName). Development: Gradle's debug build, signed
+		/// with this machine's debug key, installed as it is; Shipping: its release one, not signed
+		bool BuildApk(const Path& buildDir) const;
 
 	private:
 		Platform _platform = Platform::Windows;
@@ -110,5 +119,6 @@ namespace hod::inline editor
 		uint32_t _installStep = NoStep;
 		uint32_t _datasStep = NoStep;
 		uint32_t _androidStudioProjectStep = NoStep;
+		uint32_t _apkStep = NoStep;
 	};
 }

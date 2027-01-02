@@ -202,4 +202,19 @@ namespace hod
 			FileSystem::DestroyInstance();
 		}
 	}
+
+	TEST(ProductSettings, ApkFileName)
+	{
+		ProductSettings settings;
+		settings._name = "Circle: The Game?";
+		settings._identifier = "com.studio.game";
+		settings._version._major = 1;
+		settings._version._minor = 2;
+		settings._version._patch = 3;
+		EXPECT_EQ(ApplicationBuild::GetApkFileName(settings, Config::Development), "Circle The Game-1.2.3.apk");
+		EXPECT_EQ(ApplicationBuild::GetApkFileName(settings, Config::Shipping), "Circle The Game-1.2.3-unsigned.apk");
+
+		settings._name = "???"; // Nothing left of it in a file name
+		EXPECT_EQ(ApplicationBuild::GetApkFileName(settings, Config::Development), "com.studio.game-1.2.3.apk");
+	}
 }

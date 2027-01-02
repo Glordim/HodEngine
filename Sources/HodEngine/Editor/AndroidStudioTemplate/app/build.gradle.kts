@@ -19,15 +19,15 @@ android {
         externalNativeBuild {
             cmake {
                 arguments([[PROJECT_CMAKE_ARGS]])
-                abiFilters("arm64-v8a", "x86_64")
+                abiFilters([[PROJECT_ABIS]])
             }
         }
     }
 
     sourceSets {
         getByName("main") {
-            assets.srcDirs("[[PROJECT_GAME_DATAS]]")
-            jniLibs.srcDirs("[[JNI_LIBS_DIR]]")
+            assets.directories += "[[PROJECT_GAME_DATAS]]"
+            jniLibs.directories += "[[JNI_LIBS_DIR]]"
         }
     }
 

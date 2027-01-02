@@ -22,6 +22,15 @@ namespace hod::inline core
 	}
 
 	/// @brief
+	/// @param name
+	/// @return
+	String OS::GetEnv(const char* name)
+	{
+		const char* value = std::getenv(name);
+		return value != nullptr ? String(value) : String();
+	}
+
+	/// @brief
 	/// @param argc
 	/// @param argv
 	/// @return

@@ -650,7 +650,7 @@ namespace hod::inline editor
 		std::string            building = fmt::format("Building the application for {} in {}...", platformName, configName);
 		std::string            failed = fmt::format("The application for {} in {} isn't built", platformName, configName);
 		const Path             outputPath = _applicationBuild->GetOutputPath(); // Opened by its window once built
-		std::string            succeeded = (platform == Platform::Android) ? fmt::format("Android Studio project made in {}", outputPath) : fmt::format("Built in {}", outputPath);
+		std::string            succeeded = fmt::format("Built in {}", outputPath);
 		const Path             symbolsPath = ApplicationBuild::GetSymbolsDirPath(platform, config);
 		if (FileSystem::GetInstance()->Exists(symbolsPath)) // Kept aside, never delivered
 		{

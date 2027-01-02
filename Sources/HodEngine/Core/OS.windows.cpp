@@ -92,6 +92,28 @@ namespace hod::inline core
 		return true;
 	}
 
+	/// @brief
+	/// @param name
+	/// @return
+	String OS::GetEnv(const char* name)
+	{
+		std::wstring wideName;
+		StringConversion::StringToWString(std::string_view(name), wideName);
+
+		std::wstring wideValue;
+		DWORD        size = GetEnvironmentVariableW(wideName.c_str(), nullptr, 0); // Its end included
+		while (size > wideValue.size()) // Again if it was changed meanwhile, longer
+		{
+			wideValue.resize(size);
+			size = GetEnvironmentVariableW(wideName.c_str(), wideValue.data(), static_cast<DWORD>(wideValue.size())); // Its end not included
+		}
+		wideValue.resize(size);
+
+		String value;
+		StringConversion::WStringToString(wideValue, value);
+		return value;
+	}
+
 	bool OS::ReadClipboard(String& value)
 	{
 		if (IsClipboardFormatAvailable(CF_UNICODETEXT) == FALSE || OpenClipboard(NULL) == FALSE)

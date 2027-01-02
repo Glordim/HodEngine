@@ -4,6 +4,7 @@
 #include "HodEngine/Editor/Asset.hpp"
 #include "HodEngine/Editor/AssetDatabase.hpp"
 #include "HodEngine/Editor/AssetType.hpp"
+#include "HodEngine/Editor/Build/AndroidTools.hpp"
 #include "HodEngine/Editor/CMakeHelper.hpp"
 #include "HodEngine/Editor/ProductSettings.hpp"
 #include "HodEngine/Editor/Project.hpp"
@@ -13,6 +14,7 @@
 #include <HodEngine/Core/FileSystem/FileSystem.hpp>
 #include <HodEngine/Core/FileSystem/StdPath.hpp>
 #include <HodEngine/Core/Output/OutputService.hpp>
+#include <HodEngine/Core/Process/Process.hpp>
 #include <HodEngine/Core/ScopedGuard.hpp>
 #include <HodEngine/Game/StartupSettings.hpp>
 #include <HodEngine/GameSystems/ProjectSettings/ProjectSettingsManager.hpp>
@@ -35,9 +37,6 @@ namespace hod::inline editor
 {
 	namespace
 	{
-		/// @brief The ABIs its Android Studio project builds (abiFilters of AndroidStudioTemplate/app/build.gradle.kts)
-		constexpr std::string_view AndroidAbis[] = {"arm64-v8a", "x86_64"};
-
 		/// @brief The folders of a resource's variants (see Cooker::Cook): the one of what doesn't vary per language, then each language's
 		template<typename Function>
 		void ForEachVariant(Function&& function)
@@ -157,6 +156,28 @@ namespace hod::inline editor
 			}
 			return true;
 		}
+
+		/// @brief The APKs of the previous builds (of other versions, other names) removed: once a build failed, none is there to be taken for its own
+		/// @return false (with an error) if one can't be
+		bool RemoveApks(const Path& directory)
+		{
+			std::error_code error;
+			for (std::filesystem::directory_iterator entry(ToStdPath(directory), error); error.value() == 0 && entry != std::filesystem::directory_iterator();
+			     entry.increment(error))
+			{
+				if (entry->path().extension() == ".apk" && FileSystem::GetInstance()->Remove(FromStdPath(entry->path())) == false)
+				{
+					OUTPUT_ERROR("Build error : can't remove {}", FromStdPath(entry->path()));
+					return false;
+				}
+			}
+			if (error.value() != 0)
+			{
+				OUTPUT_ERROR("Build error : can't list {}: {}", directory, error.message());
+				return false;
+			}
+			return true;
+		}
 	}
 
 	/// @brief
@@ -179,6 +200,7 @@ namespace hod::inline editor
 		if (_platform == Platform::Android)
 		{
 			_androidStudioProjectStep = AddStep("Android Studio project");
+			_apkStep = AddStep("APK");
 		}
 	}
 
@@ -240,12 +262,36 @@ namespace hod::inline editor
 	/// @return
 	Path ApplicationBuild::GetOutputPath() const
 	{
-		Path dirPath = GetDirPath(_platform, _config);
-		if (_platform == Platform::Android)
+		return GetDirPath(_platform, _config);
+	}
+
+	/// @brief
+	/// @param config
+	/// @return
+	Vector<String> ApplicationBuild::GetAndroidAbis(Config config)
+	{
+		Vector<String> abis;
+		abis.PushBack("arm64-v8a");
+		if (config != Config::Shipping)
 		{
-			return dirPath / "AndroidStudioProject";
+			abis.PushBack("x86_64");
 		}
-		return dirPath;
+		return abis;
+	}
+
+	/// @brief
+	/// @param settings
+	/// @param config
+	/// @return
+	String ApplicationBuild::GetApkFileName(const ProductSettings& settings, Config config)
+	{
+		String name = settings.GetExecutableName();
+		if (name.Empty())
+		{
+			name = settings._identifier; // Its name only has what a file name can't
+		}
+		const ProductVersion& version = settings._version;
+		return fmt::format("{}-{}.{}.{}{}.apk", name, version._major, version._minor, version._patch, config == Config::Shipping ? "-unsigned" : "").c_str();
 	}
 
 	/// @brief
@@ -278,9 +324,9 @@ namespace hod::inline editor
 		};
 		if (platform == Platform::Android)
 		{
-			for (std::string_view abi : AndroidAbis)
+			for (const String& abi : GetAndroidAbis(config))
 			{
-				if (isInstalledFor(abi) == false)
+				if (isInstalledFor(std::string_view(abi.CStr(), abi.Length())) == false)
 				{
 					return false;
 				}
@@ -304,6 +350,14 @@ namespace hod::inline editor
 				for (const String& error : CheckProductSettings(*productSettings, _platform))
 				{
 					OUTPUT_ERROR("Build error : {}", error);
+					succeeded = false;
+				}
+			}
+			if (_platform == Platform::Android)
+			{
+				for (const String& missing : AndroidTools::FindMissing())
+				{
+					OUTPUT_ERROR("Build error : {}", missing);
 					succeeded = false;
 				}
 			}
@@ -331,6 +385,10 @@ namespace hod::inline editor
 					OUTPUT_ERROR("Build error : cannot create {}", directory);
 					return false;
 				}
+			}
+			if (_platform == Platform::Android && RemoveApks(buildDir) == false)
+			{
+				return false;
 			}
 			return project.GenerateProjectCMakeLists();
 		};
@@ -367,9 +425,9 @@ namespace hod::inline editor
 			return;
 		}
 
-		if (_platform == Platform::Android)
+		if (_platform == Platform::Android && RunStep(_androidStudioProjectStep, [&]() { return MakeAndroidStudioProject(buildDir); }))
 		{
-			RunStep(_androidStudioProjectStep, [&]() { return MakeAndroidStudioProject(buildDir); });
+			RunStep(_apkStep, [&]() { return BuildApk(buildDir); });
 		}
 	}
 
@@ -775,6 +833,13 @@ namespace hod::inline editor
 		const ProductVersion& version = _productSettings._version;
 		const String          runtimeModuleName = Project::GetRuntimeModuleName(Project::GetInstance()->GetName());
 		const Path            appDirPath = destination / "app";
+
+		std::string abis; // "arm64-v8a", "x86_64"
+		for (const String& abi : GetAndroidAbis(_config))
+		{
+			abis += fmt::format("{}\"{}\"", abis.empty() ? "" : ", ", abi);
+		}
+
 		return FillTemplate(destination / "settings.gradle.kts", {{"[[PROJECT_NAME]]", runtimeModuleName}}) &&
 		       FillTemplate(appDirPath / "build.gradle.kts", {{"[[PRODUCT_IDENTIFIER]]", _productSettings._identifier},
 		                                                      {"[[PRODUCT_VERSION_CODE]]", fmt::format("{}", version.GetAndroidVersionCode()).c_str()},
@@ -782,9 +847,56 @@ namespace hod::inline editor
 		                                                      {"[[PROJECT_GAME_DATAS]]", dataDirPath.GetString()},
 		                                                      {"[[PROJECT_GAME_CMAKELIST]]", cmakeLists.GetString()},
 		                                                      {"[[PROJECT_CMAKE_ARGS]]", cmakeArgs.c_str()},
+		                                                      {"[[PROJECT_ABIS]]", abis.c_str()},
 		                                                      {"[[EXTERNAL_JAR_DIR]]", externalJarDirPath.GetString()},
 		                                                      {"[[JNI_LIBS_DIR]]", jniLibsDirPath.GetString()}}) &&
 		       FillTemplate(appDirPath / "src" / "main" / "AndroidManifest.xml", {{"[[PROJECT_NAME]]", runtimeModuleName}}) &&
 		       FillTemplate(appDirPath / "src" / "main" / "res" / "values" / "strings.xml", {{"[[PRODUCT_NAME]]", MakeAndroidString(_productSettings._name)}});
+	}
+
+	/// @brief
+	/// @param buildDir
+	/// @return
+	bool ApplicationBuild::BuildApk(const Path& buildDir) const
+	{
+		Path javaHomePath;
+		Path sdkPath;
+		if (AndroidTools::FindJavaHome(javaHomePath) == false || AndroidTools::FindSdk(sdkPath) == false)
+		{
+			OUTPUT_ERROR("Build error : Java or the Android SDK isn't there anymore"); // Checked first, see RunMainThreadSteps
+			return false;
+		}
+
+		const bool shipping = _config == Config::Shipping;
+		const Path projectDirPath = buildDir / "AndroidStudioProject";
+
+		// Its wrapper as gradlew runs it, without a shell in between (gradlew.bat would need cmd.exe and its quoting)
+		Process::Desc desc;
+		desc._program = AndroidTools::GetJavaPath(javaHomePath).GetString();
+		desc._arguments = {"-Dorg.gradle.appname=gradlew", "-jar", (projectDirPath / "gradle" / "wrapper" / "gradle-wrapper.jar").GetString(),
+		                   shipping ? "assembleRelease" : "assembleDebug", "--console=plain"};
+		desc._workingDirectory = projectDirPath;
+		desc._environment = {{"JAVA_HOME", javaHomePath.GetString()}, {"ANDROID_HOME", sdkPath.GetString()}, {"ANDROID_SDK_ROOT", ""}}; // Refused when they differ
+		OUTPUT_MESSAGE("Execute: gradlew {} (Java: {}, Android SDK: {})", shipping ? "assembleRelease" : "assembleDebug", javaHomePath, sdkPath);
+		if (Process::RunToOutput(std::move(desc)) == false)
+		{
+			OUTPUT_ERROR("Build error : Gradle failed, what it says is above");
+			return false;
+		}
+
+		const Path outputsDirPath = projectDirPath / "app" / "build" / "outputs" / "apk";
+		const Path builtApkPath = shipping ? outputsDirPath / "release" / "app-release-unsigned.apk" : outputsDirPath / "debug" / "app-debug.apk";
+		const Path apkPath = buildDir / GetApkFileName(_productSettings, _config);
+		if (FileSystem::GetInstance()->CopyFile(builtApkPath, apkPath, true) == false)
+		{
+			OUTPUT_ERROR("Build error : {} can't be copied to {}", builtApkPath, apkPath);
+			return false;
+		}
+		OUTPUT_MESSAGE("APK: {}", apkPath);
+		if (shipping)
+		{
+			OUTPUT_WARNING("This APK isn't signed: no device installs it until it is, with the game's own key (apksigner, in the SDK's build-tools)");
+		}
+		return true;
 	}
 }
